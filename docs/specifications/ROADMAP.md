@@ -1,0 +1,50 @@
+# Backlog
+
+## Done
+
+* TB-01_basic-backend-api.md : create backend and basic api
+* TB-02_basic-frontend-ui.md : create frontend and basic ui
+* TB-03_create-grid.md : Add feature to create grid
+* TB-04_modify-grid.md : Add feature to edit and delete grids
+
+## In progress
+
+* TB-05_play-grid.md
+    - view
+    - update isChecked
+    - sockets
+
+## Todo
+
+### Priority high
+* fix creator issue ? is it done ?
+* TB-06_archive-grid.md : archive a grid without deleting it
+* TB-07_grid-join-settings.md : grid settings, join with link or with approval
+* TB-08_add-participants.md : add and manage participants list
+* TB-09_realtime-grid-sync.md : update grid in real time with sockets
+### Priority medium
+* TB-10_handle-unregistered-users.md : handle un-registred users
+### Priority low
+* TB-11_accessibility.md : add aria labels, titles and other accessibility features
+* TB-12_toast-notifications.md : add frontend toast notifications
+* TB-13_add-tests.md : add tests
+* TB-14_password-encryption.md : add password encryption
+* TB-15_user-last-login.md : add user last login date
+* TB-16_auto-cleanup-admin.md : add auto-clean up and management interface
+* TB-17_about-legal-contact.md : add about and legal and contact
+* TB-18_docker-deployment.md : add docker file and other deployment preparation
+* TB-19_app-security-hardening.md : ensure app is secure
+* TB-20_cell-order-mode.md : feature: ordered cells or random
+* TB-21_win-line-detection.md : feature: check a line and win
+* TB-22_kick-player.md : feature: kick a player
+
+## Future Enhancements (AI generated, not priorized)
+
+- Add authentication and authorization
+- Implement pagination and sorting
+- Add API documentation (Swagger/OpenAPI)
+- Add audit logging
+- Add transaction management
+- Add validation groups
+- Add DTO pattern for API responses
+- Add comprehensive unit and integration tests
