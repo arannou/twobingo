@@ -1,5 +1,6 @@
 package com.twobingo.service;
 
+import com.twobingo.exceptions.ValidationException;
 import com.twobingo.model.Cell;
 import com.twobingo.model.Grid;
 import com.twobingo.model.Participation;
@@ -90,14 +91,17 @@ class GridServiceTest {
         when(gridRepository.findById(1L)).thenReturn(Optional.of(existing));
         when(gridRepository.save(any(Grid.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Grid result = gridService.updateGrid(1L, details);
-
-        assertThat(result.getName()).isEqualTo("New Name");
-        assertThat(result.getDescription()).isEqualTo("New desc");
-        assertThat(result.getSize()).isEqualTo(5);
-        assertThat(result.getTheme()).isEqualTo("new-style");
-        assertThat(result.getColor()).isEqualTo("red");
-        assertThat(result.getIsArchived()).isTrue();
+        try {
+            Grid result = gridService.updateGrid(1L, details);
+            assertThat(result.getName()).isEqualTo("New Name");
+            assertThat(result.getDescription()).isEqualTo("New desc");
+            assertThat(result.getSize()).isEqualTo(5);
+            assertThat(result.getTheme()).isEqualTo("new-style");
+            assertThat(result.getColor()).isEqualTo("red");
+            assertThat(result.getIsArchived()).isTrue();
+        } catch (ValidationException e) {
+            throw new RuntimeException(e);
+        }
     }
 
     @Test

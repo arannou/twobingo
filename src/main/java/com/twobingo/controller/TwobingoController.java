@@ -74,10 +74,13 @@ public class TwobingoController {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                         .body(errorResponse);
             }
+            User createdUser = userService.createUser(user);
+
+            // Build a json response without the password field
             Map<String, Object> successResponse = Map.of(
-                    "username", user.getUsername(),
-                    "avatarImagePath", user.getAvatarImagePath(),
-                    "connectionToken", user.getConnectionToken());
+                    "username", createdUser.getUsername(),
+                    "avatarImagePath", createdUser.getAvatarImagePath(),
+                    "connectionToken", createdUser.getConnectionToken());
             return new ResponseEntity<>(successResponse, HttpStatus.CREATED);
         } catch (RuntimeException ex) {
             System.err.println("Error creating user: " + ex.getMessage());
@@ -195,7 +198,7 @@ public class TwobingoController {
     }
 
     @PutMapping("/grids/{id}")
-    public ResponseEntity<Map<String, Object>> updateGrid(@RequestHeader("Authorization") String token,
+    public ResponseEntity<?> updateGrid(@RequestHeader("Authorization") String token,
             @PathVariable Long id, @RequestBody Grid gridDetails) {
         try {
             User user = getValidUserFromToken(token);
@@ -218,6 +221,8 @@ public class TwobingoController {
             return ResponseEntity.ok(updatedGrid.toResponseMap());
         } catch (RuntimeException ex) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        } catch (ValidationException ex) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ex.getMessage());
         } catch (AuthException e) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }

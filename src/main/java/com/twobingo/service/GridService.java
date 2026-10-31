@@ -39,7 +39,7 @@ public class GridService {
         return gridRepository.findByCreator(creator);
     }
 
-    public Grid createGrid(Grid grid) throws ValidationException {
+    private Boolean isValidGrid(Grid grid) throws ValidationException {
         if (grid.getName() == null || grid.getName().isEmpty()) {
             throw new ValidationException("Grid name cannot be empty");
         }
@@ -52,6 +52,15 @@ public class GridService {
         if (grid.getCells() != null && grid.getCells().size() > grid.getSize() * grid.getSize()) {
             throw new ValidationException("Number of cells cannot exceed grid size squared");
         }
+        String allContent = grid.getCells().stream().map(Cell::getContent).reduce("", (a, b) -> a + b);
+        if (allContent.isEmpty()) {
+            throw new ValidationException("Total content length of all cells must be at least 1");
+        }
+
+        return true;
+    }
+    public Grid createGrid(Grid grid) throws ValidationException {
+        isValidGrid(grid);
         // for each cell in grid.cells, create a new Cell object and set its grid
         // reference to the created grid
         List<Cell> createdCells = new ArrayList<>();
@@ -70,7 +79,8 @@ public class GridService {
         return createdGrid;
     }
 
-    public Grid updateGrid(@NonNull Long id, Grid gridDetails) {
+    public Grid updateGrid(@NonNull Long id, Grid gridDetails) throws ValidationException {
+        isValidGrid(gridDetails);
         Optional<Grid> existingGrid = gridRepository.findById(id);
         if (existingGrid.isPresent()) {
             Grid grid = existingGrid.get();

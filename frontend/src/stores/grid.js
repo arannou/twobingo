@@ -91,7 +91,7 @@ export const useGridStore = defineStore('grid', () => {
         } catch (err) {
             error.value = err.message;
             console.error('Error updating grid:', err);
-            throw err;
+            throw err.message;
         } finally {
             loading.value = false;
         }

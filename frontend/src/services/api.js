@@ -34,7 +34,7 @@ export const twobingoApi = {
         if (!response.ok) {
             const reponseText = await response.text();
             if (!reponseText) {
-                reponseText = 'Login failed';
+                throw new Error('Login failed');
             }
             throw new Error(reponseText);
         }
@@ -130,7 +130,10 @@ export const twobingoApi = {
             },
             body: JSON.stringify(gridData),
         });
-        if (!response.ok) throw new Error('Failed to update grid');
+        if (!response.ok) {
+            let text = await response.text();
+            throw new Error(`Failed to update grid: ${text}`);
+        }
         return response.json();
     },
 

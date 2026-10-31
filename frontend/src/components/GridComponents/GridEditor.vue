@@ -124,6 +124,8 @@ const submit = () => {
   } else if (mode.value === 'edit') {
     gridStore.updateGrid(gridStore.selectedGrid.id, editedGrid.value).then(() => {
       router.push('/')
+    }).catch(e => {
+    error.value = e
     })
   }
 }
