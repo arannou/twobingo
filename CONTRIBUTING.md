@@ -2,6 +2,11 @@
 
 ## Ensure postgres service and pgadmin are on the same network
 
+wsl.exe --install
+podman machine init
+podman machine start
+
+
 ```
 podman network ls
 podman network create pg-network
