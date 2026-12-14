@@ -20,7 +20,9 @@
         "cancel": "Cancel",
         "haveAccount": "Already have an account? Login here",
         "repeatPassword": "Repeat Password",
-        "register": "Register"
+        "register": "Register",
+        "linkGames": "Link the games I played without an account, with this pseudo:",
+        "linkPseudo": "Pseudo used in your games"
     },
     "dashboard": {
         "loading": "Loading...",
@@ -29,13 +31,19 @@
         "noItems": "No items found",
         "ownerOnly": "Only created by me",
         "archivedItems": "Archived",
-        "connectToCreateGrids": "Connect your account to create and manage grids"
+        "connectToCreateGrids": "Connect your account to create and manage grids",
+        "dismiss": "OK",
+        "guestGames": "You play as {pseudo} without an account. Create an account to keep your games."
     },
     "verb": {
         "play": "Play",
         "share": "Share",
         "edit": "Edit",
-        "delete": "Delete"
+        "delete": "Delete",
+        "archive": "Archive",
+        "unarchive": "Unarchive",
+        "approve": "Approve",
+        "reject": "Reject"
     },
     "answer": {
         "yes": "Yes",
@@ -44,6 +52,30 @@
     "gridCard": {
         "confirmDelete": "Are you sure?",
         "copySuccess": "Link copied successfully!",
-        "copyFailure": "Failed to copy the link."
+        "copyFailure": "Failed to copy the link.",
+        "archived": "Archived"
+    },
+    "gridEditor": {
+        "joinMode": "Join mode",
+        "joinModes": {
+            "OPEN": "Open (anyone with the link)",
+            "APPROVAL": "On approval"
+        }
+    },
+    "gridPlayer": {
+        "participants": "Participants",
+        "noParticipants": "No participants yet",
+        "pendingParticipants": "Pending requests",
+        "noPendingParticipants": "No pending requests",
+        "archivedReadonly": "This grid is archived and read-only.",
+        "gridDeleted": "The grid \"{name}\" was deleted by its creator."
+    },
+    "joinGrid": {
+        "title": "Join a grid",
+        "pseudo": "Pseudo",
+        "join": "Join",
+        "pending": "Your request is pending approval by the grid creator. Refresh this page once approved.",
+        "joinAsGuest": "Join without an account",
+        "orUseAccount": "Or use an account to find your games on any device:"
     }
 }

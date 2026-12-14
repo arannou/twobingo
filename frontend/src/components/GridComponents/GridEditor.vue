@@ -26,7 +26,18 @@ const editedGrid = ref({
       size: 3,
       theme: THEMES[0],
       gridColor: COLORS[0],
+      joinMode: 'OPEN',
   })
+
+const JOIN_MODES = ['OPEN', 'APPROVAL']
+// join mode as saved in backend, to only call the dedicated endpoint when it changed
+const savedJoinMode = ref(null)
+
+// join mode is a creator-only setting
+const canEditJoinMode = computed(() =>
+  mode.value === 'create' ||
+  (!!userStore.currentUser.username && editedGrid.value.creatorUsername === userStore.currentUser.username)
+)
 
 onBeforeMount(() => {
   if (gridStore.selectedGrid?.id) {
@@ -53,6 +64,8 @@ onBeforeMount(() => {
 
 const loadGridData = (data) => {
       editedGrid.value = { ...data };
+      editedGrid.value.joinMode = data.joinMode || 'OPEN';
+      savedJoinMode.value = editedGrid.value.joinMode;
       // find color object from COLORS array that matches the gridColor name
       const colorObj = COLORS.find(color => color.name === data.color)
       if (colorObj) {
@@ -122,10 +135,16 @@ const submit = () => {
       router.push('/')
     })
   } else if (mode.value === 'edit') {
-    gridStore.updateGrid(gridStore.selectedGrid.id, editedGrid.value).then(() => {
+    const gridId = gridStore.selectedGrid.id
+    const joinModeChanged = canEditJoinMode.value && editedGrid.value.joinMode !== savedJoinMode.value
+    gridStore.updateGrid(gridId, editedGrid.value).then(() => {
+      if (joinModeChanged) {
+        return gridStore.setJoinMode(gridId, editedGrid.value.joinMode)
+      }
+    }).then(() => {
       router.push('/')
     }).catch(e => {
-    error.value = e
+    error.value = e?.message ?? e
     })
   }
 }
@@ -167,6 +186,15 @@ onBeforeUnmount(() => {
         <select name="grid-color" id="grid-color" v-model="editedGrid.gridColor">
           <option v-for="color in COLORS" :value="color">
             {{ color.name }}
+          </option>
+        </select>
+      </div>
+
+      <div v-if="canEditJoinMode" class="join-mode-selection">
+        <label for="grid-join-mode">{{ t('gridEditor.joinMode') }}</label>
+        <select name="grid-join-mode" id="grid-join-mode" v-model="editedGrid.joinMode">
+          <option v-for="joinMode in JOIN_MODES" :key="joinMode" :value="joinMode">
+            {{ t('gridEditor.joinModes.' + joinMode) }}
           </option>
         </select>
       </div>

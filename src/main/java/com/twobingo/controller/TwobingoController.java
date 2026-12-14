@@ -3,7 +3,10 @@ package com.twobingo.controller;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.twobingo.dto.CellDto;
 import com.twobingo.dto.GridDto;
+import com.twobingo.dto.RegisterRequest;
 import com.twobingo.exceptions.AuthException;
+import com.twobingo.exceptions.ConflictException;
+import com.twobingo.exceptions.ForbiddenException;
 import com.twobingo.exceptions.ValidationException;
 
 import org.springframework.http.HttpStatus;
@@ -13,13 +16,20 @@ import org.springframework.web.bind.annotation.*;
 import com.twobingo.model.Grid;
 import com.twobingo.model.Cell;
 import com.twobingo.model.User;
+import com.twobingo.model.JoinMode;
 import com.twobingo.model.Participation;
+import com.twobingo.model.ParticipationStatus;
+import com.twobingo.service.AccessService;
 import com.twobingo.service.GridService;
+import com.twobingo.service.Requester;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.twobingo.service.ParticipationService;
 import com.twobingo.service.UserService;
 
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import java.util.ArrayList;
@@ -37,6 +47,11 @@ public class TwobingoController {
 
     @Autowired
     private ParticipationService participationService;
+
+    @Autowired
+    private AccessService accessService;
+
+    private static final Logger logger = LoggerFactory.getLogger(TwobingoController.class);
 
     // User management endpoints CRUD operations for users, fetching user details,
     // etc.
@@ -62,8 +77,11 @@ public class TwobingoController {
     // }
 
     @PostMapping("/users/register")
-    public ResponseEntity<?> createUser(@RequestBody User user) {
+    public ResponseEntity<?> createUser(@RequestBody RegisterRequest request) {
         try {
+            User user = new User();
+            user.setUsername(request.getUsername());
+            user.setPassword(request.getPassword());
             if (user.getUsername() == null || user.getUsername().trim().isEmpty()) {
                 Map<String, String> errorResponse = Map.of("error", "Username is required");
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST)
@@ -75,16 +93,19 @@ public class TwobingoController {
                         .body(errorResponse);
             }
             User createdUser = userService.createUser(user);
+            // TB-10: link the games this browser played anonymously with the same pseudo
+            int linked = participationService.linkGuestParticipations(createdUser, request.getGuestToken(),
+                    request.getPseudo());
 
             // Build a json response without the password field
             Map<String, Object> successResponse = Map.of(
                     "username", createdUser.getUsername(),
                     "avatarImagePath", createdUser.getAvatarImagePath(),
-                    "connectionToken", createdUser.getConnectionToken());
+                    "connectionToken", createdUser.getConnectionToken(),
+                    "linkedParticipations", linked);
             return new ResponseEntity<>(successResponse, HttpStatus.CREATED);
         } catch (RuntimeException ex) {
-            System.err.println("Error creating user: " + ex.getMessage());
-            ex.printStackTrace();
+            logger.warn("Error creating user: {}", ex.getMessage());
             Map<String, String> errorResponse = Map.of("error", ex.getMessage());
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(errorResponse);
@@ -116,12 +137,18 @@ public class TwobingoController {
     // }
 
     @GetMapping("/grids/user")
-    public ResponseEntity<?> getParticipatingGrids(@RequestHeader("Authorization") String token) {
+    public ResponseEntity<?> getParticipatingGrids(@RequestHeader("Authorization") String token,
+            @RequestParam(name = "archived", defaultValue = "false") boolean archived) {
         try {
-            User user = getValidUserFromToken(token);
-            List<Grid> grid = userService.getParticipatingGrids(user);
+            Requester requester = accessService.resolveHeader(token);
+            // anonymous players see the grids of their browser (TB-10)
+            List<Grid> grid = requester.isGuest()
+                    ? participationService.getGridsByGuest(requester.guestToken())
+                    : userService.getParticipatingGrids(requester.user());
+            // the main dashboard list excludes archived grids, the archived view only shows them
             Map<String, Object> grids_map = Map.of("grids", grid
                     .stream()
+                    .filter(g -> Boolean.TRUE.equals(g.getIsArchived()) == archived)
                     .map(Grid::toResponseMap)
                     .toList());
             return ResponseEntity.ok(grids_map);
@@ -141,13 +168,21 @@ public class TwobingoController {
     // }
 
     @GetMapping("/grids/{id}")
-    public ResponseEntity<Map<String, Object>> getGridById(@PathVariable Long id) {
-        Optional<Grid> gridOpt = gridService.getGridById(id);
-        if (gridOpt.isPresent()) {
+    public ResponseEntity<?> getGridById(@RequestHeader("Authorization") String token, @PathVariable Long id) {
+        try {
+            Requester requester = accessService.resolveHeader(token);
+            Optional<Grid> gridOpt = gridService.getGridById(id);
+            if (gridOpt.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
             Grid grid = gridOpt.get();
+            // anonymous players only see their own grids; registered users are not checked yet (TBBUG-007)
+            if (requester.isGuest() && !participationService.canViewGrid(grid, requester)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            }
             return ResponseEntity.ok(grid.toResponseMap());
-        } else {
-            return ResponseEntity.notFound().build();
+        } catch (AuthException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(e.getMessage());
         }
     }
 
@@ -164,6 +199,9 @@ public class TwobingoController {
             grid.setTheme(gridDto.getTheme());
             grid.setColor(gridDto.getColor());
             grid.setIsArchived(gridDto.getIsArchived());
+            if (gridDto.getJoinMode() != null) {
+                grid.setJoinMode(gridDto.getJoinMode());
+            }
             grid.setCreator(user);
 
             // Convert CellDto to Cell
@@ -182,7 +220,7 @@ public class TwobingoController {
             // Create and validate the grid, then create a participation for the creator
             Grid createdGrid = gridService.createGrid(grid);
             Participation participation = new Participation(createdGrid, user,
-                    user.getUsername(), true);
+                    user.getUsername(), ParticipationStatus.APPROVED);
             participationService.createParticipation(participation);
 
             Map<String, Object> responseGrid = createdGrid.toResponseMap();
@@ -214,7 +252,7 @@ public class TwobingoController {
             }
             Grid grid = gridOpt.get();
             Participation participation = participationService.getParticipationByGridAndUser(user, grid);
-            if (participation == null || !participation.getIsApproved()) {
+            if (participation == null || !participation.isApproved()) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
             }
             Grid updatedGrid = gridService.updateGrid(id, gridDetails);
@@ -228,20 +266,166 @@ public class TwobingoController {
         }
     }
 
+    // Delete a grid (creator only, TBBUG-005)
     @DeleteMapping("/grids/{id}")
-    public ResponseEntity<Void> deleteGrid(@PathVariable Long id) {
-        gridService.deleteGrid(id);
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<?> deleteGrid(@RequestHeader("Authorization") String token, @PathVariable Long id) {
+        try {
+            User user = getValidUserFromToken(token);
+            gridService.deleteGrid(id, user);
+            return ResponseEntity.noContent().build();
+        } catch (AuthException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(e.getMessage());
+        } catch (ForbiddenException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+        }
     }
 
+    // Check / un-check a cell (approved participants only, TBBUG-003)
     @PutMapping("/cells/{cellId}")
-    public ResponseEntity<Map<String, Object>> updateCell(@PathVariable Long cellId,
-            @RequestBody Map<String, Boolean> cellDetails) {
-        // Implementation for updating a specific cell
+    public ResponseEntity<?> updateCell(@RequestHeader("Authorization") String token,
+            @PathVariable Long cellId, @RequestBody Map<String, Boolean> cellDetails) {
         if (cellId == null || cellId <= 0) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
         }
-        return ResponseEntity.ok(gridService.checkCell(cellId, cellDetails.get("checked")).toResponseMap());
+        try {
+            Requester requester = accessService.resolveHeader(token);
+            return ResponseEntity.ok(gridService.checkCell(cellId, cellDetails.get("checked"), requester)
+                    .toResponseMap());
+        } catch (AuthException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(e.getMessage());
+        } catch (ForbiddenException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+        } catch (IllegalStateException e) {
+            // archived grids are read-only
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+        }
+    }
+
+    // Archive / unarchive a grid (creator only)
+    @PutMapping("/grids/{id}/archive")
+    public ResponseEntity<?> setGridArchived(@RequestHeader("Authorization") String token,
+            @PathVariable Long id, @RequestBody Map<String, Boolean> body) {
+        try {
+            User user = getValidUserFromToken(token);
+            boolean archived = Boolean.TRUE.equals(body.get("archived"));
+            return ResponseEntity.ok(gridService.setArchived(id, user, archived).toResponseMap());
+        } catch (AuthException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(e.getMessage());
+        } catch (ForbiddenException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+        }
+    }
+
+    // Change the join mode of a grid (creator only)
+    @PutMapping("/grids/{id}/join-mode")
+    public ResponseEntity<?> setGridJoinMode(@RequestHeader("Authorization") String token,
+            @PathVariable Long id, @RequestBody Map<String, String> body) {
+        try {
+            User user = getValidUserFromToken(token);
+            JoinMode joinMode;
+            try {
+                joinMode = JoinMode.valueOf(String.valueOf(body.get("joinMode")));
+            } catch (IllegalArgumentException e) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Invalid join mode");
+            }
+            return ResponseEntity.ok(gridService.setJoinMode(id, user, joinMode).toResponseMap());
+        } catch (AuthException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(e.getMessage());
+        } catch (ForbiddenException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
+        } catch (ValidationException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+        }
+    }
+
+    // Join a grid with its invitation link; status follows the grid join mode.
+    // Without a token, the player joins anonymously with a pseudo and receives a guest token (TB-10).
+    @PostMapping("/join/{shareURL}")
+    public ResponseEntity<?> joinGrid(@RequestHeader(value = "Authorization", required = false) String token,
+            @PathVariable String shareURL, @RequestBody(required = false) Map<String, String> body) {
+        try {
+            Requester requester = token == null || token.isBlank() ? null : accessService.resolveHeader(token);
+            String pseudo = body != null ? body.get("pseudo") : null;
+            Participation participation = participationService.joinGrid(shareURL, requester, pseudo);
+            Map<String, Object> response = participation.toResponseMap();
+            response.put("gridId", participation.getGrid().getId());
+            if (participation.isAnonymous()) {
+                // only sent to the anonymous player, never in the participants list
+                response.put("guestToken", participation.getGuestToken());
+            }
+            return ResponseEntity.ok(response);
+        } catch (AuthException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(e.getMessage());
+        } catch (ForbiddenException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
+        } catch (ConflictException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+        } catch (ValidationException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+        }
+    }
+
+    // List participants of a grid (pending ones only for the creator)
+    @GetMapping("/grids/{gridId}/participations")
+    public ResponseEntity<?> getParticipations(@RequestHeader("Authorization") String token,
+            @PathVariable Long gridId) {
+        try {
+            Requester requester = accessService.resolveHeader(token);
+            return ResponseEntity.ok(participationService.getParticipants(gridId, requester));
+        } catch (AuthException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(e.getMessage());
+        } catch (ForbiddenException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+        }
+    }
+
+    // Approve a pending participation (creator only)
+    @PutMapping("/grids/{gridId}/participations/{participationId}/approve")
+    public ResponseEntity<?> approveParticipation(@RequestHeader("Authorization") String token,
+            @PathVariable Long gridId, @PathVariable Long participationId) {
+        try {
+            User user = getValidUserFromToken(token);
+            return ResponseEntity.ok(participationService.approve(gridId, participationId, user).toResponseMap());
+        } catch (AuthException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(e.getMessage());
+        } catch (ForbiddenException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
+        } catch (ValidationException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+        }
+    }
+
+    // Reject a pending participation (creator only)
+    @DeleteMapping("/grids/{gridId}/participations/{participationId}")
+    public ResponseEntity<?> rejectParticipation(@RequestHeader("Authorization") String token,
+            @PathVariable Long gridId, @PathVariable Long participationId) {
+        try {
+            User user = getValidUserFromToken(token);
+            participationService.reject(gridId, participationId, user);
+            return ResponseEntity.noContent().build();
+        } catch (AuthException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(e.getMessage());
+        } catch (ForbiddenException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
+        } catch (ValidationException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+        }
     }
 
     @GetMapping("/grids/{gridId}/users")
@@ -270,6 +454,10 @@ public class TwobingoController {
     // logout endpoint to invalidate the token
     @PostMapping("/users/logout")
     public ResponseEntity<?> logout(@RequestHeader("Authorization") String token) {
+        // the token is stored without the "Bearer " prefix sent by the client
+        if (token.startsWith("Bearer ")) {
+            token = token.substring(7);
+        }
         userService.logout(token);
         Map<String, String> response = Map.of("message", "Logged out successfully");
         return ResponseEntity.ok(response);
@@ -290,15 +478,13 @@ public class TwobingoController {
         }
     }
 
+    // registered users only: a guest token is refused
     private User getValidUserFromToken(String token) throws AuthException {
-        if (token.startsWith("Bearer ")) {
-            token = token.substring(7);
+        Requester requester = accessService.resolveHeader(token);
+        if (requester.isGuest()) {
+            throw new AuthException("This action needs an account");
         }
-        Optional<User> userOpt = userService.validateToken(token);
-        if (!userOpt.isPresent()) {
-            throw new AuthException("Invalid token");
-        }
-        return userOpt.get();
+        return requester.user();
     }
 
     /**

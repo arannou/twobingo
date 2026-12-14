@@ -1,0 +1,575 @@
+package com.twobingo.controller;
+
+import com.corundumstudio.socketio.BroadcastOperations;
+import com.corundumstudio.socketio.SocketIOServer;
+import com.jayway.jsonpath.JsonPath;
+import com.twobingo.app.TwobingoApplication;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Answers;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Integration tests of the REST API (controller + services + repositories) on an in-memory H2 database.
+ * The Socket.io server is mocked so that no network port is opened; room emissions are verified on it.
+ */
+@SpringBootTest(classes = TwobingoApplication.class)
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class TwobingoControllerTest {
+
+    private static final String API = "/api/twobingo";
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    // RETURNS_MOCKS: the socket handler registers its listeners on a mocked namespace at startup
+    @MockitoBean(answers = Answers.RETURNS_MOCKS)
+    private SocketIOServer socketIOServer;
+
+    private BroadcastOperations roomOperations;
+
+    @BeforeEach
+    void setUp() {
+        roomOperations = mock(BroadcastOperations.class);
+        when(socketIOServer.getRoomOperations(anyString())).thenReturn(roomOperations);
+    }
+
+    // --- helpers ---
+
+    private static String uniqueName(String prefix) {
+        return prefix + "-" + UUID.randomUUID().toString().substring(0, 8);
+    }
+
+    private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder builder, String body) {
+        return builder.contentType(MediaType.APPLICATION_JSON).content(body);
+    }
+
+    private static String credentials(String username, String password) {
+        return "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}";
+    }
+
+    private String register(String username) throws Exception {
+        MvcResult result = mockMvc.perform(json(post(API + "/users/register"), credentials(username, "pwd")))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return "Bearer " + JsonPath.read(result.getResponse().getContentAsString(), "$.connectionToken");
+    }
+
+    private String newUser() throws Exception {
+        return register(uniqueName("user"));
+    }
+
+    private static String gridBody(String name) {
+        return "{\"name\":\"" + name + "\",\"size\":3,\"theme\":\"t\",\"color\":\"blue\","
+                + "\"cells\":[{\"content\":\"a\",\"checked\":false,\"position\":0},"
+                + "{\"content\":\"b\",\"checked\":false,\"position\":1}]}";
+    }
+
+    /** Creates a grid and returns its JSON response. */
+    private String createGrid(String token) throws Exception {
+        return mockMvc.perform(json(post(API + "/grids"), gridBody("My grid")).header("Authorization", token))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    private static long id(String json, String path) {
+        return ((Number) JsonPath.read(json, path)).longValue();
+    }
+
+    private MockHttpServletRequestBuilder joinModeRequest(long gridId, String mode, String token) {
+        return json(put(API + "/grids/" + gridId + "/join-mode"), "{\"joinMode\":\"" + mode + "\"}")
+                .header("Authorization", token);
+    }
+
+    private MockHttpServletRequestBuilder archiveRequest(long gridId, String token) {
+        return json(put(API + "/grids/" + gridId + "/archive"), "{\"archived\":true}").header("Authorization", token);
+    }
+
+    private String join(String token, String shareURL) throws Exception {
+        // the pseudo must be unique in a grid
+        return mockMvc.perform(json(post(API + "/join/" + shareURL), "{\"pseudo\":\"" + uniqueName("Player") + "\"}")
+                .header("Authorization", token))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    // --- health & users ---
+
+    @Test
+    void health_isPublic() throws Exception {
+        mockMvc.perform(get(API + "/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+    }
+
+    @Test
+    void register_returnsUserWithoutPassword() throws Exception {
+        String username = uniqueName("reg");
+        mockMvc.perform(json(post(API + "/users/register"), credentials(username, "pwd")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.username").value(username))
+                .andExpect(jsonPath("$.connectionToken").isNotEmpty())
+                .andExpect(jsonPath("$.password").doesNotExist());
+    }
+
+    @Test
+    void register_withMissingFields_isBadRequest() throws Exception {
+        mockMvc.perform(json(post(API + "/users/register"), "{\"password\":\"pwd\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Username is required"));
+        mockMvc.perform(json(post(API + "/users/register"), "{\"username\":\"someone\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Password is required"));
+    }
+
+    @Test
+    void register_withExistingUsername_isBadRequest() throws Exception {
+        String username = uniqueName("dup");
+        register(username);
+
+        mockMvc.perform(json(post(API + "/users/register"), credentials(username, "other")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void login_validateToken_logout_flow() throws Exception {
+        String username = uniqueName("login");
+        register(username);
+
+        MvcResult login = mockMvc.perform(json(post(API + "/users/login"), credentials(username, "pwd")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.connectionToken").isNotEmpty())
+                .andReturn();
+        String token = "Bearer " + JsonPath.read(login.getResponse().getContentAsString(), "$.connectionToken");
+
+        mockMvc.perform(post(API + "/validate-token").header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value(username));
+
+        mockMvc.perform(post(API + "/users/logout").header("Authorization", token))
+                .andExpect(status().isOk());
+
+        // the token is no longer accepted by the security layer
+        mockMvc.perform(post(API + "/validate-token").header("Authorization", token))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void login_withWrongPassword_isUnauthorized() throws Exception {
+        String username = uniqueName("badpwd");
+        register(username);
+
+        mockMvc.perform(json(post(API + "/users/login"), credentials(username, "nope")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Invalid username or password"));
+    }
+
+    @Test
+    void protectedEndpoint_withoutValidToken_isUnauthorized() throws Exception {
+        // TBBUG-004: 401, not 403
+        mockMvc.perform(json(post(API + "/grids"), gridBody("x")).header("Authorization", "Bearer invalid"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get(API + "/grids/user"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    // --- grids ---
+
+    @Test
+    void createGrid_returnsGridAndCreatorParticipates() throws Exception {
+        String token = newUser();
+
+        long gridId = id(createGrid(token), "$.id");
+
+        mockMvc.perform(get(API + "/grids/" + gridId).header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("My grid"))
+                .andExpect(jsonPath("$.joinMode").value("OPEN"))
+                .andExpect(jsonPath("$.shareURL").isNotEmpty())
+                .andExpect(jsonPath("$.cells", hasSize(2)));
+
+        mockMvc.perform(get(API + "/grids/user").header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.grids[*].id", hasItem((int) gridId)));
+    }
+
+    @Test
+    void createGrid_withInvalidData_isBadRequest() throws Exception {
+        String token = newUser();
+
+        mockMvc.perform(json(post(API + "/grids"), gridBody("")).header("Authorization", token))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(json(post(API + "/grids"), "{\"name\":\"n\",\"size\":3,\"cells\":[]}")
+                .header("Authorization", token))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void getGrid_unknownId_isNotFound() throws Exception {
+        mockMvc.perform(get(API + "/grids/999999").header("Authorization", newUser()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void updateGrid_byParticipant_updatesAndNotifiesRoom() throws Exception {
+        String token = newUser();
+        String grid = createGrid(token);
+        long gridId = id(grid, "$.id");
+        long cellId = id(grid, "$.cells[0].id");
+        clearInvocations(roomOperations);
+
+        String body = "{\"name\":\"Renamed\",\"size\":3,\"cells\":[{\"id\":" + cellId
+                + ",\"content\":\"changed\",\"isChecked\":false,\"position\":0}]}";
+        mockMvc.perform(json(put(API + "/grids/" + gridId), body).header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Renamed"));
+
+        verify(roomOperations).sendEvent("grid:updated", Map.of("gridId", gridId));
+    }
+
+    @Test
+    void updateGrid_byNonParticipant_isForbidden() throws Exception {
+        long gridId = id(createGrid(newUser()), "$.id");
+
+        mockMvc.perform(json(put(API + "/grids/" + gridId), gridBody("Hijack")).header("Authorization", newUser()))
+                .andExpect(status().isForbidden());
+    }
+
+    // --- cells ---
+
+    @Test
+    void checkCell_updatesCellAndEmitsCellChangedToRoom() throws Exception {
+        String token = newUser();
+        String grid = createGrid(token);
+        long gridId = id(grid, "$.id");
+        long cellId = id(grid, "$.cells[0].id");
+
+        mockMvc.perform(json(put(API + "/cells/" + cellId), "{\"checked\":true}").header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isChecked").value(true));
+
+        verify(roomOperations).sendEvent("cell:changed",
+                Map.of("gridId", gridId, "cellId", cellId, "isChecked", true));
+    }
+
+    @Test
+    void checkCell_onArchivedGrid_isConflict() throws Exception {
+        String token = newUser();
+        String grid = createGrid(token);
+        long gridId = id(grid, "$.id");
+        long cellId = id(grid, "$.cells[0].id");
+
+        mockMvc.perform(archiveRequest(gridId, token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isArchived").value(true));
+
+        mockMvc.perform(json(put(API + "/cells/" + cellId), "{\"checked\":true}").header("Authorization", token))
+                .andExpect(status().isConflict());
+    }
+
+    // --- archive & join mode ---
+
+    @Test
+    void archive_movesGridToArchivedListAndIsCreatorOnly() throws Exception {
+        String creator = newUser();
+        long gridId = id(createGrid(creator), "$.id");
+
+        mockMvc.perform(archiveRequest(gridId, newUser()))
+                .andExpect(status().isForbidden());
+
+        clearInvocations(roomOperations);
+        mockMvc.perform(archiveRequest(gridId, creator))
+                .andExpect(status().isOk());
+        verify(roomOperations).sendEvent("grid:updated", Map.of("gridId", gridId));
+
+        mockMvc.perform(get(API + "/grids/user").header("Authorization", creator))
+                .andExpect(jsonPath("$.grids[*].id", not(hasItem((int) gridId))));
+        mockMvc.perform(get(API + "/grids/user").param("archived", "true").header("Authorization", creator))
+                .andExpect(jsonPath("$.grids[*].id", hasItem((int) gridId)));
+    }
+
+    @Test
+    void archive_unknownGrid_isNotFound() throws Exception {
+        mockMvc.perform(archiveRequest(999999L, newUser()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void setJoinMode_validatesValueAndIsCreatorOnly() throws Exception {
+        String creator = newUser();
+        long gridId = id(createGrid(creator), "$.id");
+
+        mockMvc.perform(joinModeRequest(gridId, "WHATEVER", creator))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(joinModeRequest(gridId, "APPROVAL", newUser()))
+                .andExpect(status().isForbidden());
+
+        clearInvocations(roomOperations);
+        mockMvc.perform(joinModeRequest(gridId, "APPROVAL", creator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.joinMode").value("APPROVAL"));
+        verify(roomOperations).sendEvent("grid:updated", Map.of("gridId", gridId));
+    }
+
+    // --- participations ---
+
+    @Test
+    void join_openGrid_approvesPlayerImmediately() throws Exception {
+        String grid = createGrid(newUser());
+        String shareURL = JsonPath.read(grid, "$.shareURL");
+
+        String participation = join(newUser(), shareURL);
+
+        assertThat((String) JsonPath.read(participation, "$.status")).isEqualTo("APPROVED");
+        assertThat(id(participation, "$.gridId")).isEqualTo(id(grid, "$.id"));
+    }
+
+    @Test
+    void join_unknownShareURL_isNotFound() throws Exception {
+        mockMvc.perform(json(post(API + "/join/does-not-exist"), "{}").header("Authorization", newUser()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void approvalFlow_pendingPlayerIsApprovedOrRejectedByCreator() throws Exception {
+        String creator = newUser();
+        String grid = createGrid(creator);
+        long gridId = id(grid, "$.id");
+        String shareURL = JsonPath.read(grid, "$.shareURL");
+        mockMvc.perform(joinModeRequest(gridId, "APPROVAL", creator)).andExpect(status().isOk());
+
+        String player = newUser();
+        long pendingId = id(join(player, shareURL), "$.id");
+        long otherPendingId = id(join(newUser(), shareURL), "$.id");
+
+        // a pending player cannot see the participants list; the creator sees pending requests
+        mockMvc.perform(get(API + "/grids/" + gridId + "/participations").header("Authorization", player))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get(API + "/grids/" + gridId + "/participations").header("Authorization", creator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pending", hasSize(2)))
+                .andExpect(jsonPath("$.approved", hasSize(1)));
+
+        String approveUrl = API + "/grids/" + gridId + "/participations/" + pendingId + "/approve";
+        // only the creator moderates
+        mockMvc.perform(put(approveUrl).header("Authorization", player))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put(approveUrl).header("Authorization", creator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APPROVED"));
+        // approving an already approved participation is a conflict
+        mockMvc.perform(put(approveUrl).header("Authorization", creator))
+                .andExpect(status().isConflict());
+
+        String rejectUrl = API + "/grids/" + gridId + "/participations/" + otherPendingId;
+        mockMvc.perform(delete(rejectUrl).header("Authorization", creator))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(delete(rejectUrl).header("Authorization", creator))
+                .andExpect(status().isNotFound());
+
+        // the approved player now sees the approved participants, never the pending ones
+        mockMvc.perform(get(API + "/grids/" + gridId + "/participations").header("Authorization", player))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.approved", hasSize(2)))
+                .andExpect(jsonPath("$.pending", hasSize(0)));
+    }
+
+    // --- bugs TBBUG-001 to TBBUG-006 ---
+
+    @Test
+    void updateGrid_withoutCells_isBadRequest() throws Exception {
+        String creator = newUser();
+        long gridId = id(createGrid(creator), "$.id");
+
+        // TBBUG-001: it was a NullPointerException answered as 404
+        mockMvc.perform(json(put(API + "/grids/" + gridId), "{\"name\":\"n\",\"size\":3}")
+                .header("Authorization", creator))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void createGrid_withOnlyNullContents_isBadRequest() throws Exception {
+        // TBBUG-002: null contents were counted as the text "null"
+        String body = "{\"name\":\"n\",\"size\":3,\"cells\":[{\"position\":0},{\"position\":1}]}";
+        mockMvc.perform(json(post(API + "/grids"), body).header("Authorization", newUser()))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void checkCell_byNonParticipantOrUnknownCell_isRefused() throws Exception {
+        String grid = createGrid(newUser());
+        long cellId = id(grid, "$.cells[0].id");
+
+        // TBBUG-003: only approved participants check cells, an unknown cell is 404 (it was 500)
+        mockMvc.perform(json(put(API + "/cells/" + cellId), "{\"checked\":true}").header("Authorization", newUser()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(json(put(API + "/cells/999999"), "{\"checked\":true}").header("Authorization", newUser()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deleteGrid_isCreatorOnlyAndNotifiesTheRoom() throws Exception {
+        String creator = newUser();
+        String grid = createGrid(creator);
+        long gridId = id(grid, "$.id");
+        String player = newUser();
+        join(player, JsonPath.read(grid, "$.shareURL"));
+
+        // TBBUG-005: a participant who is not the creator cannot delete the grid
+        mockMvc.perform(delete(API + "/grids/" + gridId).header("Authorization", player))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete(API + "/grids/" + gridId).header("Authorization", creator))
+                .andExpect(status().isNoContent());
+        verify(roomOperations).sendEvent(eq("grid:deleted"), any(Object.class));
+        mockMvc.perform(get(API + "/grids/" + gridId).header("Authorization", creator))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(delete(API + "/grids/" + gridId).header("Authorization", creator))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void join_archivedGrid_isForbidden() throws Exception {
+        String creator = newUser();
+        String grid = createGrid(creator);
+        mockMvc.perform(archiveRequest(id(grid, "$.id"), creator)).andExpect(status().isOk());
+
+        // TBBUG-006: an archived grid cannot be joined
+        mockMvc.perform(json(post(API + "/join/" + JsonPath.read(grid, "$.shareURL")), "{\"pseudo\":\"Late\"}")
+                .header("Authorization", newUser()))
+                .andExpect(status().isForbidden());
+    }
+
+    // --- TB-10: anonymous players ---
+
+    private String joinAsGuest(String shareURL, String pseudo, String guestToken) throws Exception {
+        MockHttpServletRequestBuilder request = json(post(API + "/join/" + shareURL), "{\"pseudo\":\"" + pseudo + "\"}");
+        if (guestToken != null) {
+            request = request.header("Authorization", "Bearer " + guestToken);
+        }
+        return mockMvc.perform(request)
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    @Test
+    void anonymousPlayer_joinsWithPseudoAndPlaysWithGuestToken() throws Exception {
+        String creator = newUser();
+        String grid = createGrid(creator);
+        long gridId = id(grid, "$.id");
+        long cellId = id(grid, "$.cells[0].id");
+
+        String joined = joinAsGuest(JsonPath.read(grid, "$.shareURL"), "Toto", null);
+        String guestToken = JsonPath.read(joined, "$.guestToken");
+        assertThat(guestToken).isNotBlank();
+        assertThat((Boolean) JsonPath.read(joined, "$.anonymous")).isTrue();
+        String guest = "Bearer " + guestToken;
+
+        mockMvc.perform(get(API + "/grids/" + gridId).header("Authorization", guest))
+                .andExpect(status().isOk());
+        mockMvc.perform(get(API + "/grids/user").header("Authorization", guest))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.grids[*].id", hasItem((int) gridId)));
+        mockMvc.perform(json(put(API + "/cells/" + cellId), "{\"checked\":true}").header("Authorization", guest))
+                .andExpect(status().isOk());
+        // the guest token is never visible in the participants list
+        String participants = mockMvc.perform(get(API + "/grids/" + gridId + "/participations")
+                .header("Authorization", creator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.approved[*].pseudo", hasItem("Toto")))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(participants).doesNotContain(guestToken);
+
+        // a guest cannot do what needs an account
+        mockMvc.perform(json(post(API + "/grids"), gridBody("x")).header("Authorization", guest))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(delete(API + "/grids/" + gridId).header("Authorization", guest))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void anonymousPlayer_cannotOpenAGridTheyDidNotJoin() throws Exception {
+        String grid = createGrid(newUser());
+        String otherGrid = createGrid(newUser());
+        String guestToken = JsonPath.read(joinAsGuest(JsonPath.read(grid, "$.shareURL"), "Toto", null), "$.guestToken");
+
+        mockMvc.perform(get(API + "/grids/" + id(otherGrid, "$.id")).header("Authorization", "Bearer " + guestToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(json(put(API + "/cells/" + id(otherGrid, "$.cells[0].id")), "{\"checked\":true}")
+                .header("Authorization", "Bearer " + guestToken))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void join_pseudoAlreadyUsedInGrid_isConflict() throws Exception {
+        String grid = createGrid(newUser());
+        String shareURL = JsonPath.read(grid, "$.shareURL");
+        joinAsGuest(shareURL, "Toto", null);
+
+        mockMvc.perform(json(post(API + "/join/" + shareURL), "{\"pseudo\":\"toto\"}"))
+                .andExpect(status().isConflict());
+        mockMvc.perform(json(post(API + "/join/" + shareURL), "{\"pseudo\":\"toto\"}")
+                .header("Authorization", newUser()))
+                .andExpect(status().isConflict());
+        // without a pseudo, an anonymous player cannot join
+        mockMvc.perform(json(post(API + "/join/" + shareURL), "{}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void register_linksTheGuestGamesPlayedWithTheSamePseudo() throws Exception {
+        String grid1 = createGrid(newUser());
+        String grid2 = createGrid(newUser());
+        String guestToken = JsonPath.read(joinAsGuest(JsonPath.read(grid1, "$.shareURL"), "Toto", null), "$.guestToken");
+        // same browser, other pseudo on another grid
+        joinAsGuest(JsonPath.read(grid2, "$.shareURL"), "Titi", guestToken);
+
+        String username = uniqueName("linked");
+        String body = "{\"username\":\"" + username + "\",\"password\":\"pwd\",\"guestToken\":\"" + guestToken
+                + "\",\"pseudo\":\"Toto\"}";
+        MvcResult result = mockMvc.perform(json(post(API + "/users/register"), body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.linkedParticipations").value(1))
+                .andReturn();
+        String user = "Bearer " + JsonPath.read(result.getResponse().getContentAsString(), "$.connectionToken");
+
+        mockMvc.perform(get(API + "/grids/user").header("Authorization", user))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.grids", hasSize(1)))
+                .andExpect(jsonPath("$.grids[0].id").value((int) id(grid1, "$.id")));
+        // the other game stays with the guest token
+        mockMvc.perform(get(API + "/grids/user").header("Authorization", "Bearer " + guestToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.grids", hasSize(1)))
+                .andExpect(jsonPath("$.grids[0].id").value((int) id(grid2, "$.id")));
+    }
+}

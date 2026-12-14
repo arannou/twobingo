@@ -1,8 +1,12 @@
 package com.twobingo.service;
 
-import com.twobingo.model.Cell;
+import com.twobingo.exceptions.ConflictException;
+import com.twobingo.exceptions.ForbiddenException;
+import com.twobingo.exceptions.ValidationException;
 import com.twobingo.model.Grid;
+import com.twobingo.model.JoinMode;
 import com.twobingo.model.Participation;
+import com.twobingo.model.ParticipationStatus;
 import com.twobingo.model.User;
 import com.twobingo.repository.CellRepository;
 import com.twobingo.repository.GridRepository;
@@ -14,12 +18,17 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
+import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -33,6 +42,9 @@ class ParticipationServiceTest {
 
     @Mock
     private CellRepository cellRepository;
+
+    @Mock
+    private GridSyncService gridSyncService;
 
     @InjectMocks
     private ParticipationService participationService;
@@ -58,4 +70,379 @@ class ParticipationServiceTest {
         assertThat(result.get(0).getUsername()).isEqualTo("player1");
     }
 
+    private static User user(long id) {
+        User user = new User();
+        user.setId(id);
+        user.setUsername("user" + id);
+        return user;
+    }
+
+    private static Grid grid(User creator, JoinMode mode) {
+        Grid grid = new Grid();
+        grid.setId(10L);
+        grid.setCreator(creator);
+        grid.setJoinMode(mode);
+        grid.setShareURL("share-uuid");
+        return grid;
+    }
+
+    private static Participation participation(long id, Grid grid, User user, ParticipationStatus status) {
+        Participation p = new Participation(grid, user, user.getUsername(), status);
+        p.setId(id);
+        return p;
+    }
+
+    @Test
+    void joinGrid_openMode_createsApprovedParticipationWithColor() throws Exception {
+        Grid grid = grid(user(1L), JoinMode.OPEN);
+        User player = user(2L);
+        when(gridRepository.findByShareURL("share-uuid")).thenReturn(Optional.of(grid));
+        when(participationRepository.findFirstByGridAndUseraccount(grid, player)).thenReturn(Optional.empty());
+        when(participationRepository.save(any(Participation.class))).thenAnswer(i -> i.getArgument(0));
+
+        Participation result = participationService.joinGrid("share-uuid", Requester.ofUser(player), "  Bob ");
+
+        assertThat(result.getStatus()).isEqualTo(ParticipationStatus.APPROVED);
+        assertThat(result.getPseudo()).isEqualTo("Bob");
+        assertThat(result.getColor()).isNotBlank();
+        verify(gridSyncService).notifyGridUpdated(10L);
+    }
+
+    @Test
+    void joinGrid_approvalMode_createsPendingParticipation() throws Exception {
+        Grid grid = grid(user(1L), JoinMode.APPROVAL);
+        User player = user(2L);
+        when(gridRepository.findByShareURL("share-uuid")).thenReturn(Optional.of(grid));
+        when(participationRepository.findFirstByGridAndUseraccount(grid, player)).thenReturn(Optional.empty());
+        when(participationRepository.save(any(Participation.class))).thenAnswer(i -> i.getArgument(0));
+
+        Participation result = participationService.joinGrid("share-uuid", Requester.ofUser(player), null);
+
+        assertThat(result.getStatus()).isEqualTo(ParticipationStatus.PENDING);
+        assertThat(result.getPseudo()).isEqualTo("user2");
+    }
+
+    @Test
+    void joinGrid_kickedUser_isForbidden() {
+        Grid grid = grid(user(1L), JoinMode.OPEN);
+        User player = user(2L);
+        when(gridRepository.findByShareURL("share-uuid")).thenReturn(Optional.of(grid));
+        when(participationRepository.findFirstByGridAndUseraccount(grid, player))
+                .thenReturn(Optional.of(participation(3L, grid, player, ParticipationStatus.KICKED)));
+
+        assertThatThrownBy(() -> participationService.joinGrid("share-uuid", Requester.ofUser(player), null))
+                .isInstanceOf(ForbiddenException.class);
+        verify(participationRepository, never()).save(any(Participation.class));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void getParticipants_creatorSeesApprovedAndPending() throws Exception {
+        User creator = user(1L);
+        Grid grid = grid(creator, JoinMode.APPROVAL);
+        when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
+        when(participationRepository.findByGrid(grid)).thenReturn(List.of(
+                participation(1L, grid, creator, ParticipationStatus.APPROVED),
+                participation(2L, grid, user(2L), ParticipationStatus.PENDING),
+                participation(3L, grid, user(3L), ParticipationStatus.KICKED)));
+
+        Map<String, Object> result = participationService.getParticipants(10L, Requester.ofUser(creator));
+
+        assertThat((List<Map<String, Object>>) result.get("approved")).extracting(m -> m.get("pseudo"))
+                .containsExactly("user1");
+        assertThat((List<Map<String, Object>>) result.get("pending")).extracting(m -> m.get("pseudo"))
+                .containsExactly("user2");
+    }
+
+    @Test
+    void getParticipants_approvedPlayerDoesNotSeePending() throws Exception {
+        User creator = user(1L);
+        User player = user(2L);
+        Grid grid = grid(creator, JoinMode.APPROVAL);
+        Participation own = participation(2L, grid, player, ParticipationStatus.APPROVED);
+        when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
+        when(participationRepository.findFirstByGridAndUseraccount(grid, player)).thenReturn(Optional.of(own));
+        when(participationRepository.findByGrid(grid)).thenReturn(List.of(
+                own, participation(3L, grid, user(3L), ParticipationStatus.PENDING)));
+
+        Map<String, Object> result = participationService.getParticipants(10L, Requester.ofUser(player));
+
+        assertThat((List<?>) result.get("approved")).hasSize(1);
+        assertThat((List<?>) result.get("pending")).isEmpty();
+    }
+
+    @Test
+    void getParticipants_pendingPlayerIsForbidden() {
+        User player = user(2L);
+        Grid grid = grid(user(1L), JoinMode.APPROVAL);
+        when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
+        when(participationRepository.findFirstByGridAndUseraccount(grid, player))
+                .thenReturn(Optional.of(participation(2L, grid, player, ParticipationStatus.PENDING)));
+
+        assertThatThrownBy(() -> participationService.getParticipants(10L, Requester.ofUser(player)))
+                .isInstanceOf(ForbiddenException.class);
+    }
+
+    @Test
+    void approve_byCreator_approvesPendingParticipation() throws Exception {
+        User creator = user(1L);
+        Grid grid = grid(creator, JoinMode.APPROVAL);
+        Participation pending = participation(5L, grid, user(2L), ParticipationStatus.PENDING);
+        when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
+        when(participationRepository.findById(5L)).thenReturn(Optional.of(pending));
+        when(participationRepository.save(any(Participation.class))).thenAnswer(i -> i.getArgument(0));
+
+        assertThat(participationService.approve(10L, 5L, creator).getStatus())
+                .isEqualTo(ParticipationStatus.APPROVED);
+        verify(gridSyncService).notifyGridUpdated(10L);
+    }
+
+    @Test
+    void approve_byNonCreator_isForbidden() {
+        Grid grid = grid(user(1L), JoinMode.APPROVAL);
+        when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
+
+        assertThatThrownBy(() -> participationService.approve(10L, 5L, user(2L)))
+                .isInstanceOf(ForbiddenException.class);
+        verify(participationRepository, never()).save(any(Participation.class));
+        verifyNoInteractions(gridSyncService);
+    }
+
+    @Test
+    void reject_byCreator_deletesPendingParticipation() throws Exception {
+        User creator = user(1L);
+        Grid grid = grid(creator, JoinMode.APPROVAL);
+        Participation pending = participation(5L, grid, user(2L), ParticipationStatus.PENDING);
+        when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
+        when(participationRepository.findById(5L)).thenReturn(Optional.of(pending));
+
+        participationService.reject(10L, 5L, creator);
+
+        verify(participationRepository).delete(pending);
+        verify(gridSyncService).notifyGridUpdated(10L);
+    }
+
+    @Test
+    void reject_byNonCreator_isForbidden() {
+        Grid grid = grid(user(1L), JoinMode.APPROVAL);
+        when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
+
+        assertThatThrownBy(() -> participationService.reject(10L, 5L, user(2L)))
+                .isInstanceOf(ForbiddenException.class);
+        verify(participationRepository, never()).delete(any(Participation.class));
+        verifyNoInteractions(gridSyncService);
+    }
+
+    @Test
+    void createParticipation_withoutUserAndGuestToken_isRejected() {
+        Participation noUser = new Participation(grid(user(1L), JoinMode.OPEN), "pseudo", ParticipationStatus.APPROVED);
+
+        assertThatThrownBy(() -> participationService.createParticipation(noUser))
+                .isInstanceOf(IllegalArgumentException.class);
+        verify(participationRepository, never()).save(any(Participation.class));
+        verifyNoInteractions(gridSyncService);
+    }
+
+    @Test
+    void joinGrid_unknownShareURL_throwsNotFound() {
+        when(gridRepository.findByShareURL("unknown")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> participationService.joinGrid("unknown", Requester.ofUser(user(2L)), null))
+                .isInstanceOf(NoSuchElementException.class);
+    }
+
+    @Test
+    void joinGrid_existingParticipation_isReturnedWithoutCreatingANewOne() throws Exception {
+        Grid grid = grid(user(1L), JoinMode.OPEN);
+        User player = user(2L);
+        Participation existing = participation(3L, grid, player, ParticipationStatus.PENDING);
+        when(gridRepository.findByShareURL("share-uuid")).thenReturn(Optional.of(grid));
+        when(participationRepository.findFirstByGridAndUseraccount(grid, player)).thenReturn(Optional.of(existing));
+
+        assertThat(participationService.joinGrid("share-uuid", Requester.ofUser(player), "other")).isSameAs(existing);
+        verify(participationRepository, never()).save(any(Participation.class));
+        verifyNoInteractions(gridSyncService);
+    }
+
+    @Test
+    void getParticipants_unknownGrid_throwsNotFound() {
+        when(gridRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> participationService.getParticipants(99L, Requester.ofUser(user(1L))))
+                .isInstanceOf(NoSuchElementException.class);
+    }
+
+    @Test
+    void approve_alreadyApprovedParticipation_isRejected() {
+        User creator = user(1L);
+        Grid grid = grid(creator, JoinMode.APPROVAL);
+        when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
+        when(participationRepository.findById(5L))
+                .thenReturn(Optional.of(participation(5L, grid, user(2L), ParticipationStatus.APPROVED)));
+
+        assertThatThrownBy(() -> participationService.approve(10L, 5L, creator))
+                .isInstanceOf(ValidationException.class);
+        verify(participationRepository, never()).save(any(Participation.class));
+    }
+
+    @Test
+    void approve_participationOfAnotherGrid_throwsNotFound() {
+        User creator = user(1L);
+        Grid grid = grid(creator, JoinMode.APPROVAL);
+        Grid otherGrid = grid(creator, JoinMode.APPROVAL);
+        otherGrid.setId(11L);
+        when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
+        when(participationRepository.findById(5L))
+                .thenReturn(Optional.of(participation(5L, otherGrid, user(2L), ParticipationStatus.PENDING)));
+
+        assertThatThrownBy(() -> participationService.approve(10L, 5L, creator))
+                .isInstanceOf(NoSuchElementException.class);
+    }
+
+    // ---- TB-10: anonymous players ----
+
+    private static Participation guestParticipation(long id, Grid grid, String pseudo, String guestToken) {
+        Participation p = new Participation(grid, pseudo, ParticipationStatus.APPROVED);
+        p.setId(id);
+        p.setGuestToken(guestToken);
+        return p;
+    }
+
+    @Test
+    void joinGrid_withoutRequester_createsGuestParticipationWithNewToken() throws Exception {
+        Grid grid = grid(user(1L), JoinMode.OPEN);
+        when(gridRepository.findByShareURL("share-uuid")).thenReturn(Optional.of(grid));
+        when(participationRepository.save(any(Participation.class))).thenAnswer(i -> i.getArgument(0));
+
+        Participation result = participationService.joinGrid("share-uuid", null, " Toto ");
+
+        assertThat(result.isAnonymous()).isTrue();
+        assertThat(result.getPseudo()).isEqualTo("Toto");
+        assertThat(result.getGuestToken()).hasSize(36);
+        assertThat(result.getStatus()).isEqualTo(ParticipationStatus.APPROVED);
+    }
+
+    @Test
+    void joinGrid_knownGuest_reusesTheGuestTokenOnAnotherGrid() throws Exception {
+        Grid grid = grid(user(1L), JoinMode.APPROVAL);
+        Requester guest = Requester.ofGuest("guest-token");
+        when(gridRepository.findByShareURL("share-uuid")).thenReturn(Optional.of(grid));
+        when(participationRepository.findFirstByGridAndGuestToken(grid, "guest-token")).thenReturn(Optional.empty());
+        when(participationRepository.save(any(Participation.class))).thenAnswer(i -> i.getArgument(0));
+
+        Participation result = participationService.joinGrid("share-uuid", guest, "Toto");
+
+        assertThat(result.getGuestToken()).isEqualTo("guest-token");
+        assertThat(result.getStatus()).isEqualTo(ParticipationStatus.PENDING);
+    }
+
+    @Test
+    void joinGrid_guestWithoutPseudo_isRejected() {
+        Grid grid = grid(user(1L), JoinMode.OPEN);
+        when(gridRepository.findByShareURL("share-uuid")).thenReturn(Optional.of(grid));
+
+        assertThatThrownBy(() -> participationService.joinGrid("share-uuid", null, "  "))
+                .isInstanceOf(ValidationException.class);
+        verify(participationRepository, never()).save(any(Participation.class));
+    }
+
+    @Test
+    void joinGrid_pseudoAlreadyUsedInGrid_isConflict() {
+        Grid grid = grid(user(1L), JoinMode.OPEN);
+        when(gridRepository.findByShareURL("share-uuid")).thenReturn(Optional.of(grid));
+        when(participationRepository.existsByGridAndPseudoIgnoreCase(grid, "user1")).thenReturn(true);
+
+        assertThatThrownBy(() -> participationService.joinGrid("share-uuid", null, "user1"))
+                .isInstanceOf(ConflictException.class);
+        verify(participationRepository, never()).save(any(Participation.class));
+    }
+
+    @Test
+    void joinGrid_archivedGrid_isForbidden() {
+        Grid grid = grid(user(1L), JoinMode.OPEN);
+        grid.setIsArchived(true);
+        when(gridRepository.findByShareURL("share-uuid")).thenReturn(Optional.of(grid));
+
+        assertThatThrownBy(() -> participationService.joinGrid("share-uuid", Requester.ofUser(user(2L)), "Bob"))
+                .isInstanceOf(ForbiddenException.class);
+        verify(participationRepository, never()).save(any(Participation.class));
+    }
+
+    @Test
+    void canViewGrid_creatorAndParticipantsButNotKickedNorStrangers() {
+        User creator = user(1L);
+        Grid grid = grid(creator, JoinMode.OPEN);
+        Requester kicked = Requester.ofGuest("kicked");
+        Requester stranger = Requester.ofGuest("stranger");
+        Requester guest = Requester.ofGuest("guest");
+        when(participationRepository.findFirstByGridAndGuestToken(grid, "guest"))
+                .thenReturn(Optional.of(guestParticipation(4L, grid, "Toto", "guest")));
+        Participation kickedParticipation = guestParticipation(5L, grid, "Titi", "kicked");
+        kickedParticipation.setStatus(ParticipationStatus.KICKED);
+        when(participationRepository.findFirstByGridAndGuestToken(grid, "kicked"))
+                .thenReturn(Optional.of(kickedParticipation));
+        when(participationRepository.findFirstByGridAndGuestToken(grid, "stranger")).thenReturn(Optional.empty());
+
+        assertThat(participationService.canViewGrid(grid, Requester.ofUser(creator))).isTrue();
+        assertThat(participationService.canViewGrid(grid, guest)).isTrue();
+        assertThat(participationService.canViewGrid(grid, kicked)).isFalse();
+        assertThat(participationService.canViewGrid(grid, stranger)).isFalse();
+        assertThat(participationService.canViewGrid(grid, null)).isFalse();
+    }
+
+    @Test
+    void linkGuestParticipations_linksOnlyTheSamePseudo() {
+        User newUser = user(7L);
+        Grid grid1 = grid(user(1L), JoinMode.OPEN);
+        Grid grid2 = grid(user(1L), JoinMode.OPEN);
+        grid2.setId(11L);
+        Participation sameP = guestParticipation(1L, grid1, "toto", "guest-token");
+        Participation otherP = guestParticipation(2L, grid2, "Titi", "guest-token");
+        when(participationRepository.findByGuestToken("guest-token")).thenReturn(List.of(sameP, otherP));
+        when(participationRepository.findFirstByGridAndUseraccount(grid1, newUser)).thenReturn(Optional.empty());
+
+        int linked = participationService.linkGuestParticipations(newUser, "guest-token", "Toto");
+
+        assertThat(linked).isEqualTo(1);
+        assertThat(sameP.getUser()).isSameAs(newUser);
+        assertThat(sameP.getGuestToken()).isNull();
+        assertThat(otherP.getUser()).isNull();
+        assertThat(otherP.getGuestToken()).isEqualTo("guest-token");
+        verify(participationRepository).save(sameP);
+        verify(gridSyncService).notifyGridUpdated(10L);
+    }
+
+    @Test
+    void linkGuestParticipations_skipsGridWhereUserAlreadyParticipates() {
+        User newUser = user(7L);
+        Grid grid = grid(user(1L), JoinMode.OPEN);
+        Participation guestP = guestParticipation(1L, grid, "Toto", "guest-token");
+        when(participationRepository.findByGuestToken("guest-token")).thenReturn(List.of(guestP));
+        when(participationRepository.findFirstByGridAndUseraccount(grid, newUser))
+                .thenReturn(Optional.of(participation(9L, grid, newUser, ParticipationStatus.APPROVED)));
+
+        assertThat(participationService.linkGuestParticipations(newUser, "guest-token", "Toto")).isZero();
+        assertThat(guestP.getUser()).isNull();
+        verify(participationRepository, never()).save(any(Participation.class));
+    }
+
+    @Test
+    void linkGuestParticipations_withoutGuestTokenOrPseudo_doesNothing() {
+        assertThat(participationService.linkGuestParticipations(user(7L), null, "Toto")).isZero();
+        assertThat(participationService.linkGuestParticipations(user(7L), "guest-token", " ")).isZero();
+        verifyNoInteractions(participationRepository, gridSyncService);
+    }
+
+    @Test
+    void getParticipants_approvedGuestSeesApprovedList() throws Exception {
+        Grid grid = grid(user(1L), JoinMode.OPEN);
+        Participation own = guestParticipation(4L, grid, "Toto", "guest");
+        when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
+        when(participationRepository.findFirstByGridAndGuestToken(grid, "guest")).thenReturn(Optional.of(own));
+        when(participationRepository.findByGrid(grid)).thenReturn(List.of(own));
+
+        Map<String, Object> result = participationService.getParticipants(10L, Requester.ofGuest("guest"));
+
+        assertThat((List<?>) result.get("approved")).hasSize(1);
+    }
 }

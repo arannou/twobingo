@@ -5,8 +5,13 @@
     <div v-if="gridStore.error" class="banner error-message">
       <p>{{ gridStore.error }}</p>
     </div>
+    <div v-if="gridStore.infoMessage" class="banner info-message">
+      <p>{{ gridStore.infoMessage }}</p>
+      <button class="small" @click="gridStore.infoMessage = null">{{ t('dashboard.dismiss') }}</button>
+    </div>
     <div v-if="!userStore.currentUser.username" class="banner info-message">
       <p>{{ t('dashboard.connectToCreateGrids') }}</p>
+      <p v-if="guestPseudo">{{ t('dashboard.guestGames', { pseudo: guestPseudo }) }}</p>
     </div>
 
     <div v-if="gridStore.loading" class="banner loading-message">
@@ -73,6 +78,7 @@ import { useUserStore } from '../stores/user'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import GridCard from './GridComponents/GridCard.vue'
+import { guestSession } from '../services/guestSession'
 
 
 const router = useRouter()
@@ -84,8 +90,13 @@ const navigateToCreate = () => {
   router.push('/grid-creator')
 }
 
+// anonymous player of this browser (TB-10)
+const guestPseudo = ref(guestSession.getToken() ? guestSession.getPseudo() : null)
+
 const loadGrids = async () => {
-  if (userStore.currentUser.username) {
+  guestPseudo.value = guestSession.getToken() ? guestSession.getPseudo() : null
+  // a registered user, or an anonymous player: the API returns their grids
+  if (userStore.currentUser.username || guestSession.getToken()) {
     gridStore.fetchForUser()
   } else {
     console.log('No user logged in, loading grids from localStorage')

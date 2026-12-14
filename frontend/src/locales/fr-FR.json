@@ -20,7 +20,9 @@
         "cancel": "Annuler",
         "haveAccount": "Déjà un compte ? Se connecter ici",
         "repeatPassword": "Répéter le mot de passe",
-        "register": "S'inscrire"
+        "register": "S'inscrire",
+        "linkGames": "Lier les parties jouées sans compte, avec ce pseudo :",
+        "linkPseudo": "Pseudo utilisé dans vos parties"
     },
     "dashboard": {
         "loading": "Chargement...",
@@ -29,13 +31,19 @@
         "noItems": "Aucun élément trouvé",
         "ownerOnly": "Seulement créé par moi",
         "archivedItems": "Archives",
-        "connectToCreateGrids": "Connectez votre compte pour créer et gérer des grilles"
+        "connectToCreateGrids": "Connectez votre compte pour créer et gérer des grilles",
+        "dismiss": "OK",
+        "guestGames": "Vous jouez en tant que {pseudo} sans compte. Créez un compte pour garder vos parties."
     },
     "verb": {
         "play": "Jouer",
         "share": "Partager",
         "edit": "Modifier",
-        "delete": "Supprimer"
+        "delete": "Supprimer",
+        "archive": "Archiver",
+        "unarchive": "Désarchiver",
+        "approve": "Accepter",
+        "reject": "Refuser"
     },
     "answer": {
         "yes": "Oui",
@@ -44,6 +52,30 @@
     "gridCard": {
         "confirmDelete": "Êtes-vous sûr ?",
         "copySuccess": "Lien copié avec succès !",
-        "copyFailure": "Échec de la copie du lien."
+        "copyFailure": "Échec de la copie du lien.",
+        "archived": "Archivée"
+    },
+    "gridEditor": {
+        "joinMode": "Mode d'accès",
+        "joinModes": {
+            "OPEN": "Ouvert (toute personne ayant le lien)",
+            "APPROVAL": "Sur validation"
+        }
+    },
+    "gridPlayer": {
+        "participants": "Participants",
+        "noParticipants": "Aucun participant pour l'instant",
+        "pendingParticipants": "Demandes en attente",
+        "noPendingParticipants": "Aucune demande en attente",
+        "archivedReadonly": "Cette grille est archivée et en lecture seule.",
+        "gridDeleted": "La grille « {name} » a été supprimée par son créateur."
+    },
+    "joinGrid": {
+        "title": "Rejoindre une grille",
+        "pseudo": "Pseudo",
+        "join": "Rejoindre",
+        "pending": "Votre demande est en attente de validation par le créateur de la grille. Rafraîchissez la page une fois acceptée.",
+        "joinAsGuest": "Rejoindre sans compte",
+        "orUseAccount": "Ou utilisez un compte pour retrouver vos parties sur tous vos appareils :"
     }
 }

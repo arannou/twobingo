@@ -1,0 +1,207 @@
+# Database schema of Twobingo, managed by Liquibase (see docs/technical/database.md).
+# Hibernate only validates the schema (spring.jpa.hibernate.ddl-auto=validate).
+# Rules:
+# - never change a changeset that already ran: add a new one
+# - a changeset that may meet a database created before Liquibase has a precondition with onFail: MARK_RAN
+databaseChangeLog:
+
+  # ---------------------------------------------------------------------------
+  # 001 - schema before TB-07 (it was created by Hibernate ddl-auto=update).
+  # On an existing database, the tables are already there: the changesets are only marked as run.
+  # ---------------------------------------------------------------------------
+  - changeSet:
+      id: 001-create-useraccount
+      author: twobingo
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: useraccount
+      changes:
+        - createTable:
+            tableName: useraccount
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, nullable: false } }
+              - column: { name: username, type: VARCHAR(255), constraints: { nullable: false } }
+              - column: { name: avatar_image_path, type: VARCHAR(1000) }
+              - column: { name: password, type: VARCHAR(255), constraints: { nullable: false } }
+              - column: { name: created_at, type: TIMESTAMP }
+              - column: { name: connection_token, type: VARCHAR(255) }
+
+  - changeSet:
+      id: 001-create-grid
+      author: twobingo
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: grid
+      changes:
+        - createTable:
+            tableName: grid
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, nullable: false } }
+              - column: { name: name, type: VARCHAR(255), constraints: { nullable: false } }
+              - column: { name: description, type: VARCHAR(1000) }
+              - column: { name: size, type: INTEGER, constraints: { nullable: false } }
+              - column: { name: theme, type: VARCHAR(100) }
+              - column: { name: color, type: VARCHAR(50) }
+              - column: { name: is_archived, type: BOOLEAN }
+              - column: { name: created_at, type: TIMESTAMP }
+              - column:
+                  name: user_id
+                  type: BIGINT
+                  constraints: { foreignKeyName: fk_grid_creator, referencedTableName: useraccount, referencedColumnNames: id }
+
+  - changeSet:
+      id: 001-create-cell
+      author: twobingo
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: cell
+      changes:
+        - createTable:
+            tableName: cell
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, nullable: false } }
+              - column:
+                  name: grid_id
+                  type: BIGINT
+                  constraints: { foreignKeyName: fk_cell_grid, referencedTableName: grid, referencedColumnNames: id }
+              - column: { name: content, type: VARCHAR(1000) }
+              - column: { name: is_checked, type: BOOLEAN }
+              - column: { name: created_at, type: TIMESTAMP }
+              - column: { name: position, type: INTEGER }
+
+  - changeSet:
+      id: 001-create-participation
+      author: twobingo
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: participation
+      changes:
+        - createTable:
+            tableName: participation
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, nullable: false } }
+              - column:
+                  name: grid_id
+                  type: BIGINT
+                  constraints: { foreignKeyName: fk_participation_grid, referencedTableName: grid, referencedColumnNames: id }
+              - column:
+                  name: user_id
+                  type: BIGINT
+                  constraints: { foreignKeyName: fk_participation_user, referencedTableName: useraccount, referencedColumnNames: id }
+              - column: { name: pseudo, type: VARCHAR(100) }
+              - column: { name: created_at, type: TIMESTAMP }
+
+  # ---------------------------------------------------------------------------
+  # 002 - TB-07 / TB-08: join mode, share link, participation status and color.
+  # A database started with the TB-07 work in progress may already have these columns.
+  # ---------------------------------------------------------------------------
+  - changeSet:
+      id: 002-grid-join-mode
+      author: twobingo
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists: { tableName: grid, columnName: join_mode }
+      changes:
+        - addColumn:
+            tableName: grid
+            columns:
+              - column: { name: join_mode, type: VARCHAR(20) }
+
+  - changeSet:
+      id: 002-grid-share-url
+      author: twobingo
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists: { tableName: grid, columnName: share_url }
+      changes:
+        - addColumn:
+            tableName: grid
+            columns:
+              - column: { name: share_url, type: VARCHAR(36), constraints: { unique: true, uniqueConstraintName: uk_grid_share_url } }
+
+  - changeSet:
+      id: 002-participation-status
+      author: twobingo
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists: { tableName: participation, columnName: status }
+      changes:
+        - addColumn:
+            tableName: participation
+            columns:
+              - column: { name: status, type: VARCHAR(20) }
+
+  - changeSet:
+      id: 002-participation-color
+      author: twobingo
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists: { tableName: participation, columnName: color }
+      changes:
+        - addColumn:
+            tableName: participation
+            columns:
+              - column: { name: color, type: VARCHAR(50) }
+
+  # Fill the new columns for rows created before TB-07. Only NULL values are changed.
+  - changeSet:
+      id: 002-backfill-grid
+      author: twobingo
+      changes:
+        - sql:
+            sql: UPDATE grid SET join_mode = 'OPEN' WHERE join_mode IS NULL
+        - sql:
+            dbms: postgresql
+            sql: UPDATE grid SET share_url = CAST(gen_random_uuid() AS VARCHAR(36)) WHERE share_url IS NULL
+        - sql:
+            dbms: h2
+            sql: UPDATE grid SET share_url = CAST(RANDOM_UUID() AS VARCHAR(36)) WHERE share_url IS NULL
+
+  # The old is_approved column gives the status. It is kept in the table (not dropped), unused.
+  - changeSet:
+      id: 002-backfill-participation-status-from-is-approved
+      author: twobingo
+      preConditions:
+        - onFail: MARK_RAN
+        - columnExists: { tableName: participation, columnName: is_approved }
+      changes:
+        - sql:
+            sql: >
+              UPDATE participation SET status = CASE WHEN is_approved = TRUE THEN 'APPROVED' ELSE 'PENDING' END
+              WHERE status IS NULL
+
+  - changeSet:
+      id: 002-backfill-participation-status
+      author: twobingo
+      changes:
+        - sql:
+            sql: UPDATE participation SET status = 'PENDING' WHERE status IS NULL
+
+  # ---------------------------------------------------------------------------
+  # 003 - TB-10: anonymous players. A guest token identifies the browser of an anonymous player.
+  # ---------------------------------------------------------------------------
+  - changeSet:
+      id: 003-participation-guest-token
+      author: twobingo
+      changes:
+        - addColumn:
+            tableName: participation
+            columns:
+              - column: { name: guest_token, type: VARCHAR(36) }
+        - createIndex:
+            tableName: participation
+            indexName: idx_participation_guest_token
+            columns:
+              - column: { name: guest_token }

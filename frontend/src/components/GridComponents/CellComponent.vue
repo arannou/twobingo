@@ -14,6 +14,11 @@ const props = defineProps({
   editable: {
     type: Boolean,
     default: true
+  },
+  // read-only cells cannot be checked nor edited (e.g. archived grid)
+  readonly: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -37,6 +42,7 @@ onMounted(() => {
 })
 
 const clickCell = () => {
+  if (props.readonly) return
   if (!props.editable) {
     editedCell.value.isChecked = !editedCell.value.isChecked
     emit('check', editedCell.value.isChecked)
@@ -76,7 +82,7 @@ watch(() => props.data, (newdata) => {
   <div :class="'cell-component ' + (isChecked ? 'checked' : '')" @click="clickCell()" @focusout="evt => closeEdition(evt)" >
     <span v-if="mode === 'read'">{{ editedCell.content  ?? index }}</span>
     <input class="content-input" ref="editInput" :name="'cell-content-' + index" v-show="mode === 'edit'" type="text" v-model="editedCell.content"/>
-    <input class="check-input" v-show="mode !== 'edit'" type="checkbox" 
+    <input class="check-input" v-show="mode !== 'edit'" type="checkbox" :disabled="readonly"
     :checked="isChecked" v-model="editedCell.isChecked" @change="$emit('check', editedCell.isChecked)"/>
   </div>
 </template>

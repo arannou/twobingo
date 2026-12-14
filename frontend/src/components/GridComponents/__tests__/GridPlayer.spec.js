@@ -1,0 +1,111 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { reactive, nextTick } from 'vue'
+import { mount, flushPromises } from '@vue/test-utils'
+import { createTestingPinia } from '@pinia/testing'
+import GridPlayer from '../GridPlayer.vue'
+import { useGridStore } from '../../../stores/grid'
+import { useNotificationStore } from '../../../stores/notifications'
+
+const route = reactive({ params: { gridId: '1' } })
+const router = { push: vi.fn() }
+
+vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => router }))
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key) => key }) }))
+
+// listener registered on the notifications store for an event
+const listener = (notificationStore, event) =>
+  notificationStore.onEvent.mock.calls.find(([name]) => name === event)[1]
+
+const mountPlayer = () => {
+  const pinia = createTestingPinia({ createSpy: vi.fn })
+  const gridStore = useGridStore(pinia)
+  const notificationStore = useNotificationStore(pinia)
+  gridStore.fetchGridById.mockResolvedValue({ id: 1, cells: [] })
+  const wrapper = mount(GridPlayer, {
+    global: {
+      plugins: [pinia],
+      stubs: { CellComponent: true, GridParticipants: true },
+    },
+  })
+  return { wrapper, gridStore, notificationStore }
+}
+
+describe('GridPlayer real-time sync', () => {
+  beforeEach(() => {
+    route.params = { gridId: '1' }
+    router.push.mockClear()
+  })
+
+  it('joins the grid room and listens to grid events on mount', () => {
+    const { notificationStore } = mountPlayer()
+
+    expect(notificationStore.joinGridRoom).toHaveBeenCalledWith(1)
+    const events = notificationStore.onEvent.mock.calls.map(([name]) => name)
+    expect(events).toEqual(expect.arrayContaining(['cell:changed', 'grid:updated', 'grid:deleted', 'connect']))
+  })
+
+  it('applies cell:changed events through the grid store', () => {
+    const { gridStore, notificationStore } = mountPlayer()
+    const event = { gridId: 1, cellId: 10, isChecked: true }
+
+    listener(notificationStore, 'cell:changed')(event)
+
+    expect(gridStore.applyCellChange).toHaveBeenCalledWith(event)
+  })
+
+  it('refetches the grid on grid:updated for this grid only', () => {
+    const { gridStore, notificationStore } = mountPlayer()
+    const onGridUpdated = listener(notificationStore, 'grid:updated')
+
+    onGridUpdated({ gridId: 2 })
+    expect(gridStore.refreshGrid).not.toHaveBeenCalled()
+
+    onGridUpdated({ gridId: 1 })
+    expect(gridStore.refreshGrid).toHaveBeenCalledWith(1)
+  })
+
+  it('goes back to the dashboard with a message when this grid is deleted', () => {
+    const { gridStore, notificationStore } = mountPlayer()
+    const onGridDeleted = listener(notificationStore, 'grid:deleted')
+
+    onGridDeleted({ gridId: 2 })
+    expect(router.push).not.toHaveBeenCalled()
+
+    onGridDeleted({ gridId: 1 })
+    expect(gridStore.removeDeletedGrid).toHaveBeenCalledWith(1)
+    expect(gridStore.infoMessage).toBe('gridPlayer.gridDeleted')
+    expect(router.push).toHaveBeenCalledWith('/')
+  })
+
+  it('joins again and resyncs the grid on reconnection', () => {
+    const { gridStore, notificationStore } = mountPlayer()
+    notificationStore.joinGridRoom.mockClear()
+
+    listener(notificationStore, 'connect')()
+
+    expect(notificationStore.joinGridRoom).toHaveBeenCalledWith(1)
+    expect(gridStore.refreshGrid).toHaveBeenCalledWith(1)
+  })
+
+  it('moves to the new room when the route grid changes', async () => {
+    const { gridStore, notificationStore } = mountPlayer()
+
+    route.params = { gridId: '2' }
+    await nextTick()
+
+    expect(notificationStore.leaveGridRoom).toHaveBeenCalledWith(1)
+    expect(notificationStore.joinGridRoom).toHaveBeenLastCalledWith(2)
+    expect(gridStore.fetchGridById).toHaveBeenLastCalledWith(2)
+  })
+
+  it('leaves the room and removes every listener on unmount', async () => {
+    const { wrapper, notificationStore } = mountPlayer()
+    await flushPromises()
+    const added = notificationStore.onEvent.mock.calls
+
+    wrapper.unmount()
+
+    expect(notificationStore.leaveGridRoom).toHaveBeenCalledWith(1)
+    expect(notificationStore.offEvent.mock.calls).toEqual(added)
+  })
+})

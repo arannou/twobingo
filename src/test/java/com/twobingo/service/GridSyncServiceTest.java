@@ -1,0 +1,185 @@
+package com.twobingo.service;
+
+import com.corundumstudio.socketio.BroadcastOperations;
+import com.corundumstudio.socketio.SocketIOClient;
+import com.corundumstudio.socketio.SocketIOServer;
+import com.twobingo.model.Cell;
+import com.twobingo.model.Grid;
+import com.twobingo.repository.GridRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class GridSyncServiceTest {
+
+    @Mock
+    private SocketIOServer socketIOServer;
+
+    @Mock
+    private BroadcastOperations roomOperations;
+
+    @Mock
+    private SocketIOClient client;
+
+    @Mock
+    private GridRepository gridRepository;
+
+    private GridSyncService gridSyncService;
+
+    @BeforeEach
+    void setUp() {
+        SocketService socketService = new SocketService();
+        socketService.setSocketIOServer(socketIOServer);
+        gridSyncService = new GridSyncService(socketService, gridRepository);
+    }
+
+    private static Cell cell(long gridId, long cellId, Boolean checked) {
+        Grid grid = new Grid();
+        grid.setId(gridId);
+        Cell cell = new Cell("content");
+        cell.setId(cellId);
+        cell.setGrid(grid);
+        cell.setIsChecked(checked);
+        return cell;
+    }
+
+    @Test
+    void notifyCellChanged_emitsToGridRoomOnly() {
+        when(socketIOServer.getRoomOperations("grid:7")).thenReturn(roomOperations);
+
+        gridSyncService.notifyCellChanged(cell(7L, 3L, true));
+
+        verify(roomOperations).sendEvent("cell:changed", Map.of("gridId", 7L, "cellId", 3L, "isChecked", true));
+        verify(socketIOServer, never()).getBroadcastOperations();
+    }
+
+    @Test
+    void notifyCellChanged_withUncheckedCell_sendsFalse() {
+        when(socketIOServer.getRoomOperations("grid:7")).thenReturn(roomOperations);
+
+        gridSyncService.notifyCellChanged(cell(7L, 3L, false));
+
+        verify(roomOperations).sendEvent("cell:changed", Map.of("gridId", 7L, "cellId", 3L, "isChecked", false));
+    }
+
+    @Test
+    void notifyCellChanged_withoutGrid_emitsNothing() {
+        Cell orphan = new Cell("content");
+
+        gridSyncService.notifyCellChanged(orphan);
+        gridSyncService.notifyCellChanged(null);
+
+        verifyNoInteractions(socketIOServer);
+    }
+
+    @Test
+    void notifyGridUpdated_emitsMinimalPayloadToGridRoom() {
+        when(socketIOServer.getRoomOperations("grid:7")).thenReturn(roomOperations);
+
+        gridSyncService.notifyGridUpdated(7L);
+
+        verify(roomOperations).sendEvent("grid:updated", Map.of("gridId", 7L));
+        verify(socketIOServer, never()).getBroadcastOperations();
+    }
+
+    @Test
+    void notifyGridDeleted_emitsMinimalPayloadToGridRoom() {
+        when(socketIOServer.getRoomOperations("grid:7")).thenReturn(roomOperations);
+
+        gridSyncService.notifyGridDeleted(7L);
+        gridSyncService.notifyGridDeleted(null);
+
+        verify(roomOperations).sendEvent("grid:deleted", Map.of("gridId", 7L));
+    }
+
+    @Test
+    void notifyGridUpdated_withNullId_emitsNothing() {
+        gridSyncService.notifyGridUpdated(null);
+
+        verifyNoInteractions(socketIOServer);
+    }
+
+    @Test
+    void notify_withoutSocketServer_isNoop() {
+        GridSyncService unbound = new GridSyncService(new SocketService(), gridRepository);
+
+        assertThatCode(() -> unbound.notifyGridUpdated(7L)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void notify_socketFailure_doesNotPropagate() {
+        when(socketIOServer.getRoomOperations(anyString())).thenReturn(roomOperations);
+        doThrow(new IllegalStateException("socket down")).when(roomOperations).sendEvent(anyString(), any());
+
+        assertThatCode(() -> gridSyncService.notifyGridUpdated(7L)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void joinGrid_existingGrid_joinsRoomAndIsIdempotent() {
+        when(gridRepository.existsById(7L)).thenReturn(true);
+
+        assertThat(gridSyncService.joinGrid(client, Map.of("gridId", 7))).isTrue();
+        assertThat(gridSyncService.joinGrid(client, Map.of("gridId", "7"))).isTrue();
+
+        // joinRoom is set-based in netty-socketio: re-joining after a reconnection is harmless
+        verify(client, times(2)).joinRoom("grid:7");
+    }
+
+    @Test
+    void joinGrid_unknownGrid_isIgnored() {
+        when(gridRepository.existsById(99L)).thenReturn(false);
+
+        assertThat(gridSyncService.joinGrid(client, Map.of("gridId", 99))).isFalse();
+        verify(client, never()).joinRoom(anyString());
+    }
+
+    @Test
+    void joinGrid_invalidPayload_isIgnored() {
+        Map<String, Object> nullId = new HashMap<>();
+        nullId.put("gridId", null);
+
+        assertThat(gridSyncService.joinGrid(client, Map.of("gridId", "abc"))).isFalse();
+        assertThat(gridSyncService.joinGrid(client, nullId)).isFalse();
+        assertThat(gridSyncService.joinGrid(client, "7")).isFalse();
+        assertThat(gridSyncService.joinGrid(client, null)).isFalse();
+
+        verify(client, never()).joinRoom(anyString());
+        verifyNoInteractions(gridRepository);
+    }
+
+    @Test
+    void leaveGrid_leavesRoom() {
+        assertThat(gridSyncService.leaveGrid(client, Map.of("gridId", 7L))).isTrue();
+
+        verify(client).leaveRoom("grid:7");
+    }
+
+    @Test
+    void leaveGrid_invalidPayload_isIgnored() {
+        assertThat(gridSyncService.leaveGrid(client, Map.of())).isFalse();
+
+        verify(client, never()).leaveRoom(anyString());
+    }
+
+    @Test
+    void roomName_followsContract() {
+        assertThat(GridSyncService.roomName(12L)).isEqualTo("grid:12");
+    }
+}

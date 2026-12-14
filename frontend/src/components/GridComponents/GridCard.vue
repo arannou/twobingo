@@ -1,13 +1,15 @@
 <script setup>
 
 import { useRouter } from 'vue-router'
-import { onMounted, ref, useTemplateRef, nextTick } from 'vue'
+import { onMounted, ref, useTemplateRef, nextTick, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useGridStore } from '../../stores/grid'
+import { useUserStore } from '../../stores/user'
 
 
 const router = useRouter()
 const gridStore = useGridStore()
+const userStore = useUserStore()
 const { t } = useI18n()
 
 const props = defineProps({
@@ -15,8 +17,22 @@ const props = defineProps({
 })
 
 
+const isCreator = computed(() =>
+  !!userStore.currentUser.username && props.grid.creatorUsername === userStore.currentUser.username
+)
+
+const archiveError = ref(null)
+const onToggleArchive = async () => {
+  archiveError.value = null
+  try {
+    await gridStore.setArchived(props.grid.id, !props.grid.isArchived)
+  } catch (err) {
+    archiveError.value = err.message
+  }
+}
+
 const copyLink = () => {
-    const link = `${window.location.origin}/join/gridId=${props.grid.id}`
+    const link = `${window.location.origin}/join/${props.grid.shareURL}`
     navigator.clipboard.writeText(link)
         .then(() => {
             copySuccessVisible.value = true
@@ -41,6 +57,17 @@ const onDeleteClick = () => {
     confirmationVisible.value = true
 }
 
+const deleteError = ref(null)
+const onConfirmDelete = async () => {
+  deleteError.value = null
+  try {
+    await gridStore.deleteGrid(props.grid.id)
+  } catch (err) {
+    confirmationVisible.value = false
+    deleteError.value = err.message
+  }
+}
+
 const onEditGrid = () => {
   gridStore.selectedGrid = props.grid
   router.push({name: 'GridEditor', query: { 'gridId': props.grid.id }})
@@ -56,7 +83,7 @@ const onClickPlay = () => {
     <div class="confirmation confirm-delete" v-if="confirmationVisible">
       <p>{{ t('gridCard.confirmDelete') }}</p>
       <div class="button-group">
-        <button class="small" @click="gridStore.deleteGrid(props.grid.id)">{{ t('answer.yes') }}</button>
+        <button class="small" @click="onConfirmDelete()">{{ t('answer.yes') }}</button>
         <button class="small" @click="confirmationVisible = false">{{ t('answer.no') }}</button>
       </div>
     </div>
@@ -66,15 +93,21 @@ const onClickPlay = () => {
       <div class="confirmation confirm-failure" v-if="copyFailureVisible">
       <p>{{ t('gridCard.copyFailure') }}</p>
     </div>
-    <h3>{{ props.grid.name }}</h3>
+    <h3>{{ props.grid.name }} <span v-if="props.grid.isArchived" class="archived-badge">{{ t('gridCard.archived') }}</span></h3>
     <p>{{ props.grid.description }}</p>
 
     <div class="icon-group">
         <button class="small primary" @click="onClickPlay()" :title="t('verb.play')"> {{t('verb.play') }} ⚡</button>
         <button class="small" @click="copyLink()" :title="t('verb.share')">🔗</button>
-        <button class="small" @click="onEditGrid()" :title="t('verb.edit')">✏️</button>
-        <button class="small" @click="onDeleteClick()" :title="t('verb.delete')">🗑️</button>
+        <button v-if="userStore.currentUser.username" class="small" @click="onEditGrid()" :title="t('verb.edit')">✏️</button>
+        <button v-if="isCreator" class="small" @click="onDeleteClick()" :title="t('verb.delete')">🗑️</button>
+        <button v-if="isCreator" class="small" @click="onToggleArchive()"
+          :title="props.grid.isArchived ? t('verb.unarchive') : t('verb.archive')">
+          {{ props.grid.isArchived ? t('verb.unarchive') : t('verb.archive') }}
+        </button>
     </div>
+    <p v-if="archiveError" class="banner error-message">{{ archiveError }}</p>
+    <p v-if="deleteError" class="banner error-message">{{ deleteError }}</p>
   </div>
 </template>
 
@@ -87,6 +120,15 @@ const onClickPlay = () => {
 
   .icon-group {
     margin-top: 10px;
+  }
+
+  .archived-badge {
+    font-size: 12px;
+    font-weight: normal;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: var(--yellow);
+    color: var(--text-h);
   }
 }
 

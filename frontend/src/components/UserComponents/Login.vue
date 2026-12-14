@@ -3,12 +3,11 @@ import { useRouter, useRoute } from 'vue-router'
 import { ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useUserStore } from '../../stores/user'
-import { useGridStore } from '../../stores/grid'
+import { guestSession } from '../../services/guestSession'
 
 const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
-// const gridStore = useGridStore()
 const { t } = useI18n()
 
 const isloggedIn = ref(false)
@@ -16,6 +15,11 @@ const isloggedIn = ref(false)
 const username = ref('')
 const password = ref('')
 const repeatedPassword = ref('')
+
+// TB-10: an anonymous player of this browser can link their games to the new account
+const hasGuestGames = !!guestSession.getToken()
+const linkGames = ref(hasGuestGames)
+const linkPseudo = ref(guestSession.getPseudo() || '')
 
 // props
 const props = defineProps({
@@ -35,7 +39,8 @@ const login = () => {
 }
 
 const register = () => {
-    userStore.register(username.value, password.value, repeatedPassword.value).then(() => {
+    const pseudo = hasGuestGames && linkGames.value ? linkPseudo.value : null
+    userStore.register(username.value, password.value, repeatedPassword.value, pseudo).then(() => {
     if (!userStore.error) {
         router.push('/')
     }
@@ -72,6 +77,15 @@ onMounted(() => {
             <input v-model="username" name="username" type="text" :placeholder="t('login.username')" />
             <input v-model="password" name="password" type="password" :placeholder="t('login.password')" @keydown.enter="register()"/>
             <input v-model="repeatedPassword" name="repeatedPassword" type="password" :placeholder="t('login.repeatPassword')" />
+
+            <div v-if="hasGuestGames" class="link-games">
+                <label>
+                    <input v-model="linkGames" name="linkGames" type="checkbox" />
+                    {{ t('login.linkGames') }}
+                </label>
+                <input v-if="linkGames" v-model="linkPseudo" name="linkPseudo" type="text"
+                    :placeholder="t('joinGrid.pseudo')" :aria-label="t('login.linkPseudo')" />
+            </div>
 
             <div class="button-group">
                 <button class="primary" @click="register()">{{ t('login.register') }}</button>

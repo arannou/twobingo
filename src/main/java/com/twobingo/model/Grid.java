@@ -2,8 +2,10 @@ package com.twobingo.model;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Entity
 @Table(name = "grid")
@@ -33,6 +35,13 @@ public class Grid {
 
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "join_mode", length = 20)
+    private JoinMode joinMode = JoinMode.OPEN;
+
+    @Column(name = "share_url", length = 36, unique = true, updatable = false)
+    private String shareURL;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = true)
@@ -138,6 +147,27 @@ public class Grid {
         this.createdAt = createdAt;
     }
 
+    public JoinMode getJoinMode() {
+        return joinMode;
+    }
+
+    public void setJoinMode(JoinMode joinMode) {
+        this.joinMode = joinMode;
+    }
+
+    public String getShareURL() {
+        return shareURL;
+    }
+
+    public void setShareURL(String shareURL) {
+        this.shareURL = shareURL;
+    }
+
+    public boolean isCreatedBy(User user) {
+        return user != null && creator != null && creator.getId() != null
+                && creator.getId().equals(user.getId());
+    }
+
     public User getCreator() {
         return creator;
     }
@@ -165,6 +195,12 @@ public class Grid {
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
+        if (shareURL == null) {
+            shareURL = UUID.randomUUID().toString();
+        }
+        if (joinMode == null) {
+            joinMode = JoinMode.OPEN;
+        }
     }
 
     // overwrite toString for better logging
@@ -188,16 +224,20 @@ public class Grid {
         if (cells != null) {
             cellsMap = cells.stream().map(Cell::toResponseMap).toList();
         }
-        return Map.of(
-                "id", id,
-                "name", name,
-                "description", description,
-                "size", size,
-                "theme", theme,
-                "color", color,
-                "isArchived", isArchived,
-                "creatorUsername", creator != null ? creator.getUsername() : "Creator not found",
-                "cells", cellsMap);
+        // LinkedHashMap: more than 10 entries and some values (e.g. description) may be null
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("id", id);
+        map.put("name", name);
+        map.put("description", description);
+        map.put("size", size);
+        map.put("theme", theme);
+        map.put("color", color);
+        map.put("isArchived", Boolean.TRUE.equals(isArchived));
+        map.put("joinMode", joinMode != null ? joinMode.name() : JoinMode.OPEN.name());
+        map.put("shareURL", shareURL);
+        map.put("creatorUsername", creator != null ? creator.getUsername() : "Creator not found");
+        map.put("cells", cellsMap);
+        return map;
 
     }
 }

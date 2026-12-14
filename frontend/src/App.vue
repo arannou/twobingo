@@ -1,6 +1,6 @@
 <script setup>
 import { useRouter, useRoute } from "vue-router";
-import { onMounted, onUnmounted } from "vue";
+import { onMounted, onUnmounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useNotificationStore } from "./stores/notifications";
 import { useUserStore } from "./stores/user";
@@ -42,6 +42,16 @@ onMounted(async () => {
     console.error("Failed to initialize notification center:", error);
   }
 });
+
+// the socket is authenticated with the current token: connect again after login / logout
+watch(
+  () => userStore.currentUser.username,
+  (username, previous) => {
+    if (username !== previous) {
+      notificationStore.reconnect();
+    }
+  }
+);
 
 onUnmounted(() => {
   notificationStore.disconnect();
@@ -168,7 +178,7 @@ nav {
     color: var(--text);
   }
 
-  ::picker() {
+  ::picker(select) {
     border: none;
   }
 }

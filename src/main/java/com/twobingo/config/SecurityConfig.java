@@ -15,10 +15,11 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 
-import java.util.Optional;
-import com.twobingo.model.User;
-import com.twobingo.repository.UserRepository;
+import com.twobingo.service.AccessService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
 import java.util.Arrays;
 
@@ -27,7 +28,7 @@ import java.util.Arrays;
 public class SecurityConfig {
 
     @Autowired
-    private UserRepository userRepository;
+    private AccessService accessService;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -54,19 +55,16 @@ public class SecurityConfig {
     /**
      * Custom AuthorizationManager that validates tokens from Authorization header.
      * Supports Bearer tokens: Authorization: Bearer <token>
+     * The token is the connection token of a user, or the guest token of an anonymous player (TB-10).
      */
     @Bean
     public AuthorizationManager<RequestAuthorizationContext> tokenAuthorizationManager() {
         return (authentication, context) -> {
             String authHeader = context.getRequest().getHeader("Authorization");
 
-            // Check if Authorization header exists and starts with "Bearer "
             if (authHeader != null && authHeader.startsWith("Bearer ")) {
                 String token = authHeader.substring(7); // Remove "Bearer " prefix
-                Optional<User> userOpt = userRepository.findByConnectionToken(token);
-
-                if (userOpt.isPresent() && token.equals(userOpt.get().getConnectionToken())) {
-
+                if (accessService.resolveToken(token).isPresent()) {
                     return new AuthorizationDecision(true);
                 }
             }
@@ -86,6 +84,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/twobingo/users/login").permitAll()
                         .requestMatchers("/api/twobingo/users/register").permitAll()
                         .requestMatchers("/actuator/health").permitAll()
+                        // anonymous players join with a pseudo only (TB-10); the token is checked in the service
+                        .requestMatchers(HttpMethod.POST, "/api/twobingo/join/*").permitAll()
 
                         // Protected endpoints - require valid bearer token
                         .requestMatchers("/api/twobingo/**").access(tokenAuthorizationManager())
@@ -93,6 +93,9 @@ public class SecurityConfig {
 
                         // Deny everything else by default
                         .anyRequest().denyAll())
+                // TBBUG-004: a missing or invalid token is 401 Unauthorized (it was 403 Forbidden)
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .formLogin(formLogin -> formLogin.disable())
                 .httpBasic(httpBasic -> httpBasic.disable());
 

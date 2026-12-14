@@ -2,6 +2,8 @@ package com.twobingo.model;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 @Entity
 @Table(name = "participation")
@@ -22,33 +24,37 @@ public class Participation {
     @Column(length = 100)
     private String pseudo;
 
-    @Column(name = "is_approved")
-    private Boolean isApproved = false;
+    @Column(length = 50)
+    private String color;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", length = 20)
+    private ParticipationStatus status = ParticipationStatus.PENDING;
 
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
+    /**
+     * Secret of the browser of an anonymous player (TB-10). Null for registered users,
+     * and after the participation is linked to an account.
+     */
+    @Column(name = "guest_token", length = 36)
+    private String guestToken;
+
     public Participation() {
     }
 
-    public Participation(Grid grid, User user, String pseudo, Boolean isApproved) {
+    public Participation(Grid grid, User user, String pseudo, ParticipationStatus status) {
         this.grid = grid;
         this.useraccount = user;
         this.pseudo = pseudo;
-        this.isApproved = isApproved;
+        this.status = status;
     }
 
-    public Participation(Grid grid, String pseudo, Boolean isApproved) {
+    public Participation(Grid grid, String pseudo, ParticipationStatus status) {
         this.grid = grid;
         this.pseudo = pseudo;
-        this.isApproved = isApproved;
-    }
-
-    public Participation(Grid grid, User user, Boolean isApproved) {
-        this.grid = grid;
-        this.useraccount = user;
-        this.pseudo = user.getUsername();
-        this.isApproved = false;
+        this.status = status;
     }
 
     // Getters and Setters
@@ -84,12 +90,36 @@ public class Participation {
         this.pseudo = pseudo;
     }
 
-    public Boolean getIsApproved() {
-        return isApproved;
+    public String getColor() {
+        return color;
     }
 
-    public void setIsApproved(Boolean isApproved) {
-        this.isApproved = isApproved;
+    public void setColor(String color) {
+        this.color = color;
+    }
+
+    public ParticipationStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(ParticipationStatus status) {
+        this.status = status;
+    }
+
+    public String getGuestToken() {
+        return guestToken;
+    }
+
+    public void setGuestToken(String guestToken) {
+        this.guestToken = guestToken;
+    }
+
+    public boolean isAnonymous() {
+        return useraccount == null;
+    }
+
+    public boolean isApproved() {
+        return status == ParticipationStatus.APPROVED;
     }
 
     public LocalDateTime getCreatedAt() {
@@ -103,6 +133,19 @@ public class Participation {
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
+        if (status == null) {
+            status = ParticipationStatus.PENDING;
+        }
+    }
+
+    public Map<String, Object> toResponseMap() {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("id", id);
+        map.put("pseudo", pseudo);
+        map.put("color", color);
+        map.put("status", status != null ? status.name() : null);
+        map.put("anonymous", isAnonymous());
+        return map;
     }
 
 }
