@@ -1,0 +1,29 @@
+# Bugs
+
+Each bug has its own file `TBBUG-XXX_<short-description>.md`, where `XXX` is the next free number.
+Open bugs are in this folder. When a bug is fixed, its file is moved to [done/](./done/).
+
+A bug file contains:
+- **Found**: when and how the bug was found
+- **Problem**: what happens, and what should happen
+- **Steps**: how to reproduce it
+- **Fix**: (when fixed) what was changed and which test covers it
+
+## Open
+
+| Id | Title |
+|----|-------|
+| [TBBUG-007](./TBBUG-007_get-grid-no-permission-check.md) | GET /grids/{id} has no permission check for registered users |
+| [TBBUG-008](./TBBUG-008_pending-players-can-open-grid.md) | Pending players can see and open the grid |
+| [TBBUG-009](./TBBUG-009_grid-users-endpoint-exposes-users.md) | GET /grids/{gridId}/users returns full user entities |
+
+## Fixed
+
+| Id | Title |
+|----|-------|
+| [TBBUG-001](./done/TBBUG-001_grid-without-cells-npe.md) | Grid without cells answers 404 instead of 400 |
+| [TBBUG-002](./done/TBBUG-002_null-cell-content-accepted.md) | Cells with null content pass the "not empty" check |
+| [TBBUG-003](./done/TBBUG-003_check-cell-no-permission.md) | PUT /cells/{cellId}: no participant check, unknown cell is 500 |
+| [TBBUG-004](./done/TBBUG-004_missing-token-is-403.md) | Missing or invalid token answers 403 instead of 401 |
+| [TBBUG-005](./done/TBBUG-005_delete-grid-no-permission.md) | Any user can delete any grid |
+| [TBBUG-006](./done/TBBUG-006_archived-grid-can-be-joined.md) | An archived grid can be joined |

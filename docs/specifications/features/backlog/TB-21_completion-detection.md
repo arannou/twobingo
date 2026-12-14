@@ -8,17 +8,17 @@ A player
 
 ## I want
 
-to be notified when I complete a full row, column or diagonal of checked cells
+to be notified when I complete a full grid with all checked cells
 
 ## So that
 
-I know I've won the game, like in a traditional bingo
+I know the game is over
 
 # Functionnal details
-
-Compute the win condition from the checked `Cell`s of a grid (see
-[database.md](../../../technical/database.md)), based on the grid's size (3x3, 4x4 or 5x5, see
-`TB-03_create-grid.md`). A win is any fully checked row, column or diagonal. Broadcast the win in real time
+ This is not a traditionnal bingo where we win by checking a line or column or diagonal.
+ In twobingo, all users play with the same grid, and they collectivelly win by checking all cells, together. If a cell is checked by a player, it is checked for all players.
+ So depending on a grid size, compute the amount of checked cells to win: 9 for a 3*3 grid...
+  Broadcast the win in real time
 to all participants using the existing infrastructure described in
 [NOTIFICATIONCENTER.md](../../../../NOTIFICATIONCENTER.md).
 

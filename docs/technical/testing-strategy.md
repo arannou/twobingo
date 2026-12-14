@@ -6,7 +6,8 @@ spec that requires test coverage, to avoid repeating testing scope/tooling in ev
 ## Backend (Java / Spring Boot)
 
 - Unit tests with JUnit 5 and Mockito for services and business logic.
-- Integration tests with `@SpringBootTest` for controllers and repositories (H2 in-memory DB).
+- Integration tests with `@SpringBootTest` for controllers and repositories (H2 in-memory DB, schema created by
+  the Liquibase changelog, profile `test`).
 - Location: `src/test/java/com/...`, mirroring the `src/main/java` package structure.
 - See `agents/skills/spring-boot-testing/SKILL.md` for detailed patterns used by the agentic assistant.
 

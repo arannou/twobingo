@@ -1,6 +1,6 @@
 # Agent Instructions
 ## General Rules
-The whold project is coded and documented in english. To be understood even by non-native speakers, the vocabular and phrases are B1 level.
+The whole project is coded and documented in english. To be understood even by non-native speakers, the vocabular and phrases are B1 level.
 - Do not avoid errors and warnings by adding complex configuration, fix the root problem
 - Ask if not sure, during daily meeting
 - feature branch must not avoid to contain more than 1000 changes or 10 commits, tell it in the daily meeting if this limit is reached and wait for instructions

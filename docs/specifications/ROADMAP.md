@@ -35,7 +35,7 @@
 * TB-18_docker-deployment.md : add docker file and other deployment preparation
 * TB-19_app-security-hardening.md : ensure app is secure
 * TB-20_cell-order-mode.md : feature: ordered cells or random
-* TB-21_win-line-detection.md : feature: check a line and win
+* TB-21_completion-detection.md : feature: check if the grid is complete
 * TB-22_kick-player.md : feature: kick a player
 
 ## Future Enhancements (AI generated, not priorized)
@@ -48,3 +48,5 @@
 - Add validation groups
 - Add DTO pattern for API responses
 - Add comprehensive unit and integration tests
+- grid reset to replay
+- shuffle cells before starting the game

@@ -1,3 +1,6 @@
+> **Outdated**: this document describes the first, global broadcast design. The current design (grid rooms,
+> socket authentication) is in [NOTIFICATIONCENTER.md](NOTIFICATIONCENTER.md).
+
 # NotificationCenter with Socket.io Documentation
 
 **Version:** 2.0.13 (Latest netty-socketio)  
