@@ -1,29 +1,50 @@
 package com.twobingo.service;
 
-import java.util.stream.Collectors;
-
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
 
+import com.twobingo.exceptions.ConflictException;
+import com.twobingo.exceptions.ForbiddenException;
+import com.twobingo.exceptions.ValidationException;
 import com.twobingo.model.Grid;
+import com.twobingo.model.JoinMode;
 import com.twobingo.model.Participation;
+import com.twobingo.model.ParticipationStatus;
 import com.twobingo.model.User;
 import com.twobingo.repository.GridRepository;
 import com.twobingo.repository.ParticipationRepository;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
 public class ParticipationService {
+
+    private static final Logger logger = LoggerFactory.getLogger(ParticipationService.class);
+
+    /** Same as the length of the participation.pseudo column. */
+    static final int MAX_PSEUDO_LENGTH = 100;
+
+    /** Colors assigned in turn to the participants of a grid. */
+    static final List<String> PARTICIPANT_COLORS = List.of(
+            "#e57373", "#64b5f6", "#81c784", "#ffb74d", "#ba68c8", "#4db6ac", "#f06292", "#a1887f");
 
     @Autowired
     private GridRepository gridRepository;
 
     @Autowired
     private ParticipationRepository participationRepository;
+
+    @Autowired
+    private GridSyncService gridSyncService;
 
     public List<User> getUsersByGrid(Grid grid) {
         List<Participation> participations = participationRepository.findByGrid(grid);
@@ -50,9 +71,213 @@ public class ParticipationService {
     }
 
     public Participation createParticipation(@NonNull Participation participation) {
-        if (participation.getGrid() == null || participation.getUser() == null) {
-            throw new IllegalArgumentException("Grid and User must not be null");
+        if (participation.getGrid() == null
+                || (participation.getUser() == null && participation.getGuestToken() == null)) {
+            throw new IllegalArgumentException("Grid and User (or guest token) must not be null");
         }
-        return participationRepository.save(participation);
+        if (participation.getColor() == null) {
+            participation.setColor(nextColor(participation.getGrid()));
+        }
+        Participation saved = participationRepository.save(participation);
+        gridSyncService.notifyGridUpdated(participation.getGrid().getId());
+        return saved;
+    }
+
+    /**
+     * Find the participation of the requester in a grid (registered user or anonymous guest).
+     */
+    public Optional<Participation> findParticipation(Grid grid, Requester requester) {
+        if (grid == null || requester == null) {
+            return Optional.empty();
+        }
+        return requester.isGuest()
+                ? participationRepository.findFirstByGridAndGuestToken(grid, requester.guestToken())
+                : participationRepository.findFirstByGridAndUseraccount(grid, requester.user());
+    }
+
+    /**
+     * The requester can see the grid and listen to its real-time events: the creator, or any
+     * participant that was not kicked. Pending participants are still allowed (see TBBUG-008).
+     */
+    public boolean canViewGrid(Grid grid, Requester requester) {
+        if (requester == null || grid == null) {
+            return false;
+        }
+        if (!requester.isGuest() && grid.isCreatedBy(requester.user())) {
+            return true;
+        }
+        return findParticipation(grid, requester)
+                .map(p -> p.getStatus() != ParticipationStatus.KICKED)
+                .orElse(false);
+    }
+
+    /** The requester can check / un-check cells: approved participants only. */
+    public boolean isApprovedParticipant(Grid grid, Requester requester) {
+        return findParticipation(grid, requester).map(Participation::isApproved).orElse(false);
+    }
+
+    /** Grids of an anonymous player, found by the guest token of their browser. */
+    public List<Grid> getGridsByGuest(String guestToken) {
+        return participationRepository.findByGuestToken(guestToken).stream()
+                .map(Participation::getGrid)
+                .filter(grid -> grid != null)
+                .toList();
+    }
+
+    /**
+     * Join a grid through its share URL. The participation status follows the
+     * grid's current join mode: APPROVED in OPEN mode, PENDING in APPROVAL mode.
+     * If the requester already has a participation on the grid, it is returned as is.
+     *
+     * @param requester the registered user or the guest; null for an anonymous player who
+     *                  joins for the first time: a new guest token is then created
+     */
+    public Participation joinGrid(String shareURL, Requester requester, String pseudo)
+            throws ForbiddenException, ValidationException, ConflictException {
+        Grid grid = gridRepository.findByShareURL(shareURL)
+                .orElseThrow(() -> new NoSuchElementException("No grid found for this invitation link"));
+        if (Boolean.TRUE.equals(grid.getIsArchived())) {
+            throw new ForbiddenException("This grid is archived and cannot be joined");
+        }
+
+        Optional<Participation> existing = findParticipation(grid, requester);
+        if (existing.isPresent()) {
+            if (existing.get().getStatus() == ParticipationStatus.KICKED) {
+                throw new ForbiddenException("You have been removed from this grid");
+            }
+            return existing.get();
+        }
+
+        String finalPseudo = pseudo == null ? "" : pseudo.trim();
+        if (finalPseudo.isEmpty() && requester != null && !requester.isGuest()) {
+            finalPseudo = requester.user().getUsername();
+        }
+        if (finalPseudo.isBlank()) {
+            throw new ValidationException("Pseudo is required");
+        }
+        if (finalPseudo.length() > MAX_PSEUDO_LENGTH) {
+            throw new ValidationException("Pseudo cannot be longer than " + MAX_PSEUDO_LENGTH + " characters");
+        }
+        if (participationRepository.existsByGridAndPseudoIgnoreCase(grid, finalPseudo)) {
+            throw new ConflictException("This pseudo is already used in this grid, please choose another one");
+        }
+
+        ParticipationStatus status = grid.getJoinMode() == JoinMode.APPROVAL
+                ? ParticipationStatus.PENDING
+                : ParticipationStatus.APPROVED;
+        Participation participation;
+        if (requester != null && !requester.isGuest()) {
+            participation = new Participation(grid, requester.user(), finalPseudo, status);
+        } else {
+            participation = new Participation(grid, finalPseudo, status);
+            participation.setGuestToken(requester != null ? requester.guestToken() : UUID.randomUUID().toString());
+        }
+        return createParticipation(participation);
+    }
+
+    /**
+     * Link the anonymous participations of a guest to a registered account (TB-10).
+     * Only the participations of this guest token that use the given pseudo are linked.
+     * A grid where the user already participates is skipped.
+     *
+     * @return the number of linked participations
+     */
+    public int linkGuestParticipations(User user, String guestToken, String pseudo) {
+        if (user == null || guestToken == null || guestToken.isBlank() || pseudo == null || pseudo.isBlank()) {
+            return 0;
+        }
+        String wantedPseudo = pseudo.trim();
+        int linked = 0;
+        for (Participation participation : participationRepository.findByGuestToken(guestToken)) {
+            if (!participation.isAnonymous() || !wantedPseudo.equalsIgnoreCase(participation.getPseudo())) {
+                continue;
+            }
+            Grid grid = participation.getGrid();
+            if (participationRepository.findFirstByGridAndUseraccount(grid, user).isPresent()) {
+                logger.warn("User {} already participates in grid {}: guest participation {} not linked",
+                        user.getId(), grid.getId(), participation.getId());
+                continue;
+            }
+            participation.setUser(user);
+            participation.setGuestToken(null);
+            participationRepository.save(participation);
+            gridSyncService.notifyGridUpdated(grid.getId());
+            linked++;
+        }
+        logger.info("Linked {} guest participations to user {}", linked, user.getId());
+        return linked;
+    }
+
+    /**
+     * List participants of a grid. Approved participants are visible to the creator
+     * and to approved participants. Pending participants are only returned to the creator.
+     */
+    public Map<String, Object> getParticipants(@NonNull Long gridId, Requester requester) throws ForbiddenException {
+        Grid grid = findGrid(gridId);
+        boolean isCreator = requester != null && !requester.isGuest() && grid.isCreatedBy(requester.user());
+        if (!isCreator) {
+            Optional<Participation> own = findParticipation(grid, requester);
+            if (own.isEmpty() || !own.get().isApproved()) {
+                throw new ForbiddenException("Only approved participants can see the participants list");
+            }
+        }
+        List<Participation> all = participationRepository.findByGrid(grid);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("approved", toResponse(all, ParticipationStatus.APPROVED));
+        result.put("pending", isCreator ? toResponse(all, ParticipationStatus.PENDING) : List.of());
+        return result;
+    }
+
+    /** Approve a pending participation. Creator only. */
+    public Participation approve(@NonNull Long gridId, @NonNull Long participationId, User user)
+            throws ForbiddenException, ValidationException {
+        Participation participation = getPendingForCreator(gridId, participationId, user);
+        participation.setStatus(ParticipationStatus.APPROVED);
+        Participation saved = participationRepository.save(participation);
+        gridSyncService.notifyGridUpdated(gridId);
+        return saved;
+    }
+
+    /**
+     * Reject a pending participation. Creator only. The participation is deleted so
+     * that the player can request to join again later.
+     */
+    public void reject(@NonNull Long gridId, @NonNull Long participationId, User user)
+            throws ForbiddenException, ValidationException {
+        Participation participation = getPendingForCreator(gridId, participationId, user);
+        participationRepository.delete(participation);
+        gridSyncService.notifyGridUpdated(gridId);
+    }
+
+    private Participation getPendingForCreator(Long gridId, Long participationId, User user)
+            throws ForbiddenException, ValidationException {
+        Grid grid = findGrid(gridId);
+        if (!grid.isCreatedBy(user)) {
+            throw new ForbiddenException("Only the grid creator can moderate participants");
+        }
+        Participation participation = participationRepository.findById(participationId)
+                .filter(p -> p.getGrid() != null && grid.getId().equals(p.getGrid().getId()))
+                .orElseThrow(() -> new NoSuchElementException("Participation not found"));
+        if (participation.getStatus() != ParticipationStatus.PENDING) {
+            throw new ValidationException("Participation is not pending");
+        }
+        return participation;
+    }
+
+    private Grid findGrid(Long gridId) {
+        return gridRepository.findById(gridId)
+                .orElseThrow(() -> new NoSuchElementException("Grid not found with id: " + gridId));
+    }
+
+    private List<Map<String, Object>> toResponse(List<Participation> participations, ParticipationStatus status) {
+        return participations.stream()
+                .filter(p -> p.getStatus() == status)
+                .map(Participation::toResponseMap)
+                .toList();
+    }
+
+    private String nextColor(Grid grid) {
+        long count = grid.getId() != null ? participationRepository.countByGrid(grid) : 0;
+        return PARTICIPANT_COLORS.get((int) (count % PARTICIPANT_COLORS.size()));
     }
 }

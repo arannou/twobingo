@@ -1,5 +1,6 @@
 import { io } from 'socket.io-client';
-import { ref, computed } from 'vue';
+import { ref } from 'vue';
+import { getAuthToken } from './guestSession';
 
 export class NotificationCenter {
   constructor(url = 'http://localhost:9092') {
@@ -21,10 +22,18 @@ export class NotificationCenter {
     return new Promise((resolve, reject) => {
       try {
         this.socket = io(this.url, {
+          // the server refuses sockets without a valid token (account or guest token).
+          // A function, so that each (re)connection sends the current token.
+          auth: (callback) => callback({ token: getAuthToken() }),
           reconnection: true,
           reconnectionDelay: 1000,
           reconnectionDelayMax: 5000,
           reconnectionAttempts: 5,
+        });
+
+        // attach the listeners registered before the socket existed
+        this.listeners.forEach((callbacks, event) => {
+          callbacks.forEach((callback) => this.socket.on(event, callback));
         });
 
         this.socket.on('connect', () => {
@@ -51,6 +60,13 @@ export class NotificationCenter {
           console.error('Socket.io error:', error);
           reject(error);
         });
+
+        // e.g. no token yet: the app works without real-time updates until reconnect()
+        this.socket.on('connect_error', (error) => {
+          console.warn('NotificationCenter connection refused:', error?.message);
+          this.isConnected.value = false;
+          resolve();
+        });
       } catch (error) {
         console.error('Failed to connect:', error);
         reject(error);
@@ -63,11 +79,12 @@ export class NotificationCenter {
    * Listen to a notification event
    */
   on(event, callback) {
+    // listeners are kept even before connect(), and attached when the socket is created
+    if (!this.listeners.has(event)) {
+      this.listeners.set(event, []);
+    }
+    this.listeners.get(event).push(callback);
     if (this.socket) {
-      if (!this.listeners.has(event)) {
-        this.listeners.set(event, []);
-      }
-      this.listeners.get(event).push(callback);
       this.socket.on(event, callback);
     }
   }
@@ -87,16 +104,38 @@ export class NotificationCenter {
   off(event, callback) {
     if (this.socket) {
       this.socket.off(event, callback);
-      if (this.listeners.has(event)) {
-        const callbacks = this.listeners.get(event);
-        const index = callbacks.indexOf(callback);
-        if (index > -1) {
-          callbacks.splice(index, 1);
-        }
+    }
+    if (this.listeners.has(event)) {
+      const callbacks = this.listeners.get(event);
+      const index = callbacks.indexOf(callback);
+      if (index > -1) {
+        callbacks.splice(index, 1);
       }
     }
   }
 
+  /**
+   * Emit an event to the server
+   */
+  emit(event, data) {
+    if (this.socket) {
+      this.socket.emit(event, data);
+    }
+  }
+
+
+  /**
+   * Connect again, with the current token. Called when the user logs in or out,
+   * or joins a grid as an anonymous player.
+   */
+  reconnect() {
+    if (!this.socket) {
+      return this.connect();
+    }
+    this.socket.disconnect();
+    this.socket.connect();
+    return Promise.resolve();
+  }
 
   /**
    * Disconnect from the server

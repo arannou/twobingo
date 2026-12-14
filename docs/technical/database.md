@@ -1,0 +1,51 @@
+# Database
+
+## Schema migrations (Liquibase)
+
+The schema is managed by Liquibase: [db.changelog-master.yaml](../../src/main/resources/db/changelog/db.changelog-master.yaml).
+It runs at startup, before Hibernate, which only checks the schema (`spring.jpa.hibernate.ddl-auto=validate`).
+Tests use the same changelog on H2.
+
+- To change the schema: add a new changeset at the end. Never change a changeset that already ran.
+- Changesets `001-*` describe the schema created by Hibernate before Liquibase. On an existing database the tables
+  are there: their precondition marks them as run without doing anything. Changesets `002-*` add the TB-07 columns
+  (also skipped if Hibernate already added them) and fill old rows (`join_mode = OPEN`, a random `share_url`,
+  `status` from the old `is_approved` column). This replaces the former `LegacyDataMigration` startup class.
+- `003-*`: `participation.guest_token` (TB-10).
+
+## Tables
+
+### Grid
+- `id` — primary key
+- `name` — grid name
+- `description` — grid description
+- `size` — size of the grid
+- `style` — display style
+- `color` — grid color
+- `isArchived` — archive status
+- `creator_id` — reference to the `User` who created the grid
+- `createdAt` — creation timestamp
+- `joinMode` — `OPEN` | `APPROVAL`, how players join the grid (see [participation.md](./participation.md))
+- `shareURL` — random UUID used for invitations
+### User
+- `id` — primary key
+- `username` — user name
+- `avatarImagePath` — optional avatar path
+- `password` — hashed password
+- `createdAt` — creation timestamp
+### Cell
+- `id` — primary key
+- `grid_id` — reference to the grid
+- `content` — cell text
+- `isChecked` — whether the cell is marked
+- `createdAt` — creation timestamp
+### Participation
+- `id` — primary key
+- `grid` — grid reference
+- `user` — user reference
+- `pseudo` — participant pseudonym
+- `color` — participant color
+- `status` — `PENDING` | `APPROVED` | `KICKED` (replaces the former `isApproved` boolean; the old
+  `is_approved` column stays in existing databases, unused)
+- `guestToken` — secret of the browser of an anonymous player, null for registered users (TB-10)
+- `createdAt` — creation timestamp

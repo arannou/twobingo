@@ -4,6 +4,7 @@ import com.google.gson.annotations.Expose;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import com.twobingo.model.JoinMode;
 import com.twobingo.model.User;
 
 public class GridDto {
@@ -22,6 +23,8 @@ public class GridDto {
     private String color;
     @Expose
     private Boolean isArchived = false;
+    @Expose
+    private JoinMode joinMode;
     @Expose
     private LocalDateTime createdAt;
     @Expose
@@ -87,6 +90,14 @@ public class GridDto {
 
     public void setIsArchived(Boolean isArchived) {
         this.isArchived = isArchived;
+    }
+
+    public JoinMode getJoinMode() {
+        return joinMode;
+    }
+
+    public void setJoinMode(JoinMode joinMode) {
+        this.joinMode = joinMode;
     }
 
     public User getCreator() {

@@ -1,20 +1,20 @@
 <script setup>
-import { useRouter, useRoute } from 'vue-router'
-import { computed, onBeforeMount, ref, onBeforeUnmount, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useUserStore } from '../../stores/user'
 import { useGridStore } from '../../stores/grid'
 import { useNotificationStore } from '../../stores/notifications';
 import CellComponent from './CellComponent.vue'
+import GridParticipants from './GridParticipants.vue'
 
 import { THEMES, COLORS } from '../../variables'
 
-const router = useRouter()
 const route = useRoute()
+const router = useRouter()
 const userStore = useUserStore()
 const gridStore = useGridStore()
 const { t } = useI18n()
-const mode = ref('create')
 const notificationStore = useNotificationStore();
 
 
@@ -26,35 +26,7 @@ const playedGrid = ref({
       gridColor: COLORS[0],
   })
 
-onBeforeMount(() => {
-    console.log((route.params.gridId))
-  if (gridStore.selectedGrid?.id) {
-
-      loadGridData(gridStore.selectedGrid)
-    } else {
-      if (route.params.gridId) {
-        const gridId = parseInt(route.params.gridId)
-        gridStore.fetchGridById(gridId).then((gridToPlay) => {
-          if (gridToPlay) {
-
-            loadGridData(gridToPlay)
-          } else {
-            console.warn('No grid found with id from route query:', route.query.gridId)
-          }
-        })
-
-      }
-
-    }
-})
-
-onMounted(() => {
-        // Listen for cell changes
-      notificationStore.onEvent('cell:changed', (cellData) => {
-        console.log('Cell changed:', cellData);
-        // Update cell in UI
-      });
-})
+const routeGridId = computed(() => route.params.gridId ? parseInt(route.params.gridId) : null)
 
 const loadGridData = (data) => {
       playedGrid.value = { ...data };
@@ -68,6 +40,102 @@ const loadGridData = (data) => {
 
   }
 
+const openGrid = async (gridId) => {
+  if (!gridId) return
+  if (String(gridStore.selectedGrid?.id) !== String(gridId)) {
+    const gridToPlay = await gridStore.fetchGridById(gridId)
+    if (!gridToPlay) {
+      console.warn('No grid found with id from route:', gridId)
+    }
+  }
+}
+
+// the displayed grid follows the store, which receives the real-time changes
+watch(() => gridStore.selectedGrid, (grid) => {
+  if (grid && String(grid.id) === String(routeGridId.value)) {
+    loadGridData(grid)
+  }
+}, { deep: true, immediate: true })
+
+// ---- real-time sync (TB-09) ----
+// id of the grid room this view is in; kept apart from the route, which can change before unmount
+let roomGridId = null
+
+const enterRoom = (gridId) => {
+  if (roomGridId !== null && roomGridId !== gridId) {
+    notificationStore.leaveGridRoom(roomGridId)
+  }
+  roomGridId = gridId
+  // no-op while disconnected: onSocketConnect joins the room when the socket connects
+  notificationStore.joinGridRoom(gridId)
+}
+
+const leaveRoom = () => {
+  notificationStore.leaveGridRoom(roomGridId)
+  roomGridId = null
+}
+
+const onCellChanged = (event) => {
+  gridStore.applyCellChange(event)
+}
+
+const onGridUpdated = (event) => {
+  if (event && roomGridId !== null && String(event.gridId) === String(roomGridId)) {
+    gridStore.refreshGrid(roomGridId)
+  }
+}
+
+// the creator deleted the grid: tell the player and go back to the dashboard
+const onGridDeleted = (event) => {
+  if (!event || roomGridId === null || String(event.gridId) !== String(roomGridId)) return
+  gridStore.removeDeletedGrid(event.gridId)
+  gridStore.infoMessage = t('gridPlayer.gridDeleted', { name: playedGrid.value.name })
+  router.push('/')
+}
+
+// first connection or reconnection: join the room again and resync over REST
+const onSocketConnect = () => {
+  if (roomGridId === null) return
+  notificationStore.joinGridRoom(roomGridId)
+  gridStore.refreshGrid(roomGridId)
+}
+
+onMounted(() => {
+  notificationStore.onEvent('cell:changed', onCellChanged)
+  notificationStore.onEvent('grid:updated', onGridUpdated)
+  notificationStore.onEvent('grid:deleted', onGridDeleted)
+  notificationStore.onEvent('connect', onSocketConnect)
+  if (routeGridId.value) {
+    enterRoom(routeGridId.value)
+    openGrid(routeGridId.value)
+  }
+})
+
+// same component, other grid (e.g. /play/1 -> /play/2)
+watch(routeGridId, (newId) => {
+  if (!newId) {
+    leaveRoom()
+    return
+  }
+  enterRoom(newId)
+  openGrid(newId)
+})
+
+onBeforeUnmount(() => {
+  leaveRoom()
+  notificationStore.offEvent('cell:changed', onCellChanged)
+  notificationStore.offEvent('grid:updated', onGridUpdated)
+  notificationStore.offEvent('grid:deleted', onGridDeleted)
+  notificationStore.offEvent('connect', onSocketConnect)
+})
+
+const isCreator = computed(() =>
+  !!userStore.currentUser.username && playedGrid.value.creatorUsername === userStore.currentUser.username
+)
+
+// archived grids stay visible but read-only
+const isReadonly = computed(() => !!playedGrid.value.isArchived)
+
 const cellsByPosition = computed(() => {
   if (!playedGrid.value.cells) return {};
   let byPos = {}
@@ -78,27 +146,11 @@ const cellsByPosition = computed(() => {
 })
 
 const onCellCheck = (cellIndex, isChecked) => {
-    if (!playedGrid.value) return;
-    if (!playedGrid.value.cells) return;
-    
-    const updatedCells = playedGrid.value.cells.map(cell => {
-      if (cell.position === cellIndex) {
-        cell.checked = isChecked;
-      
-        // api call to update cell state in backend with grid store
-         gridStore.updateCell(cell.id, { checked: isChecked })
-            // .then(() => {
-            //   console.log('Cell state updated successfully');
-            // })
-            // .catch((error) => {
-            //   console.error('Failed to update cell state:', error);
-            // });
-        }
-      return cell;
-    });
-
-    playedGrid.value.cells = updatedCells;
-
+    if (isReadonly.value) return;
+    const cell = cellsByPosition.value[cellIndex];
+    if (!cell) return;
+    // optimistic update in the store, reverted if the request fails
+    gridStore.toggleCell(cell.id, isChecked)
 }
 
 </script>
@@ -108,22 +160,18 @@ const onCellCheck = (cellIndex, isChecked) => {
     <div class="player">
       <h3>{{ playedGrid.name }}</h3>
       <p>{{ playedGrid.description }}</p>
+      <p v-if="isReadonly" class="banner info-message">{{ t('gridPlayer.archivedReadonly') }}</p>
       <div class="grid-preview" :class="'theme-' +playedGrid.theme" >
         <div class="grid-container" :class="'size-' +playedGrid.size + ' color-' + playedGrid.gridColor.name.toLowerCase().replace(/\s/g, '-')">
         <div v-for="n in parseInt(playedGrid.size)*parseInt(playedGrid.size)" :key="'row-' + n" class="grid-cell">
-            <CellComponent :data="cellsByPosition[n]" :editable="false" @check="(isChecked)  => onCellCheck(n, isChecked)"/>
+            <CellComponent :data="cellsByPosition[n]" :editable="false" :readonly="isReadonly" @check="(isChecked)  => onCellCheck(n, isChecked)"/>
         </div>
         </div>
       </div>
     </div>
     <div class="participants">
-      <h4>{{ t('gridPlayer.participants') }}</h4>
-      <!-- <ul>
-        <li v-for="participant in playedGrid.participants" :key="participant.id">{{ participant.username }}</li>
-      </ul>
-       <div v-if="playedGrid.participants.length === 0">
-        <p>{{ t('gridPlayer.noParticipants') }}</p>
-      </div> -->
+      <GridParticipants v-if="playedGrid.id" :grid-id="playedGrid.id" :is-creator="isCreator"
+        :join-mode="playedGrid.joinMode" />
     </div>
   </div>
 </template>

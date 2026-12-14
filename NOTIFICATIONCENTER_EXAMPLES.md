@@ -1,3 +1,6 @@
+> **Outdated**: this document describes the first, global broadcast design. The current design (grid rooms,
+> socket authentication) is in [NOTIFICATIONCENTER.md](NOTIFICATIONCENTER.md).
+
 // EXAMPLE USAGE: NotificationCenter
 
 // ============================================

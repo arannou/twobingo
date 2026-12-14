@@ -1,65 +1,80 @@
 <script setup>
-import { useRouter, useRoute } from 'vue-router'
-import { onMounted, onUnmounted } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { useNotificationStore } from './stores/notifications';
-import { useUserStore } from './stores/user';
+import { useRouter, useRoute } from "vue-router";
+import { onMounted, onUnmounted, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { useNotificationStore } from "./stores/notifications";
+import { useUserStore } from "./stores/user";
 
-
-import UserThumbnail from './components/UserComponents/UserThumbnail.vue'
+import UserThumbnail from "./components/UserComponents/UserThumbnail.vue";
 
 const notificationStore = useNotificationStore();
 const userStore = useUserStore();
-const router = useRouter()
-const route = useRoute()
-const { t, locale } = useI18n()
+const router = useRouter();
+const route = useRoute();
+const { t, locale } = useI18n();
 
 const languages = [
-  { code: 'en-US', label: 'English (US)' },
-  { code: 'fr-FR', label: 'Français' },
-]
+  { code: "en-US", label: "English (US)" },
+  { code: "fr-FR", label: "Français" },
+];
 
 const storeLocale = () => {
-  localStorage.setItem('locale', locale.value)
-}
+  localStorage.setItem("locale", locale.value);
+};
 
 const loadLocale = () => {
-  const loc = localStorage.getItem('locale')
-  if (loc && languages.some(lang => lang.code === loc)) {
-    locale.value = loc
+  const loc = localStorage.getItem("locale");
+  if (loc && languages.some((lang) => lang.code === loc)) {
+    locale.value = loc;
   }
-}
-
+};
 
 onMounted(async () => {
-  loadLocale()
+  loadLocale();
   try {
     // Get current user ID
     const userId = userStore.user?.id;
-    
+
     // Initialize notification center
     await notificationStore.initializeNotificationCenter(userId);
-    console.log('Notification center initialized');
+    console.log("Notification center initialized");
   } catch (error) {
-    console.error('Failed to initialize notification center:', error);
+    console.error("Failed to initialize notification center:", error);
   }
 });
+
+// the socket is authenticated with the current token: connect again after login / logout
+watch(
+  () => userStore.currentUser.username,
+  (username, previous) => {
+    if (username !== previous) {
+      notificationStore.reconnect();
+    }
+  }
+);
 
 onUnmounted(() => {
   notificationStore.disconnect();
 });
-
 </script>
 
 <template>
   <div class="app">
     <header>
       <div class="app-header inverted">
-        <h1 @click="router.push('/')">{{ t('app.title') }}</h1>
+        <h1 @click="router.push('/')">{{ t("app.title") }}</h1>
         <div>
-
-          <select v-model="locale" class="locale-select" name="language-select" @change="storeLocale">
-            <option v-for="lang in languages" :key="lang.code" :value="lang.code">
+          <select
+            v-model="locale"
+            class="locale-select"
+            name="language-select"
+            @change="storeLocale"
+          >
+            <option
+              v-for="lang in languages"
+              :key="lang.code"
+              :value="lang.code"
+            >
               {{ lang.label }}
             </option>
           </select>
@@ -82,7 +97,6 @@ onUnmounted(() => {
 </template>
 
 <style lang="scss">
-
 @use "variables";
 
 * {
@@ -92,7 +106,7 @@ onUnmounted(() => {
 }
 
 body {
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
   text-align: center;
   min-height: 100vh;
 }
@@ -128,8 +142,6 @@ main {
     cursor: default;
     color: var(--bg);
   }
-
-
 }
 nav {
   display: flex;
@@ -166,7 +178,7 @@ nav {
     color: var(--text);
   }
 
-  ::picker() {
+  ::picker(select) {
     border: none;
   }
 }
@@ -178,20 +190,18 @@ nav {
 }
 .error-message {
   background-color: var(--red);
-
+  color: var(--text-h);
 }
 
 .loading-message {
   background-color: var(--yellow);
-  color: #08060d;
+  color: var(--text-h);
 }
 
 .info-message {
   background-color: var(--info);
+  color: var(--text-h);
 }
-
-
-
 
 @media (max-width: variables.$breakPointMedium) {
   header {
@@ -214,6 +224,5 @@ nav {
       text-align: center;
     }
   }
-
 }
 </style>

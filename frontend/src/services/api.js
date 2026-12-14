@@ -1,7 +1,35 @@
 
 // API Service for Backend Communication
+import { getAuthToken } from './guestSession';
+
 const API_BASE_URL = 'http://localhost:8081/api/twobingo';
 
+
+// authenticated request helper; returns parsed JSON, or true for empty responses
+// the token is the account token, or the guest token of an anonymous player (TB-10)
+async function authFetch(path, method, body, errorMessage, { tokenRequired = true } = {}) {
+    const token = getAuthToken();
+    if (!token && tokenRequired) {
+        throw new Error('No authentication token found');
+    }
+    const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
+    if (body !== undefined) {
+        headers['Content-Type'] = 'application/json';
+    }
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+        method,
+        headers,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    if (!response.ok) {
+        const text = await response.text();
+        throw new Error(text ? `${errorMessage}: ${text}` : errorMessage);
+    }
+    if (response.status === 204) {
+        return true;
+    }
+    return response.json();
+}
 
 export const twobingoApi = {
 
@@ -34,7 +62,7 @@ export const twobingoApi = {
         if (!response.ok) {
             const reponseText = await response.text();
             if (!reponseText) {
-                reponseText = 'Login failed';
+                throw new Error('Login failed');
             }
             throw new Error(reponseText);
         }
@@ -55,12 +83,17 @@ export const twobingoApi = {
     },
 
 
-    // user registration
-    async register(username, password) {
+    // user registration; guestToken and pseudo link the games played anonymously (TB-10)
+    async register(username, password, guestToken = null, pseudo = null) {
+        const body = { username, password };
+        if (guestToken && pseudo) {
+            body.guestToken = guestToken;
+            body.pseudo = pseudo;
+        }
         const response = await fetch(`${API_BASE_URL}/users/register`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username, password }),
+            body: JSON.stringify(body),
         });
         if (!response.ok) throw new Error('Registration failed');
         return response.json();
@@ -84,20 +117,14 @@ export const twobingoApi = {
 
     /* -------------- GRIDS --------------*/
 
-    async getGridsForUser() {
-        const response = await fetch(`${API_BASE_URL}/grids/user`, {
-            headers: { 'Authorization': `Bearer ${localStorage.getItem('connectionToken')}` }
-        });
-        if (!response.ok) throw new Error('Failed to fetch grids');
-        return response.json();
+    // grids of the user, or of the anonymous player of this browser
+    async getGridsForUser(archived = false) {
+        return authFetch(`/grids/user?archived=${archived ? 'true' : 'false'}`, 'GET', undefined,
+            'Failed to fetch grids');
     },
 
     async getGridById(id) {
-        const response = await fetch(`${API_BASE_URL}/grids/${id}`, {
-            headers: { 'Authorization': `Bearer ${localStorage.getItem('connectionToken')}` }
-        });
-        if (!response.ok) throw new Error('Failed to fetch grid');
-        return response.json();
+        return authFetch(`/grids/${id}`, 'GET', undefined, 'Failed to fetch grid');
     },
 
     async createGrid(gridData) {
@@ -130,39 +157,55 @@ export const twobingoApi = {
             },
             body: JSON.stringify(gridData),
         });
-        if (!response.ok) throw new Error('Failed to update grid');
+        if (!response.ok) {
+            let text = await response.text();
+            throw new Error(`Failed to update grid: ${text}`);
+        }
         return response.json();
     },
 
+    // creator-only
     async deleteGrid(id) {
-        const token = localStorage.getItem('connectionToken');
-        if (!token) {
-            throw new Error('No authentication token found');
-        }
-
-        const response = await fetch(`${API_BASE_URL}/grids/${id}`, {
-            method: 'DELETE',
-            headers: { 'Authorization': `Bearer ${token}` },
-        });
-        if (!response.ok) throw new Error('Failed to delete grid');
-        return true;
+        return authFetch(`/grids/${id}`, 'DELETE', undefined, 'Failed to delete grid');
     },
 
+    // approved participants, registered or anonymous
     async updateCell(cellId, { checked: isChecked }) {
-        const token = localStorage.getItem('connectionToken');
-        if (!token) {
-            throw new Error('No authentication token found');
-        }
-        const response = await fetch(`${API_BASE_URL}/cells/${cellId}`, {
-            method: 'PUT',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`
-            },
-            body: JSON.stringify({ checked: isChecked })
-        });
-        if (!response.ok) throw new Error('Failed to update cell');
-        return response.json();
+        return authFetch(`/cells/${cellId}`, 'PUT', { checked: isChecked }, 'Failed to update cell');
+    },
+
+    // creator-only: archive / unarchive a grid
+    async setGridArchived(id, archived) {
+        return authFetch(`/grids/${id}/archive`, 'PUT', { archived }, 'Failed to update archive status');
+    },
+
+    // creator-only: change join mode (OPEN | APPROVAL)
+    async setGridJoinMode(id, joinMode) {
+        return authFetch(`/grids/${id}/join-mode`, 'PUT', { joinMode }, 'Failed to update join mode');
+    },
+
+    // join a grid from its invitation link; without any token, the player joins anonymously
+    // and the response contains a guestToken (TB-10)
+    async joinGrid(shareURL, pseudo) {
+        return authFetch(`/join/${encodeURIComponent(shareURL)}`, 'POST', { pseudo }, 'Failed to join grid',
+            { tokenRequired: false });
+    },
+
+    // participants of a grid: { approved: [], pending: [] } (pending only for the creator)
+    async getParticipations(gridId) {
+        return authFetch(`/grids/${gridId}/participations`, 'GET', undefined, 'Failed to fetch participants');
+    },
+
+    // creator-only: approve a pending participation
+    async approveParticipation(gridId, participationId) {
+        return authFetch(`/grids/${gridId}/participations/${participationId}/approve`, 'PUT', undefined,
+            'Failed to approve participant');
+    },
+
+    // creator-only: reject a pending participation
+    async rejectParticipation(gridId, participationId) {
+        return authFetch(`/grids/${gridId}/participations/${participationId}`, 'DELETE', undefined,
+            'Failed to reject participant');
     }
 
 };

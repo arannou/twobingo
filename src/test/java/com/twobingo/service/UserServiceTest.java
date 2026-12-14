@@ -19,8 +19,10 @@ import java.util.Optional;
 
 import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -150,5 +152,83 @@ class UserServiceTest {
         Optional<User> result = userService.login("testuser", "password");
 
         assertThat(result).isEmpty();
+    }
+
+    @Test
+    void createUser_encodesPasswordAndAssignsTokenAndAvatar() {
+        User user = new User("newuser", null, "secret");
+        when(userRepository.findByUsername("newuser")).thenReturn(Optional.empty());
+        when(passwordEncoder.encode("secret")).thenReturn("hashed");
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        User created = userService.createUser(user);
+
+        assertThat(created.getPassword()).isEqualTo("hashed");
+        assertThat(created.getConnectionToken()).isNotBlank();
+        assertThat(created.getAvatarImagePath()).endsWith(".svg");
+    }
+
+    @Test
+    void createUser_withBlankUsername_isRejected() {
+        assertThatThrownBy(() -> userService.createUser(new User(" ", null, "secret")))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessage("Username cannot be empty");
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void createUser_withBlankPassword_isRejected() {
+        assertThatThrownBy(() -> userService.createUser(new User("newuser", null, "")))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessage("Password cannot be empty");
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void createUser_withExistingUsername_isRejected() {
+        when(userRepository.findByUsername("taken")).thenReturn(Optional.of(new User()));
+
+        assertThatThrownBy(() -> userService.createUser(new User("taken", null, "secret")))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("already exists");
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void login_withWrongPassword_returnsEmpty() {
+        User user = new User("testuser", null, "hashedPassword");
+        when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("wrong", "hashedPassword")).thenReturn(false);
+
+        assertThat(userService.login("testuser", "wrong")).isEmpty();
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void validateToken_returnsUserForKnownToken() {
+        User user = new User("testuser", null, "pwd");
+        user.setConnectionToken("token-1");
+        when(userRepository.findByConnectionToken("token-1")).thenReturn(Optional.of(user));
+
+        assertThat(userService.validateToken("token-1")).contains(user);
+    }
+
+    @Test
+    void validateToken_returnsEmptyForUnknownToken() {
+        when(userRepository.findByConnectionToken("unknown")).thenReturn(Optional.empty());
+
+        assertThat(userService.validateToken("unknown")).isEmpty();
+    }
+
+    @Test
+    void logout_clearsConnectionToken() {
+        User user = new User("testuser", null, "pwd");
+        user.setConnectionToken("token-1");
+        when(userRepository.findByConnectionToken("token-1")).thenReturn(Optional.of(user));
+
+        userService.logout("token-1");
+
+        assertThat(user.getConnectionToken()).isNull();
+        verify(userRepository).save(user);
     }
 }

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { twobingoApi } from '../services/api';
+import { guestSession } from '../services/guestSession';
 
 export const useUserStore = defineStore('user', () => {
     // State
@@ -34,8 +35,9 @@ export const useUserStore = defineStore('user', () => {
         }
     };
 
-    // register user
-    const register = async (username, password, repeatedPassword) => {
+    // register user. With linkPseudo, the games played anonymously in this browser
+    // with this pseudo are linked to the new account (TB-10).
+    const register = async (username, password, repeatedPassword, linkPseudo = null) => {
         if (!username || !password || !repeatedPassword) {
             error.value = 'All fields are required';
             return;
@@ -55,10 +57,11 @@ export const useUserStore = defineStore('user', () => {
 
         // api call
         try {
-            const user = await twobingoApi.register(
-                username,
-                encryptedPassword
-            );
+            const guestToken = guestSession.getToken();
+            const pseudo = linkPseudo ? linkPseudo.trim() : '';
+            const user = guestToken && pseudo
+                ? await twobingoApi.register(username, encryptedPassword, guestToken, pseudo)
+                : await twobingoApi.register(username, encryptedPassword);
             currentUser.value = user;
             localStorage.setItem('connectionToken', user.connectionToken);
         } catch (err) {
