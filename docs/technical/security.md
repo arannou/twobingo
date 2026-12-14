@@ -17,6 +17,12 @@ agentic coding assistant.
 
 - Any endpoint that mutates a `Grid`, its `Cell`s or its `Participation`s must verify the caller is the
   grid creator (or an approved participant, where applicable).
+- Reading a grid (`GET /grids/{id}`) is limited to the grid creator and the participants who are not kicked
+  (`ParticipationService.canViewGrid`), otherwise 403 (TBBUG-007). The grid answer has the invitation link
+  (`shareURL`).
+- An archived grid is read-only: `PUT /grids/{id}` and `PUT /cells/{id}` answer 409 (TBBUG-010).
+- Never return JPA entities: `User` has the password hash and the connection token. Use a DTO or a response
+  map (the endpoint `GET /grids/{gridId}/users` was removed for this reason, TBBUG-009).
 - Administrative features (see `TB-16_auto-cleanup-admin.md`) must be restricted to an admin role, not
   merely hidden from the UI.
 

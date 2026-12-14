@@ -1,6 +1,6 @@
 # TBBUG-009 GET /grids/{gridId}/users returns full user entities
 
-**Status**: Open (found by reading the code, not reproduced)
+**Status**: Fixed (2026-12-14) (found by reading the code, not reproduced)
 
 ## Found
 2026-12-14, while adding the access checks of TB-10.
@@ -17,3 +17,9 @@ Any user with a valid token can call it for any grid. The frontend does not use 
 ## Proposed fix
 Remove the endpoint (the participants list `GET /grids/{gridId}/participations` replaces it), or return a DTO
 with the username only, for participants of the grid.
+
+## Fix
+The endpoint `GET /grids/{gridId}/users` is removed from `TwobingoController`, with
+`ParticipationService.getUsersByGrid` (nothing else used it) and its unit test. The frontend did not use it.
+The participants list is still available with `GET /grids/{gridId}/participations`.
+Test: `TwobingoControllerTest.gridUsersEndpoint_isRemoved` (the answer is not 200 and has no password nor token).
