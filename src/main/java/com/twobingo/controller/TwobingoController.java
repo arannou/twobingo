@@ -352,7 +352,9 @@ public class TwobingoController {
     public ResponseEntity<?> joinGrid(@RequestHeader(value = "Authorization", required = false) String token,
             @PathVariable String shareURL, @RequestBody(required = false) Map<String, String> body) {
         try {
-            Requester requester = token == null || token.isBlank() ? null : accessService.resolveHeader(token);
+            // an unknown token (a rejected guest, a deleted grid, a guest whose games were linked) is handled
+            // like no token: the player joins anonymously and receives a new guest token (review P1-1)
+            Requester requester = accessService.resolveToken(AccessService.stripBearer(token)).orElse(null);
             String pseudo = body != null ? body.get("pseudo") : null;
             Participation participation = participationService.joinGrid(shareURL, requester, pseudo);
             Map<String, Object> response = participation.toResponseMap();
@@ -362,8 +364,6 @@ public class TwobingoController {
                 response.put("guestToken", participation.getGuestToken());
             }
             return ResponseEntity.ok(response);
-        } catch (AuthException e) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(e.getMessage());
         } catch (ForbiddenException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
         } catch (ConflictException e) {
