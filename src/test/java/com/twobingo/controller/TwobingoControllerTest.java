@@ -530,6 +530,40 @@ class TwobingoControllerTest {
     }
 
     @Test
+    void anonymousPlayer_rejected_canJoinAgainWithTheOldGuestToken() throws Exception {
+        String creator = newUser();
+        String grid = createGrid(creator);
+        long gridId = id(grid, "$.id");
+        String shareURL = JsonPath.read(grid, "$.shareURL");
+        mockMvc.perform(joinModeRequest(gridId, "APPROVAL", creator)).andExpect(status().isOk());
+
+        String joined = joinAsGuest(shareURL, "Toto", null);
+        String oldToken = JsonPath.read(joined, "$.guestToken");
+        long participationId = id(joined, "$.id");
+        mockMvc.perform(delete(API + "/grids/" + gridId + "/participations/" + participationId)
+                .header("Authorization", creator))
+                .andExpect(status().isNoContent());
+
+        // review P1-1: the old guest token is unknown now, the player joins again with a new one
+        String joinedAgain = joinAsGuest(shareURL, "Toto", oldToken);
+        String newToken = JsonPath.read(joinedAgain, "$.guestToken");
+        assertThat(newToken).isNotBlank().isNotEqualTo(oldToken);
+        assertThat((String) JsonPath.read(joinedAgain, "$.status")).isEqualTo("PENDING");
+
+        // the old token still gives no access to the other endpoints
+        mockMvc.perform(get(API + "/grids/user").header("Authorization", "Bearer " + oldToken))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void join_unknownToken_withoutPseudo_isBadRequest() throws Exception {
+        String grid = createGrid(newUser());
+        mockMvc.perform(json(post(API + "/join/" + JsonPath.read(grid, "$.shareURL")), "{}")
+                .header("Authorization", "Bearer not-a-real-token"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void join_pseudoAlreadyUsedInGrid_isConflict() throws Exception {
         String grid = createGrid(newUser());
         String shareURL = JsonPath.read(grid, "$.shareURL");

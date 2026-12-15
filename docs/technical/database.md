@@ -12,6 +12,8 @@ Tests use the same changelog on H2.
   (also skipped if Hibernate already added them) and fill old rows (`join_mode = OPEN`, a random `share_url`,
   `status` from the old `is_approved` column). This replaces the former `LegacyDataMigration` startup class.
 - `003-*`: `participation.guest_token` (TB-10).
+- `004-*`: drops the old `participation.is_approved` column, if it exists (decision 2026-12-14). It runs after the
+  `002-*` backfill, so the old values are already copied to `status`.
 
 ## Tables
 
@@ -46,6 +48,6 @@ Tests use the same changelog on H2.
 - `pseudo` — participant pseudonym
 - `color` — participant color
 - `status` — `PENDING` | `APPROVED` | `KICKED` (replaces the former `isApproved` boolean; the old
-  `is_approved` column stays in existing databases, unused)
+  `is_approved` column is dropped by changeset `004-drop-participation-is-approved`)
 - `guestToken` — secret of the browser of an anonymous player, null for registered users (TB-10)
 - `createdAt` — creation timestamp

@@ -1,0 +1,72 @@
+package com.twobingo.db;
+
+import liquibase.Liquibase;
+import liquibase.database.Database;
+import liquibase.database.DatabaseFactory;
+import liquibase.database.jvm.JdbcConnection;
+import liquibase.resource.ClassLoaderResourceAccessor;
+import org.junit.jupiter.api.Test;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.Statement;
+import java.util.HashMap;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Runs the changelog on a database created by Hibernate before Liquibase, with the old
+ * participation.is_approved column (decision 2026-12-14: drop it after the status backfill).
+ */
+class LiquibaseLegacyDatabaseTest {
+
+    private static final String CHANGELOG = "db/changelog/db.changelog-master.yaml";
+    private static final String URL = "jdbc:h2:mem:legacy-db;DB_CLOSE_DELAY=-1";
+
+    @Test
+    void legacyDatabase_statusIsCopiedFromIsApproved_thenColumnIsDropped() throws Exception {
+        // Liquibase closes its connection at the end: the checks use a second one
+        Connection connection = DriverManager.getConnection(URL, "sa", "");
+        try (Statement sql = connection.createStatement()) {
+            // schema created by Hibernate before TB-07
+            sql.execute("CREATE TABLE useraccount (id BIGINT AUTO_INCREMENT PRIMARY KEY, username VARCHAR(255) NOT NULL,"
+                    + " avatar_image_path VARCHAR(1000), password VARCHAR(255) NOT NULL, created_at TIMESTAMP,"
+                    + " connection_token VARCHAR(255))");
+            sql.execute("CREATE TABLE grid (id BIGINT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(255) NOT NULL,"
+                    + " description VARCHAR(1000), size INTEGER NOT NULL, theme VARCHAR(100), color VARCHAR(50),"
+                    + " is_archived BOOLEAN, created_at TIMESTAMP, user_id BIGINT REFERENCES useraccount(id))");
+            sql.execute("CREATE TABLE cell (id BIGINT AUTO_INCREMENT PRIMARY KEY, grid_id BIGINT REFERENCES grid(id),"
+                    + " content VARCHAR(1000), is_checked BOOLEAN, created_at TIMESTAMP, position INTEGER)");
+            sql.execute("CREATE TABLE participation (id BIGINT AUTO_INCREMENT PRIMARY KEY,"
+                    + " grid_id BIGINT REFERENCES grid(id), user_id BIGINT REFERENCES useraccount(id),"
+                    + " pseudo VARCHAR(100), created_at TIMESTAMP, is_approved BOOLEAN NOT NULL)");
+            sql.execute("INSERT INTO useraccount (id, username, password) VALUES (1, 'alice', 'x'), (2, 'bob', 'x')");
+            sql.execute("INSERT INTO grid (id, name, size, user_id) VALUES (1, 'old grid', 3, 1)");
+            sql.execute("INSERT INTO participation (id, grid_id, user_id, pseudo, is_approved)"
+                    + " VALUES (1, 1, 1, 'Alice', TRUE), (2, 1, 2, 'Bob', FALSE)");
+        }
+
+        Database database = DatabaseFactory.getInstance()
+                .findCorrectDatabaseImplementation(new JdbcConnection(connection));
+        try (Liquibase liquibase = new Liquibase(CHANGELOG, new ClassLoaderResourceAccessor(), database)) {
+            liquibase.update("");
+        }
+
+        try (Connection check = DriverManager.getConnection(URL, "sa", "")) {
+            Map<String, String> statusByPseudo = new HashMap<>();
+            try (Statement sql = check.createStatement();
+                    ResultSet rows = sql.executeQuery("SELECT pseudo, status FROM participation")) {
+                while (rows.next()) {
+                    statusByPseudo.put(rows.getString("pseudo"), rows.getString("status"));
+                }
+            }
+            assertThat(statusByPseudo).containsEntry("Alice", "APPROVED").containsEntry("Bob", "PENDING");
+
+            try (ResultSet columns = check.getMetaData().getColumns(null, null, "PARTICIPATION", "IS_APPROVED")) {
+                assertThat(columns.next()).as("is_approved column is dropped").isFalse();
+            }
+        }
+    }
+}

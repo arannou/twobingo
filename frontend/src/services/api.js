@@ -1,8 +1,10 @@
 
 // API Service for Backend Communication
-import { getAuthToken } from './guestSession';
+import { getAuthToken, guestSession } from './guestSession';
 
 const API_BASE_URL = 'http://localhost:8081/api/twobingo';
+// answer of the backend for an unknown token (AccessService.resolveHeader)
+const INVALID_TOKEN = 'Invalid token';
 
 
 // authenticated request helper; returns parsed JSON, or true for empty responses
@@ -23,6 +25,11 @@ async function authFetch(path, method, body, errorMessage, { tokenRequired = tru
     });
     if (!response.ok) {
         const text = await response.text();
+        // the server does not know this guest token any more (request rejected, grid deleted, games linked
+        // to an account): forget it, so the next join creates a new one (review P1-1)
+        if (response.status === 401 && text === INVALID_TOKEN && token && token === guestSession.getToken()) {
+            guestSession.clear();
+        }
         throw new Error(text ? `${errorMessage}: ${text}` : errorMessage);
     }
     if (response.status === 204) {

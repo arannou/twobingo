@@ -205,3 +205,19 @@ databaseChangeLog:
             indexName: idx_participation_guest_token
             columns:
               - column: { name: guest_token }
+
+  # ---------------------------------------------------------------------------
+  # 004 - Drop the old participation.is_approved column (decision 2026-12-14).
+  # The status column replaced it, and 002-backfill-participation-status-from-is-approved already copied its values.
+  # Only old databases created by Hibernate have this column: on a new database the changeset is marked as run.
+  # ---------------------------------------------------------------------------
+  - changeSet:
+      id: 004-drop-participation-is-approved
+      author: twobingo
+      preConditions:
+        - onFail: MARK_RAN
+        - columnExists: { tableName: participation, columnName: is_approved }
+      changes:
+        - dropColumn:
+            tableName: participation
+            columnName: is_approved

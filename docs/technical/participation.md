@@ -52,6 +52,10 @@ no account is needed. In that case `Participation.user` is `null`. Anonymous par
 - A guest can only see its own grids: `GET /grids/{id}` uses `ParticipationService.canViewGrid`,
   `GET /grids/user` lists the grids of its guest token, `PUT /cells/{id}` needs an approved participation.
 - The guest token is never in the participants list (`Participation.toResponseMap` has only `anonymous: true`).
+- A guest token stops being valid when no participation has it any more: the creator rejected the request, deleted
+  the grid, or the games were linked to an account. `POST /join/{shareURL}` handles an unknown token like no token
+  (a new guest token is created). The other endpoints answer 401 `Invalid token`, and the frontend (`api.js`
+  `authFetch`) then removes the guest token from localStorage. A refused account token never removes it.
 
 ### Link to an account
 
