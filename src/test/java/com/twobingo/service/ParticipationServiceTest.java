@@ -22,7 +22,6 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 
-import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -48,27 +47,6 @@ class ParticipationServiceTest {
 
     @InjectMocks
     private ParticipationService participationService;
-
-    @Test
-    void getUsersByGrid_returnsUsersFromParticipation() {
-        Grid grid = new Grid();
-        grid.setId(1L);
-
-        User user = new User();
-        user.setId(2L);
-        user.setUsername("player1");
-
-        Participation participation = new Participation();
-        participation.setGrid(grid);
-        participation.setUser(user);
-
-        when(participationRepository.findByGrid(grid)).thenReturn(singletonList(participation));
-
-        List<User> result = participationService.getUsersByGrid(grid);
-
-        assertThat(result).hasSize(1);
-        assertThat(result.get(0).getUsername()).isEqualTo("player1");
-    }
 
     private static User user(long id) {
         User user = new User();

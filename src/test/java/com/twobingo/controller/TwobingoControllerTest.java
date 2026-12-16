@@ -481,6 +481,54 @@ class TwobingoControllerTest {
                 .andReturn().getResponse().getContentAsString();
     }
 
+    // --- bugs TBBUG-007, TBBUG-009 and TBBUG-010 ---
+
+    @Test
+    void getGrid_isOnlyForCreatorAndParticipants() throws Exception {
+        String creator = newUser();
+        String grid = createGrid(creator);
+        long gridId = id(grid, "$.id");
+        String player = newUser();
+        join(player, JsonPath.read(grid, "$.shareURL"));
+
+        // TBBUG-007: a registered user who did not join the grid cannot read it (nor its share URL)
+        mockMvc.perform(get(API + "/grids/" + gridId).header("Authorization", newUser()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get(API + "/grids/" + gridId).header("Authorization", creator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shareURL").isNotEmpty());
+        mockMvc.perform(get(API + "/grids/" + gridId).header("Authorization", player))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value((int) gridId));
+    }
+
+    @Test
+    void gridUsersEndpoint_isRemoved() throws Exception {
+        String creator = newUser();
+        long gridId = id(createGrid(creator), "$.id");
+
+        // TBBUG-009: the endpoint returned the User entities (password hash, token)
+        MvcResult result = mockMvc.perform(get(API + "/grids/" + gridId + "/users").header("Authorization", creator))
+                .andReturn();
+        assertThat(result.getResponse().getStatus()).isNotEqualTo(200);
+        assertThat(result.getResponse().getContentAsString()).doesNotContain("password").doesNotContain("connectionToken");
+    }
+
+    @Test
+    void updateGrid_onArchivedGrid_isConflictAndGridIsUnchanged() throws Exception {
+        String creator = newUser();
+        long gridId = id(createGrid(creator), "$.id");
+        mockMvc.perform(archiveRequest(gridId, creator)).andExpect(status().isOk());
+
+        // TBBUG-010: an archived grid is read-only
+        mockMvc.perform(json(put(API + "/grids/" + gridId), gridBody("Renamed")).header("Authorization", creator))
+                .andExpect(status().isConflict());
+        mockMvc.perform(get(API + "/grids/" + gridId).header("Authorization", creator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("My grid"))
+                .andExpect(jsonPath("$.cells", hasSize(2)));
+    }
+
     @Test
     void anonymousPlayer_joinsWithPseudoAndPlaysWithGuestToken() throws Exception {
         String creator = newUser();

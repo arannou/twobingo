@@ -346,6 +346,24 @@ class GridServiceTest {
     }
 
     @Test
+    void updateGrid_onArchivedGrid_isRejectedAndGridUnchanged() {
+        // TBBUG-010: an archived grid is read-only
+        Grid archived = new Grid();
+        archived.setId(1L);
+        archived.setName("Old name");
+        archived.setIsArchived(true);
+        when(gridRepository.findById(1L)).thenReturn(Optional.of(archived));
+
+        assertThatThrownBy(() -> gridService.updateGrid(1L, validGrid("a")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("archived");
+        assertThat(archived.getName()).isEqualTo("Old name");
+        verify(gridRepository, never()).save(any(Grid.class));
+        verify(cellRepository, never()).save(any(Cell.class));
+        verifyNoInteractions(gridSyncService);
+    }
+
+    @Test
     void updateGrid_unknownGrid_throws() {
         when(gridRepository.findById(99L)).thenReturn(Optional.empty());
 

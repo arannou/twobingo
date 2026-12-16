@@ -97,11 +97,21 @@ public class GridService {
         return createdGrid;
     }
 
+    /**
+     * Update the name, description, size, theme, color and cells of a grid.
+     *
+     * @throws ValidationException   if the new grid data is not valid
+     * @throws IllegalStateException if the grid is archived (archived grids are read-only, TBBUG-010)
+     */
     public Grid updateGrid(@NonNull Long id, Grid gridDetails) throws ValidationException {
         isValidGrid(gridDetails);
         Optional<Grid> existingGrid = gridRepository.findById(id);
         if (existingGrid.isPresent()) {
             Grid grid = existingGrid.get();
+            if (Boolean.TRUE.equals(grid.getIsArchived())) {
+                logger.warn("Update refused: grid {} is archived", id);
+                throw new IllegalStateException("Grid is archived and read-only");
+            }
             grid.setName(gridDetails.getName());
             grid.setDescription(gridDetails.getDescription());
             grid.setSize(gridDetails.getSize());

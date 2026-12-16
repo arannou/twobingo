@@ -176,8 +176,8 @@ public class TwobingoController {
                 return ResponseEntity.notFound().build();
             }
             Grid grid = gridOpt.get();
-            // anonymous players only see their own grids; registered users are not checked yet (TBBUG-007)
-            if (requester.isGuest() && !participationService.canViewGrid(grid, requester)) {
+            // only the creator and the participants who are not kicked can see the grid (TBBUG-007)
+            if (!participationService.canViewGrid(grid, requester)) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
             }
             return ResponseEntity.ok(grid.toResponseMap());
@@ -257,6 +257,9 @@ public class TwobingoController {
             }
             Grid updatedGrid = gridService.updateGrid(id, gridDetails);
             return ResponseEntity.ok(updatedGrid.toResponseMap());
+        } catch (IllegalStateException ex) {
+            // archived grids are read-only (TBBUG-010)
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(ex.getMessage());
         } catch (RuntimeException ex) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         } catch (ValidationException ex) {
@@ -426,13 +429,6 @@ public class TwobingoController {
         } catch (NoSuchElementException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
         }
-    }
-
-    @GetMapping("/grids/{gridId}/users")
-    public ResponseEntity<List<User>> getUsersByGrid(@PathVariable Long gridId) {
-        return gridService.getGridById(gridId)
-                .map(grid -> ResponseEntity.ok(participationService.getUsersByGrid(grid)))
-                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @PostMapping("/users/login")

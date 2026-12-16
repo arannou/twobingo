@@ -46,14 +46,6 @@ public class ParticipationService {
     @Autowired
     private GridSyncService gridSyncService;
 
-    public List<User> getUsersByGrid(Grid grid) {
-        List<Participation> participations = participationRepository.findByGrid(grid);
-        return participations.stream()
-                .map(Participation::getUser)
-                .filter(user -> user != null)
-                .collect(Collectors.toList());
-    }
-
     public List<Grid> getGridsByUser(User user) {
         List<Participation> participations = participationRepository.findByUseraccount(user);
         return participations.stream()

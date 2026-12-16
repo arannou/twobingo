@@ -29,7 +29,7 @@ Navigating to this link displays a page where the invited user can either login,
 After login or register, the user opens the link again to join (decision of 2026-12-03).
 The suggested pseudo is the username (or the last pseudo of the anonymous player); it can be changed.
 If the pseudo is already used in the grid, the join is refused (409) and the player picks another one.
-An archived grid cannot be joined (403) nor played.
+An archived grid cannot be joined (403), played or edited (409).
 Then, if the `joinMode` is open, the participation is directly approved and invited user is redirected to the grid player.
 If the `joinMode` is by approval, the screen displays the status of participation = PENDING. Once the Participation is approved, the user need to refresh its browser and will be redirected to the grid player.
 
@@ -49,8 +49,9 @@ no account is needed. In that case `Participation.user` is `null`. Anonymous par
   no account token, also for its next joins: all anonymous games of a browser share one guest token.
 - `AccessService` resolves a token to a `Requester`: a registered user (connection token) or a guest (guest token).
   `SecurityConfig` accepts both kinds of token. Endpoints that need an account answer 401 to a guest token.
-- A guest can only see its own grids: `GET /grids/{id}` uses `ParticipationService.canViewGrid`,
-  `GET /grids/user` lists the grids of its guest token, `PUT /cells/{id}` needs an approved participation.
+- A guest can only see its own grids: `GET /grids/{id}` uses `ParticipationService.canViewGrid` (for every
+  requester, registered or not, since TBBUG-007), `GET /grids/user` lists the grids of its guest token,
+  `PUT /cells/{id}` needs an approved participation.
 - The guest token is never in the participants list (`Participation.toResponseMap` has only `anonymous: true`).
 - A guest token stops being valid when no participation has it any more: the creator rejected the request, deleted
   the grid, or the games were linked to an account. `POST /join/{shareURL}` handles an unknown token like no token

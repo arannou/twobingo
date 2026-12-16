@@ -21,6 +21,8 @@ const isCreator = computed(() =>
   !!userStore.currentUser.username && props.grid.creatorUsername === userStore.currentUser.username
 )
 
+const canEdit = computed(() => !!userStore.currentUser.username && !props.grid.isArchived)
+
 const archiveError = ref(null)
 const onToggleArchive = async () => {
   archiveError.value = null
@@ -99,7 +101,8 @@ const onClickPlay = () => {
     <div class="icon-group">
         <button class="small primary" @click="onClickPlay()" :title="t('verb.play')"> {{t('verb.play') }} ⚡</button>
         <button class="small" @click="copyLink()" :title="t('verb.share')">🔗</button>
-        <button v-if="userStore.currentUser.username" class="small" @click="onEditGrid()" :title="t('verb.edit')">✏️</button>
+        <!-- archived grids are read-only (TBBUG-010) -->
+        <button v-if="canEdit" class="small edit-button" @click="onEditGrid()" :title="t('verb.edit')">✏️</button>
         <button v-if="isCreator" class="small" @click="onDeleteClick()" :title="t('verb.delete')">🗑️</button>
         <button v-if="isCreator" class="small" @click="onToggleArchive()"
           :title="props.grid.isArchived ? t('verb.unarchive') : t('verb.archive')">
