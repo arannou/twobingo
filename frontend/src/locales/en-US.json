@@ -53,7 +53,10 @@
         "confirmDelete": "Are you sure?",
         "copySuccess": "Link copied successfully!",
         "copyFailure": "Failed to copy the link.",
-        "archived": "Archived"
+        "archived": "Archived",
+        "pending": "Pending",
+        "kicked": "Removed",
+        "pendingMessage": "Your request is pending approval by the grid creator. Refresh this page once approved."
     },
     "gridEditor": {
         "joinMode": "Join mode",
@@ -68,7 +71,8 @@
         "pendingParticipants": "Pending requests",
         "noPendingParticipants": "No pending requests",
         "archivedReadonly": "This grid is archived and read-only.",
-        "gridDeleted": "The grid \"{name}\" was deleted by its creator."
+        "gridDeleted": "The grid \"{name}\" was deleted by its creator.",
+        "notAllowed": "You cannot open this grid: your request is pending or you were removed from it."
     },
     "joinGrid": {
         "title": "Join a grid",

@@ -347,7 +347,7 @@ class ParticipationServiceTest {
     }
 
     @Test
-    void canViewGrid_creatorAndParticipantsButNotKickedNorStrangers() {
+    void canViewGrid_creatorAndApprovedParticipantsOnly() {
         User creator = user(1L);
         Grid grid = grid(creator, JoinMode.OPEN);
         Requester kicked = Requester.ofGuest("kicked");
@@ -360,9 +360,16 @@ class ParticipationServiceTest {
         when(participationRepository.findFirstByGridAndGuestToken(grid, "kicked"))
                 .thenReturn(Optional.of(kickedParticipation));
         when(participationRepository.findFirstByGridAndGuestToken(grid, "stranger")).thenReturn(Optional.empty());
+        Requester pending = Requester.ofGuest("pending");
+        Participation pendingParticipation = guestParticipation(6L, grid, "Tata", "pending");
+        pendingParticipation.setStatus(ParticipationStatus.PENDING);
+        when(participationRepository.findFirstByGridAndGuestToken(grid, "pending"))
+                .thenReturn(Optional.of(pendingParticipation));
 
         assertThat(participationService.canViewGrid(grid, Requester.ofUser(creator))).isTrue();
         assertThat(participationService.canViewGrid(grid, guest)).isTrue();
+        // TBBUG-008: a pending player cannot see the grid before the creator approves the request
+        assertThat(participationService.canViewGrid(grid, pending)).isFalse();
         assertThat(participationService.canViewGrid(grid, kicked)).isFalse();
         assertThat(participationService.canViewGrid(grid, stranger)).isFalse();
         assertThat(participationService.canViewGrid(grid, null)).isFalse();

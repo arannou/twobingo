@@ -128,7 +128,8 @@ public class TwobingoController {
         Map<String, Object> grids_map = Map.of("grids", grid
                 .stream()
                 .filter(g -> Boolean.TRUE.equals(g.getIsArchived()) == archived)
-                .map(Grid::toResponseMap)
+                // pending players see the grid with a status but without its cells (TBBUG-008)
+                .map(g -> participationService.toDashboardMap(g, requester))
                 .toList());
         return ResponseEntity.ok(grids_map);
     }
@@ -147,7 +148,7 @@ public class TwobingoController {
             throws TwobingoException {
         Requester requester = accessService.resolveHeader(token);
         Grid grid = gridService.getGridById(id).orElseThrow(() -> new NotFoundException(ErrorCode.GRID_NOT_FOUND));
-        // only the creator and the participants who are not kicked can see the grid (TBBUG-007)
+        // only the creator and the approved participants can see the grid (TBBUG-007, TBBUG-008)
         if (!participationService.canViewGrid(grid, requester)) {
             throw new ForbiddenException(ErrorCode.GRID_NOT_VISIBLE);
         }

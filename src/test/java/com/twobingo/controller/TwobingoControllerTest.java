@@ -422,6 +422,42 @@ class TwobingoControllerTest {
                 .andExpect(jsonPath("$.pending", hasSize(0)));
     }
 
+    @Test
+    void pendingPlayer_cannotOpenTheGridUntilApproved() throws Exception {
+        // TBBUG-008
+        String creator = newUser();
+        String grid = createGrid(creator);
+        long gridId = id(grid, "$.id");
+        String shareURL = JsonPath.read(grid, "$.shareURL");
+        mockMvc.perform(joinModeRequest(gridId, "APPROVAL", creator)).andExpect(status().isOk());
+
+        String player = newUser();
+        long pendingId = id(join(player, shareURL), "$.id");
+
+        // the dashboard lists the grid with the pending status, without its cells
+        mockMvc.perform(get(API + "/grids/user").header("Authorization", player))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.grids", hasSize(1)))
+                .andExpect(jsonPath("$.grids[0].participationStatus").value("PENDING"))
+                .andExpect(jsonPath("$.grids[0].cells", hasSize(0)));
+        mockMvc.perform(get(API + "/grids/" + gridId).header("Authorization", player))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("E016-grid-not-visible"));
+        // the creator still sees everything
+        mockMvc.perform(get(API + "/grids/user").header("Authorization", creator))
+                .andExpect(jsonPath("$.grids[0].participationStatus").value("APPROVED"))
+                .andExpect(jsonPath("$.grids[0].cells", hasSize(2)));
+
+        mockMvc.perform(put(API + "/grids/" + gridId + "/participations/" + pendingId + "/approve")
+                .header("Authorization", creator)).andExpect(status().isOk());
+
+        mockMvc.perform(get(API + "/grids/user").header("Authorization", player))
+                .andExpect(jsonPath("$.grids[0].participationStatus").value("APPROVED"))
+                .andExpect(jsonPath("$.grids[0].cells", hasSize(2)));
+        mockMvc.perform(get(API + "/grids/" + gridId).header("Authorization", player))
+                .andExpect(status().isOk());
+    }
+
     // --- bugs TBBUG-001 to TBBUG-006 ---
 
     @Test

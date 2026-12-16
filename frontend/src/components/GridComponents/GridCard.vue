@@ -21,7 +21,12 @@ const isCreator = computed(() =>
   !!userStore.currentUser.username && props.grid.creatorUsername === userStore.currentUser.username
 )
 
-const canEdit = computed(() => !!userStore.currentUser.username && !props.grid.isArchived)
+// a pending (or removed) player cannot open nor edit the grid until approved (TBBUG-008)
+const isPending = computed(() => props.grid.participationStatus === 'PENDING')
+const isKicked = computed(() => props.grid.participationStatus === 'KICKED')
+const canPlay = computed(() => !isPending.value && !isKicked.value)
+
+const canEdit = computed(() => !!userStore.currentUser.username && !props.grid.isArchived && canPlay.value)
 
 const archiveError = ref(null)
 const onToggleArchive = async () => {
@@ -95,11 +100,13 @@ const onClickPlay = () => {
       <div class="confirmation confirm-failure" v-if="copyFailureVisible">
       <p>{{ t('gridCard.copyFailure') }}</p>
     </div>
-    <h3>{{ props.grid.name }} <span v-if="props.grid.isArchived" class="archived-badge">{{ t('gridCard.archived') }}</span></h3>
+    <h3>{{ props.grid.name }} <span v-if="props.grid.isArchived" class="archived-badge">{{ t('gridCard.archived') }}</span>
+      <span v-if="isPending" class="status-badge pending-badge">{{ t('gridCard.pending') }}</span>
+      <span v-if="isKicked" class="status-badge kicked-badge">{{ t('gridCard.kicked') }}</span></h3>
     <p>{{ props.grid.description }}</p>
 
     <div class="icon-group">
-        <button class="small primary" @click="onClickPlay()" :title="t('verb.play')"> {{t('verb.play') }} ⚡</button>
+        <button v-if="canPlay" class="small primary play-button" @click="onClickPlay()" :title="t('verb.play')"> {{t('verb.play') }} ⚡</button>
         <button class="small" @click="copyLink()" :title="t('verb.share')">🔗</button>
         <!-- archived grids are read-only (TBBUG-010) -->
         <button v-if="canEdit" class="small edit-button" @click="onEditGrid()" :title="t('verb.edit')">✏️</button>
@@ -109,6 +116,7 @@ const onClickPlay = () => {
           {{ props.grid.isArchived ? t('verb.unarchive') : t('verb.archive') }}
         </button>
     </div>
+    <p v-if="isPending" class="pending-message">{{ t('gridCard.pendingMessage') }}</p>
     <p v-if="archiveError" class="banner error-message">{{ archiveError }}</p>
     <p v-if="deleteError" class="banner error-message">{{ deleteError }}</p>
   </div>
@@ -125,7 +133,7 @@ const onClickPlay = () => {
     margin-top: 10px;
   }
 
-  .archived-badge {
+  .archived-badge, .status-badge {
     font-size: 12px;
     font-weight: normal;
     padding: 2px 6px;

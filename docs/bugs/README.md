@@ -13,7 +13,7 @@ A bug file contains:
 
 | Id | Title |
 |----|-------|
-| [TBBUG-008](./TBBUG-008_pending-players-can-open-grid.md) | Pending players can see and open the grid |
+| - | No open bug |
 
 ## Fixed
 
@@ -26,5 +26,6 @@ A bug file contains:
 | [TBBUG-005](./done/TBBUG-005_delete-grid-no-permission.md) | Any user can delete any grid |
 | [TBBUG-006](./done/TBBUG-006_archived-grid-can-be-joined.md) | An archived grid can be joined |
 | [TBBUG-007](./done/TBBUG-007_get-grid-no-permission-check.md) | GET /grids/{id} has no permission check for registered users |
+| [TBBUG-008](./done/TBBUG-008_pending-players-can-open-grid.md) | Pending players can see and open the grid |
 | [TBBUG-009](./done/TBBUG-009_grid-users-endpoint-exposes-users.md) | GET /grids/{gridId}/users returns full user entities |
 | [TBBUG-010](./done/TBBUG-010_archived-grid-can-be-edited.md) | An archived grid can be edited |

@@ -16,11 +16,11 @@ vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key) => key }) }))
 const listener = (notificationStore, event) =>
   notificationStore.onEvent.mock.calls.find(([name]) => name === event)[1]
 
-const mountPlayer = () => {
+const mountPlayer = (fetchedGrid = { id: 1, cells: [] }) => {
   const pinia = createTestingPinia({ createSpy: vi.fn })
   const gridStore = useGridStore(pinia)
   const notificationStore = useNotificationStore(pinia)
-  gridStore.fetchGridById.mockResolvedValue({ id: 1, cells: [] })
+  gridStore.fetchGridById.mockResolvedValue(fetchedGrid)
   const wrapper = mount(GridPlayer, {
     global: {
       plugins: [pinia],
@@ -107,5 +107,14 @@ describe('GridPlayer real-time sync', () => {
 
     expect(notificationStore.leaveGridRoom).toHaveBeenCalledWith(1)
     expect(notificationStore.offEvent.mock.calls).toEqual(added)
+  })
+
+  it('shows a message instead of the grid when it cannot be opened (TBBUG-008)', async () => {
+    // the store returns no grid when the backend refuses the grid (403 for a pending player)
+    const { wrapper } = mountPlayer(null)
+    await flushPromises()
+
+    expect(wrapper.find('.not-allowed').text()).toBe('gridPlayer.notAllowed')
+    expect(wrapper.find('.grid-container').exists()).toBe(false)
   })
 })

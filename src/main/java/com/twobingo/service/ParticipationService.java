@@ -89,8 +89,8 @@ public class ParticipationService {
     }
 
     /**
-     * The requester can see the grid and listen to its real-time events: the creator, or any
-     * participant that was not kicked. Pending participants are still allowed (see TBBUG-008).
+     * The requester can see the grid and listen to its real-time events: the creator, or an
+     * approved participant. Pending and kicked participants cannot (TBBUG-008).
      */
     public boolean canViewGrid(Grid grid, Requester requester) {
         if (requester == null || grid == null) {
@@ -99,9 +99,25 @@ public class ParticipationService {
         if (!requester.isGuest() && grid.isCreatedBy(requester.user())) {
             return true;
         }
-        return findParticipation(grid, requester)
-                .map(p -> p.getStatus() != ParticipationStatus.KICKED)
-                .orElse(false);
+        return isApprovedParticipant(grid, requester);
+    }
+
+    /**
+     * A grid as shown in the dashboard of the requester, with the status of their participation
+     * ({@code participationStatus}). The cells are only sent to the users who can view the grid:
+     * a pending or kicked player gets an empty cells list (TBBUG-008).
+     */
+    public Map<String, Object> toDashboardMap(Grid grid, Requester requester) {
+        Map<String, Object> map = grid.toResponseMap();
+        boolean canView = canViewGrid(grid, requester);
+        ParticipationStatus status = canView
+                ? ParticipationStatus.APPROVED
+                : findParticipation(grid, requester).map(Participation::getStatus).orElse(null);
+        map.put("participationStatus", status != null ? status.name() : null);
+        if (!canView) {
+            map.put("cells", List.of());
+        }
+        return map;
     }
 
     /** The requester can check / un-check cells: approved participants only. */
