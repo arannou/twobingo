@@ -16,6 +16,8 @@ src/
 │   ├── java/com/twobingo/
 │   │   ├── app/               # Main Spring Boot application
 │   │   ├── controller/        # REST API controllers
+│   │   ├── dto/               # Request and response objects
+│   │   ├── exceptions/        # Coded exceptions and GlobalExceptionHandler
 │   │   ├── model/             # JPA entity models
 │   │   ├── repository/        # Spring Data JPA repositories
 │   │   └── service/           # Business logic services
@@ -23,6 +25,9 @@ src/
 │       └── application.properties # Application configuration
 └── test/                      # Unit tests
 ```
+
+Errors are sent to the clients as `{ "code": "E005-pseudo-used", "message": "..." }` and translated by the
+frontend: see [error-codes.md](error-codes.md).
 
 ## Technology Stack
 

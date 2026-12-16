@@ -1,6 +1,9 @@
 package com.twobingo.service;
 
+import com.twobingo.exceptions.ConflictException;
+import com.twobingo.exceptions.ErrorCode;
 import com.twobingo.exceptions.ForbiddenException;
+import com.twobingo.exceptions.NotFoundException;
 import com.twobingo.exceptions.ValidationException;
 import com.twobingo.model.Cell;
 import com.twobingo.model.Grid;
@@ -19,7 +22,6 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 
 @Service
@@ -56,23 +58,23 @@ public class GridService {
 
     private Boolean isValidGrid(Grid grid) throws ValidationException {
         if (grid.getName() == null || grid.getName().isEmpty()) {
-            throw new ValidationException("Grid name cannot be empty");
+            throw new ValidationException(ErrorCode.GRID_NAME_REQUIRED);
         }
         if (grid.getSize() == null || grid.getSize() <= 0) {
-            throw new ValidationException("Grid size must be a positive integer");
+            throw new ValidationException(ErrorCode.GRID_SIZE_INVALID);
         }
         // TBBUG-001: a grid without a cell list is invalid (it was a NullPointerException)
         if (grid.getCells() == null || grid.getCells().isEmpty()) {
-            throw new ValidationException("Number of cells cannot be less than 1");
+            throw new ValidationException(ErrorCode.CELLS_REQUIRED);
         }
         if (grid.getCells().size() > grid.getSize() * grid.getSize()) {
-            throw new ValidationException("Number of cells cannot exceed grid size squared");
+            throw new ValidationException(ErrorCode.TOO_MANY_CELLS);
         }
         // TBBUG-002: null and blank contents do not count (null was concatenated as "null")
         boolean hasContent = grid.getCells().stream()
                 .anyMatch(cell -> cell != null && cell.getContent() != null && !cell.getContent().isBlank());
         if (!hasContent) {
-            throw new ValidationException("Total content length of all cells must be at least 1");
+            throw new ValidationException(ErrorCode.CELL_CONTENT_REQUIRED);
         }
 
         return true;
@@ -101,16 +103,17 @@ public class GridService {
      * Update the name, description, size, theme, color and cells of a grid.
      *
      * @throws ValidationException   if the new grid data is not valid
-     * @throws IllegalStateException if the grid is archived (archived grids are read-only, TBBUG-010)
+     * @throws ConflictException     if the grid is archived (GRID_READ_ONLY):
+     *                               archived grids are read-only (TBBUG-010)
      */
-    public Grid updateGrid(@NonNull Long id, Grid gridDetails) throws ValidationException {
+    public Grid updateGrid(@NonNull Long id, Grid gridDetails) throws ValidationException, NotFoundException, ConflictException {
         isValidGrid(gridDetails);
         Optional<Grid> existingGrid = gridRepository.findById(id);
         if (existingGrid.isPresent()) {
             Grid grid = existingGrid.get();
             if (Boolean.TRUE.equals(grid.getIsArchived())) {
                 logger.warn("Update refused: grid {} is archived", id);
-                throw new IllegalStateException("Grid is archived and read-only");
+                throw new ConflictException(ErrorCode.GRID_READ_ONLY);
             }
             grid.setName(gridDetails.getName());
             grid.setDescription(gridDetails.getDescription());
@@ -140,14 +143,15 @@ public class GridService {
             gridSyncService.notifyGridUpdated(updatedGrid.getId());
             return updatedGrid;
         }
-        throw new RuntimeException("Grid not found with id: " + id);
+        throw new NotFoundException(ErrorCode.GRID_NOT_FOUND);
     }
 
     /**
      * Archive or unarchive a grid. Only the grid creator is allowed to do it.
      * Cells and participations are kept untouched.
      */
-    public Grid setArchived(@NonNull Long gridId, User user, boolean archived) throws ForbiddenException {
+    public Grid setArchived(@NonNull Long gridId, User user, boolean archived)
+            throws ForbiddenException, NotFoundException {
         Grid grid = getGridForCreator(gridId, user);
         grid.setIsArchived(archived);
         Grid saved = gridRepository.save(grid);
@@ -160,9 +164,9 @@ public class GridService {
      * Switching to OPEN automatically approves all pending participations.
      */
     public Grid setJoinMode(@NonNull Long gridId, User user, JoinMode joinMode)
-            throws ForbiddenException, ValidationException {
+            throws ForbiddenException, ValidationException, NotFoundException {
         if (joinMode == null) {
-            throw new ValidationException("Join mode is required");
+            throw new ValidationException(ErrorCode.JOIN_MODE_INVALID);
         }
         Grid grid = getGridForCreator(gridId, user);
         grid.setJoinMode(joinMode);
@@ -177,11 +181,11 @@ public class GridService {
         return saved;
     }
 
-    private Grid getGridForCreator(@NonNull Long gridId, User user) throws ForbiddenException {
+    private Grid getGridForCreator(@NonNull Long gridId, User user) throws ForbiddenException, NotFoundException {
         Grid grid = gridRepository.findById(gridId)
-                .orElseThrow(() -> new NoSuchElementException("Grid not found with id: " + gridId));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.GRID_NOT_FOUND));
         if (!grid.isCreatedBy(user)) {
-            throw new ForbiddenException("Only the grid creator can perform this action");
+            throw new ForbiddenException(ErrorCode.CREATOR_ONLY);
         }
         return grid;
     }
@@ -190,7 +194,7 @@ public class GridService {
      * Delete a grid with its cells and participations. Only the grid creator is allowed to do it.
      * Players who view the grid receive a 'grid:deleted' event.
      */
-    public void deleteGrid(@NonNull Long id, User user) throws ForbiddenException {
+    public void deleteGrid(@NonNull Long id, User user) throws ForbiddenException, NotFoundException {
         Grid grid = getGridForCreator(id, user);
         gridRepository.delete(grid);
         logger.info("Grid {} deleted by user {}", id, user.getId());
@@ -205,19 +209,20 @@ public class GridService {
      * Check or un-check a cell. Only approved participants of the grid can do it (TBBUG-003),
      * and archived grids are read-only.
      *
-     * @throws NoSuchElementException if the cell does not exist
+     * @throws NotFoundException  if the cell does not exist
      * @throws ForbiddenException     if the requester is not an approved participant
-     * @throws IllegalStateException  if the grid is archived
+     * @throws ConflictException  if the grid is archived
      */
-    public Cell checkCell(@NonNull Long cellId, Boolean checked, Requester requester) throws ForbiddenException {
+    public Cell checkCell(@NonNull Long cellId, Boolean checked, Requester requester)
+            throws ForbiddenException, NotFoundException, ConflictException {
         Cell cell = cellRepository.findById(cellId)
-                .orElseThrow(() -> new NoSuchElementException("Cell not found with id: " + cellId));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.CELL_NOT_FOUND));
         Grid grid = cell.getGrid();
         if (grid == null || !participationService.isApprovedParticipant(grid, requester)) {
-            throw new ForbiddenException("Only approved participants can check cells");
+            throw new ForbiddenException(ErrorCode.APPROVED_PARTICIPANT_ONLY);
         }
         if (Boolean.TRUE.equals(grid.getIsArchived())) {
-            throw new IllegalStateException("Grid is archived and read-only");
+            throw new ConflictException(ErrorCode.GRID_READ_ONLY);
         }
         cell.setIsChecked(Boolean.TRUE.equals(checked));
         Cell saved = cellRepository.save(cell);

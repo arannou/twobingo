@@ -7,7 +7,9 @@ import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
 
 import com.twobingo.exceptions.ConflictException;
+import com.twobingo.exceptions.ErrorCode;
 import com.twobingo.exceptions.ForbiddenException;
+import com.twobingo.exceptions.NotFoundException;
 import com.twobingo.exceptions.ValidationException;
 import com.twobingo.model.Grid;
 import com.twobingo.model.JoinMode;
@@ -20,7 +22,6 @@ import com.twobingo.repository.ParticipationRepository;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -125,17 +126,17 @@ public class ParticipationService {
      *                  joins for the first time: a new guest token is then created
      */
     public Participation joinGrid(String shareURL, Requester requester, String pseudo)
-            throws ForbiddenException, ValidationException, ConflictException {
+            throws ForbiddenException, ValidationException, ConflictException, NotFoundException {
         Grid grid = gridRepository.findByShareURL(shareURL)
-                .orElseThrow(() -> new NoSuchElementException("No grid found for this invitation link"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.INVITATION_NOT_FOUND));
         if (Boolean.TRUE.equals(grid.getIsArchived())) {
-            throw new ForbiddenException("This grid is archived and cannot be joined");
+            throw new ForbiddenException(ErrorCode.GRID_ARCHIVED);
         }
 
         Optional<Participation> existing = findParticipation(grid, requester);
         if (existing.isPresent()) {
             if (existing.get().getStatus() == ParticipationStatus.KICKED) {
-                throw new ForbiddenException("You have been removed from this grid");
+                throw new ForbiddenException(ErrorCode.PLAYER_REMOVED);
             }
             return existing.get();
         }
@@ -145,13 +146,14 @@ public class ParticipationService {
             finalPseudo = requester.user().getUsername();
         }
         if (finalPseudo.isBlank()) {
-            throw new ValidationException("Pseudo is required");
+            throw new ValidationException(ErrorCode.PSEUDO_REQUIRED);
         }
         if (finalPseudo.length() > MAX_PSEUDO_LENGTH) {
-            throw new ValidationException("Pseudo cannot be longer than " + MAX_PSEUDO_LENGTH + " characters");
+            throw new ValidationException(ErrorCode.PSEUDO_TOO_LONG,
+                    "Pseudo cannot be longer than " + MAX_PSEUDO_LENGTH + " characters");
         }
         if (participationRepository.existsByGridAndPseudoIgnoreCase(grid, finalPseudo)) {
-            throw new ConflictException("This pseudo is already used in this grid, please choose another one");
+            throw new ConflictException(ErrorCode.PSEUDO_USED);
         }
 
         ParticipationStatus status = grid.getJoinMode() == JoinMode.APPROVAL
@@ -204,13 +206,14 @@ public class ParticipationService {
      * List participants of a grid. Approved participants are visible to the creator
      * and to approved participants. Pending participants are only returned to the creator.
      */
-    public Map<String, Object> getParticipants(@NonNull Long gridId, Requester requester) throws ForbiddenException {
+    public Map<String, Object> getParticipants(@NonNull Long gridId, Requester requester)
+            throws ForbiddenException, NotFoundException {
         Grid grid = findGrid(gridId);
         boolean isCreator = requester != null && !requester.isGuest() && grid.isCreatedBy(requester.user());
         if (!isCreator) {
             Optional<Participation> own = findParticipation(grid, requester);
             if (own.isEmpty() || !own.get().isApproved()) {
-                throw new ForbiddenException("Only approved participants can see the participants list");
+                throw new ForbiddenException(ErrorCode.APPROVED_PARTICIPANT_ONLY);
             }
         }
         List<Participation> all = participationRepository.findByGrid(grid);
@@ -222,7 +225,7 @@ public class ParticipationService {
 
     /** Approve a pending participation. Creator only. */
     public Participation approve(@NonNull Long gridId, @NonNull Long participationId, User user)
-            throws ForbiddenException, ValidationException {
+            throws ForbiddenException, ConflictException, NotFoundException {
         Participation participation = getPendingForCreator(gridId, participationId, user);
         participation.setStatus(ParticipationStatus.APPROVED);
         Participation saved = participationRepository.save(participation);
@@ -235,30 +238,30 @@ public class ParticipationService {
      * that the player can request to join again later.
      */
     public void reject(@NonNull Long gridId, @NonNull Long participationId, User user)
-            throws ForbiddenException, ValidationException {
+            throws ForbiddenException, ConflictException, NotFoundException {
         Participation participation = getPendingForCreator(gridId, participationId, user);
         participationRepository.delete(participation);
         gridSyncService.notifyGridUpdated(gridId);
     }
 
     private Participation getPendingForCreator(Long gridId, Long participationId, User user)
-            throws ForbiddenException, ValidationException {
+            throws ForbiddenException, ConflictException, NotFoundException {
         Grid grid = findGrid(gridId);
         if (!grid.isCreatedBy(user)) {
-            throw new ForbiddenException("Only the grid creator can moderate participants");
+            throw new ForbiddenException(ErrorCode.CREATOR_ONLY);
         }
         Participation participation = participationRepository.findById(participationId)
                 .filter(p -> p.getGrid() != null && grid.getId().equals(p.getGrid().getId()))
-                .orElseThrow(() -> new NoSuchElementException("Participation not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.PARTICIPATION_NOT_FOUND));
         if (participation.getStatus() != ParticipationStatus.PENDING) {
-            throw new ValidationException("Participation is not pending");
+            throw new ConflictException(ErrorCode.PARTICIPATION_NOT_PENDING);
         }
         return participation;
     }
 
-    private Grid findGrid(Long gridId) {
+    private Grid findGrid(Long gridId) throws NotFoundException {
         return gridRepository.findById(gridId)
-                .orElseThrow(() -> new NoSuchElementException("Grid not found with id: " + gridId));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.GRID_NOT_FOUND));
     }
 
     private List<Map<String, Object>> toResponse(List<Participation> participations, ParticipationStatus status) {

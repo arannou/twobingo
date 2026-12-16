@@ -1,5 +1,8 @@
 package com.twobingo.service;
 
+import com.twobingo.exceptions.ErrorCode;
+import com.twobingo.exceptions.ValidationException;
+
 import com.twobingo.model.Grid;
 import com.twobingo.model.Participation;
 import com.twobingo.model.User;
@@ -155,7 +158,7 @@ class UserServiceTest {
     }
 
     @Test
-    void createUser_encodesPasswordAndAssignsTokenAndAvatar() {
+    void createUser_encodesPasswordAndAssignsTokenAndAvatar() throws Exception {
         User user = new User("newuser", null, "secret");
         when(userRepository.findByUsername("newuser")).thenReturn(Optional.empty());
         when(passwordEncoder.encode("secret")).thenReturn("hashed");
@@ -171,16 +174,16 @@ class UserServiceTest {
     @Test
     void createUser_withBlankUsername_isRejected() {
         assertThatThrownBy(() -> userService.createUser(new User(" ", null, "secret")))
-                .isInstanceOf(RuntimeException.class)
-                .hasMessage("Username cannot be empty");
+                .isInstanceOf(ValidationException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.USERNAME_REQUIRED);
         verify(userRepository, never()).save(any(User.class));
     }
 
     @Test
     void createUser_withBlankPassword_isRejected() {
         assertThatThrownBy(() -> userService.createUser(new User("newuser", null, "")))
-                .isInstanceOf(RuntimeException.class)
-                .hasMessage("Password cannot be empty");
+                .isInstanceOf(ValidationException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_REQUIRED);
         verify(userRepository, never()).save(any(User.class));
     }
 
@@ -189,8 +192,8 @@ class UserServiceTest {
         when(userRepository.findByUsername("taken")).thenReturn(Optional.of(new User()));
 
         assertThatThrownBy(() -> userService.createUser(new User("taken", null, "secret")))
-                .isInstanceOf(RuntimeException.class)
-                .hasMessageContaining("already exists");
+                .isInstanceOf(ValidationException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.USERNAME_USED);
         verify(userRepository, never()).save(any(User.class));
     }
 

@@ -146,10 +146,11 @@ class TwobingoControllerTest {
     void register_withMissingFields_isBadRequest() throws Exception {
         mockMvc.perform(json(post(API + "/users/register"), "{\"password\":\"pwd\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("Username is required"));
+                .andExpect(jsonPath("$.code").value("E007-username-required"))
+                .andExpect(jsonPath("$.message").value("Username is required"));
         mockMvc.perform(json(post(API + "/users/register"), "{\"username\":\"someone\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("Password is required"));
+                .andExpect(jsonPath("$.code").value("E008-password-required"));
     }
 
     @Test
@@ -158,7 +159,8 @@ class TwobingoControllerTest {
         register(username);
 
         mockMvc.perform(json(post(API + "/users/register"), credentials(username, "other")))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("E009-username-used"));
     }
 
     @Test
@@ -191,16 +193,19 @@ class TwobingoControllerTest {
 
         mockMvc.perform(json(post(API + "/users/login"), credentials(username, "nope")))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.error").value("Invalid username or password"));
+                .andExpect(jsonPath("$.code").value("E003-invalid-credentials"))
+                .andExpect(jsonPath("$.message").value("Invalid username or password"));
     }
 
     @Test
     void protectedEndpoint_withoutValidToken_isUnauthorized() throws Exception {
         // TBBUG-004: 401, not 403
         mockMvc.perform(json(post(API + "/grids"), gridBody("x")).header("Authorization", "Bearer invalid"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("E001-invalid-token"));
         mockMvc.perform(get(API + "/grids/user"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("E001-invalid-token"));
     }
 
     // --- grids ---
@@ -228,16 +233,25 @@ class TwobingoControllerTest {
         String token = newUser();
 
         mockMvc.perform(json(post(API + "/grids"), gridBody("")).header("Authorization", token))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("E021-grid-name-required"));
         mockMvc.perform(json(post(API + "/grids"), "{\"name\":\"n\",\"size\":3,\"cells\":[]}")
                 .header("Authorization", token))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
+    void invalidJsonBody_isBadRequestWithCode() throws Exception {
+        mockMvc.perform(json(post(API + "/grids"), "{not json").header("Authorization", newUser()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("E028-invalid-request"));
+    }
+
+    @Test
     void getGrid_unknownId_isNotFound() throws Exception {
         mockMvc.perform(get(API + "/grids/999999").header("Authorization", newUser()))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("E010-grid-not-found"));
     }
 
     @Test
@@ -294,7 +308,8 @@ class TwobingoControllerTest {
                 .andExpect(jsonPath("$.isArchived").value(true));
 
         mockMvc.perform(json(put(API + "/cells/" + cellId), "{\"checked\":true}").header("Authorization", token))
-                .andExpect(status().isConflict());
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("E019-grid-read-only"));
     }
 
     // --- archive & join mode ---
@@ -330,9 +345,11 @@ class TwobingoControllerTest {
         long gridId = id(createGrid(creator), "$.id");
 
         mockMvc.perform(joinModeRequest(gridId, "WHATEVER", creator))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("E026-join-mode-invalid"));
         mockMvc.perform(joinModeRequest(gridId, "APPROVAL", newUser()))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("E014-creator-only"));
 
         clearInvocations(roomOperations);
         mockMvc.perform(joinModeRequest(gridId, "APPROVAL", creator))
@@ -389,7 +406,8 @@ class TwobingoControllerTest {
                 .andExpect(jsonPath("$.status").value("APPROVED"));
         // approving an already approved participation is a conflict
         mockMvc.perform(put(approveUrl).header("Authorization", creator))
-                .andExpect(status().isConflict());
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("E020-participation-not-pending"));
 
         String rejectUrl = API + "/grids/" + gridId + "/participations/" + otherPendingId;
         mockMvc.perform(delete(rejectUrl).header("Authorization", creator))
@@ -559,7 +577,8 @@ class TwobingoControllerTest {
 
         // a guest cannot do what needs an account
         mockMvc.perform(json(post(API + "/grids"), gridBody("x")).header("Authorization", guest))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("E002-account-required"));
         mockMvc.perform(delete(API + "/grids/" + gridId).header("Authorization", guest))
                 .andExpect(status().isUnauthorized());
     }
@@ -618,13 +637,16 @@ class TwobingoControllerTest {
         joinAsGuest(shareURL, "Toto", null);
 
         mockMvc.perform(json(post(API + "/join/" + shareURL), "{\"pseudo\":\"toto\"}"))
-                .andExpect(status().isConflict());
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("E005-pseudo-used"))
+                .andExpect(jsonPath("$.message").value("This pseudo is already used in this grid, please choose another one"));
         mockMvc.perform(json(post(API + "/join/" + shareURL), "{\"pseudo\":\"toto\"}")
                 .header("Authorization", newUser()))
                 .andExpect(status().isConflict());
         // without a pseudo, an anonymous player cannot join
         mockMvc.perform(json(post(API + "/join/" + shareURL), "{}"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("E004-pseudo-required"));
     }
 
     @Test

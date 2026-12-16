@@ -1,6 +1,7 @@
 package com.twobingo.service;
 
 import com.twobingo.exceptions.AuthException;
+import com.twobingo.exceptions.ErrorCode;
 import com.twobingo.repository.ParticipationRepository;
 import com.twobingo.repository.UserRepository;
 import org.springframework.stereotype.Service;
@@ -44,7 +45,7 @@ public class AccessService {
     /** Resolve an Authorization header ("Bearer <token>"). */
     public Requester resolveHeader(String authorizationHeader) throws AuthException {
         return resolveToken(stripBearer(authorizationHeader))
-                .orElseThrow(() -> new AuthException("Invalid token"));
+                .orElseThrow(() -> new AuthException(ErrorCode.INVALID_TOKEN));
     }
 
     public static String stripBearer(String authorizationHeader) {

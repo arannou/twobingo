@@ -2,6 +2,7 @@ package com.twobingo.service;
 
 import com.twobingo.exceptions.ConflictException;
 import com.twobingo.exceptions.ForbiddenException;
+import com.twobingo.exceptions.NotFoundException;
 import com.twobingo.exceptions.ValidationException;
 import com.twobingo.model.Grid;
 import com.twobingo.model.JoinMode;
@@ -19,7 +20,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -226,7 +226,7 @@ class ParticipationServiceTest {
         when(gridRepository.findByShareURL("unknown")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> participationService.joinGrid("unknown", Requester.ofUser(user(2L)), null))
-                .isInstanceOf(NoSuchElementException.class);
+                .isInstanceOf(NotFoundException.class);
     }
 
     @Test
@@ -247,7 +247,7 @@ class ParticipationServiceTest {
         when(gridRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> participationService.getParticipants(99L, Requester.ofUser(user(1L))))
-                .isInstanceOf(NoSuchElementException.class);
+                .isInstanceOf(NotFoundException.class);
     }
 
     @Test
@@ -259,7 +259,7 @@ class ParticipationServiceTest {
                 .thenReturn(Optional.of(participation(5L, grid, user(2L), ParticipationStatus.APPROVED)));
 
         assertThatThrownBy(() -> participationService.approve(10L, 5L, creator))
-                .isInstanceOf(ValidationException.class);
+                .isInstanceOf(ConflictException.class);
         verify(participationRepository, never()).save(any(Participation.class));
     }
 
@@ -274,7 +274,7 @@ class ParticipationServiceTest {
                 .thenReturn(Optional.of(participation(5L, otherGrid, user(2L), ParticipationStatus.PENDING)));
 
         assertThatThrownBy(() -> participationService.approve(10L, 5L, creator))
-                .isInstanceOf(NoSuchElementException.class);
+                .isInstanceOf(NotFoundException.class);
     }
 
     // ---- TB-10: anonymous players ----

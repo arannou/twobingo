@@ -1,6 +1,8 @@
 package com.twobingo.service;
 
 import com.twobingo.exceptions.ForbiddenException;
+import com.twobingo.exceptions.NotFoundException;
+import com.twobingo.exceptions.ConflictException;
 import com.twobingo.exceptions.ValidationException;
 import com.twobingo.model.Cell;
 import com.twobingo.model.Grid;
@@ -19,7 +21,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import static java.util.Collections.singletonList;
@@ -117,7 +118,7 @@ class GridServiceTest {
             // archiving is a dedicated creator-only operation, not part of the generic update
             assertThat(result.getIsArchived()).isFalse();
             verify(gridSyncService).notifyGridUpdated(1L);
-        } catch (ValidationException e) {
+        } catch (ValidationException | NotFoundException | ConflictException e) {
             throw new RuntimeException(e);
         }
     }
@@ -148,7 +149,7 @@ class GridServiceTest {
     void deleteGrid_unknownGrid_throwsNotFound() {
         when(gridRepository.findById(99L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> gridService.deleteGrid(99L, user(1L))).isInstanceOf(NoSuchElementException.class);
+        assertThatThrownBy(() -> gridService.deleteGrid(99L, user(1L))).isInstanceOf(NotFoundException.class);
     }
 
     private static final Requester PLAYER = Requester.ofGuest("player-token");
@@ -243,7 +244,7 @@ class GridServiceTest {
         when(cellRepository.findById(5L)).thenReturn(Optional.of(cell));
         when(participationService.isApprovedParticipant(grid, PLAYER)).thenReturn(true);
 
-        assertThatThrownBy(() -> gridService.checkCell(5L, true, PLAYER)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> gridService.checkCell(5L, true, PLAYER)).isInstanceOf(ConflictException.class);
         verify(cellRepository, never()).save(any(Cell.class));
         verifyNoInteractions(gridSyncService);
     }
@@ -355,7 +356,7 @@ class GridServiceTest {
         when(gridRepository.findById(1L)).thenReturn(Optional.of(archived));
 
         assertThatThrownBy(() -> gridService.updateGrid(1L, validGrid("a")))
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("archived");
         assertThat(archived.getName()).isEqualTo("Old name");
         verify(gridRepository, never()).save(any(Grid.class));
@@ -368,7 +369,7 @@ class GridServiceTest {
         when(gridRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> gridService.updateGrid(99L, validGrid("a")))
-                .isInstanceOf(RuntimeException.class)
+                .isInstanceOf(NotFoundException.class)
                 .hasMessageContaining("Grid not found");
         verifyNoInteractions(gridSyncService);
     }
@@ -378,7 +379,7 @@ class GridServiceTest {
         when(gridRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> gridService.setArchived(99L, user(1L), true))
-                .isInstanceOf(NoSuchElementException.class);
+                .isInstanceOf(NotFoundException.class);
     }
 
     @Test
@@ -409,7 +410,7 @@ class GridServiceTest {
         when(cellRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> gridService.checkCell(99L, true, PLAYER))
-                .isInstanceOf(NoSuchElementException.class)
+                .isInstanceOf(NotFoundException.class)
                 .hasMessageContaining("Cell not found");
         verifyNoInteractions(gridSyncService);
     }

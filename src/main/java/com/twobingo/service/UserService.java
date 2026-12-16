@@ -1,5 +1,7 @@
 package com.twobingo.service;
 
+import com.twobingo.exceptions.ErrorCode;
+import com.twobingo.exceptions.ValidationException;
 import com.twobingo.model.Grid;
 import com.twobingo.model.Participation;
 import com.twobingo.model.User;
@@ -54,17 +56,17 @@ public class UserService {
         return userRepository.findByConnectionToken(token);
     }
 
-    public User createUser(User user) {
+    public User createUser(User user) throws ValidationException {
         if (user.getUsername() == null || user.getUsername().trim().isEmpty()) {
-            throw new RuntimeException("Username cannot be empty");
+            throw new ValidationException(ErrorCode.USERNAME_REQUIRED);
         }
         if (user.getPassword() == null || user.getPassword().trim().isEmpty()) {
-            throw new RuntimeException("Password cannot be empty");
+            throw new ValidationException(ErrorCode.PASSWORD_REQUIRED);
         }
 
         Optional<User> existingUser = userRepository.findByUsername(user.getUsername());
         if (existingUser.isPresent()) {
-            throw new RuntimeException("User already exists with username: " + user.getUsername());
+            throw new ValidationException(ErrorCode.USERNAME_USED);
         }
 
         String token = UUID.randomUUID().toString();

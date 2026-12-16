@@ -18,8 +18,12 @@ import org.springframework.security.web.access.intercept.RequestAuthorizationCon
 import com.twobingo.service.AccessService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.http.MediaType;
+import org.springframework.security.web.AuthenticationEntryPoint;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.twobingo.dto.ApiError;
+import com.twobingo.exceptions.ErrorCode;
 
 import java.util.Arrays;
 
@@ -29,6 +33,9 @@ public class SecurityConfig {
 
     @Autowired
     private AccessService accessService;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -95,11 +102,21 @@ public class SecurityConfig {
                         .anyRequest().denyAll())
                 // TBBUG-004: a missing or invalid token is 401 Unauthorized (it was 403 Forbidden)
                 .exceptionHandling(exceptions -> exceptions
-                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                        .authenticationEntryPoint(invalidTokenEntryPoint()))
                 .formLogin(formLogin -> formLogin.disable())
                 .httpBasic(httpBasic -> httpBasic.disable());
 
         return http.build();
+    }
+
+    /** Answer 401 with the code E001-invalid-token, like the GlobalExceptionHandler does. */
+    private AuthenticationEntryPoint invalidTokenEntryPoint() {
+        return (request, response, authException) -> {
+            ErrorCode errorCode = ErrorCode.INVALID_TOKEN;
+            response.setStatus(errorCode.getStatus().value());
+            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            response.getWriter().write(objectMapper.writeValueAsString(ApiError.of(errorCode)));
+        };
     }
 
 }
