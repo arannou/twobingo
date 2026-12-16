@@ -53,7 +53,10 @@
         "confirmDelete": "Êtes-vous sûr ?",
         "copySuccess": "Lien copié avec succès !",
         "copyFailure": "Échec de la copie du lien.",
-        "archived": "Archivée"
+        "archived": "Archivée",
+        "pending": "En attente",
+        "kicked": "Retiré",
+        "pendingMessage": "Votre demande attend la validation du créateur de la grille. Rechargez cette page une fois validée."
     },
     "gridEditor": {
         "joinMode": "Mode d'accès",
@@ -68,7 +71,8 @@
         "pendingParticipants": "Demandes en attente",
         "noPendingParticipants": "Aucune demande en attente",
         "archivedReadonly": "Cette grille est archivée et en lecture seule.",
-        "gridDeleted": "La grille « {name} » a été supprimée par son créateur."
+        "gridDeleted": "La grille « {name} » a été supprimée par son créateur.",
+        "notAllowed": "Vous ne pouvez pas ouvrir cette grille : votre demande est en attente ou vous en avez été retiré."
     },
     "joinGrid": {
         "title": "Rejoindre une grille",

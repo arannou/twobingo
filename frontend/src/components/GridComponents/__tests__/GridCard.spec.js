@@ -33,4 +33,27 @@ describe('GridCard', () => {
 
     expect(wrapper.find('.edit-button').exists()).toBe(false)
   })
+
+  it('shows a pending badge and no play nor edit button for a pending player (TBBUG-008)', () => {
+    const wrapper = mountCard({ ...grid(false), creatorUsername: 'bob', participationStatus: 'PENDING' })
+
+    expect(wrapper.find('.pending-badge').exists()).toBe(true)
+    expect(wrapper.find('.pending-message').exists()).toBe(true)
+    expect(wrapper.find('.play-button').exists()).toBe(false)
+    expect(wrapper.find('.edit-button').exists()).toBe(false)
+  })
+
+  it('shows a removed badge and no play button for a kicked player', () => {
+    const wrapper = mountCard({ ...grid(false), creatorUsername: 'bob', participationStatus: 'KICKED' })
+
+    expect(wrapper.find('.kicked-badge').exists()).toBe(true)
+    expect(wrapper.find('.play-button').exists()).toBe(false)
+  })
+
+  it('shows the play button for an approved player', () => {
+    const wrapper = mountCard({ ...grid(false), creatorUsername: 'bob', participationStatus: 'APPROVED' })
+
+    expect(wrapper.find('.play-button').exists()).toBe(true)
+    expect(wrapper.find('.pending-badge').exists()).toBe(false)
+  })
 })

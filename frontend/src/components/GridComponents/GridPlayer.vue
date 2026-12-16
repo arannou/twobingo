@@ -40,12 +40,17 @@ const loadGridData = (data) => {
 
   }
 
+// the grid cannot be opened: not found, or the player is pending / removed (TBBUG-008)
+const loadFailed = ref(false)
+
 const openGrid = async (gridId) => {
   if (!gridId) return
+  loadFailed.value = false
   if (String(gridStore.selectedGrid?.id) !== String(gridId)) {
     const gridToPlay = await gridStore.fetchGridById(gridId)
     if (!gridToPlay) {
       console.warn('No grid found with id from route:', gridId)
+      loadFailed.value = true
     }
   }
 }
@@ -156,7 +161,10 @@ const onCellCheck = (cellIndex, isChecked) => {
 </script>
 
 <template>
-  <div class="grid-player">
+  <div v-if="loadFailed" class="grid-player">
+    <p class="banner error-message not-allowed">{{ t('gridPlayer.notAllowed') }}</p>
+  </div>
+  <div v-else class="grid-player">
     <div class="player">
       <h3>{{ playedGrid.name }}</h3>
       <p>{{ playedGrid.description }}</p>
