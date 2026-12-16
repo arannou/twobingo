@@ -1,8 +1,14 @@
 package com.twobingo.exceptions;
 
-public class ValidationException extends Exception {
-    public ValidationException(String message) {
-        super(message);
+/**
+ * Thrown when the data sent by the client is not valid.
+ */
+public class ValidationException extends TwobingoException {
+    public ValidationException(ErrorCode errorCode) {
+        super(errorCode);
     }
 
+    public ValidationException(ErrorCode errorCode, String message) {
+        super(errorCode, message);
+    }
 }

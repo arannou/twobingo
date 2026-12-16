@@ -1,10 +1,9 @@
 
 // API Service for Backend Communication
 import { getAuthToken, guestSession } from './guestSession';
+import { errorFromResponse, INVALID_TOKEN_CODE } from './apiError';
 
 const API_BASE_URL = 'http://localhost:8081/api/twobingo';
-// answer of the backend for an unknown token (AccessService.resolveHeader)
-const INVALID_TOKEN = 'Invalid token';
 
 
 // authenticated request helper; returns parsed JSON, or true for empty responses
@@ -24,13 +23,13 @@ async function authFetch(path, method, body, errorMessage, { tokenRequired = tru
         body: body !== undefined ? JSON.stringify(body) : undefined,
     });
     if (!response.ok) {
-        const text = await response.text();
+        const error = await errorFromResponse(response, errorMessage);
         // the server does not know this guest token any more (request rejected, grid deleted, games linked
         // to an account): forget it, so the next join creates a new one (review P1-1)
-        if (response.status === 401 && text === INVALID_TOKEN && token && token === guestSession.getToken()) {
+        if (error.code === INVALID_TOKEN_CODE && token && token === guestSession.getToken()) {
             guestSession.clear();
         }
-        throw new Error(text ? `${errorMessage}: ${text}` : errorMessage);
+        throw error;
     }
     if (response.status === 204) {
         return true;
@@ -66,13 +65,7 @@ export const twobingoApi = {
         });
 
 
-        if (!response.ok) {
-            const reponseText = await response.text();
-            if (!reponseText) {
-                throw new Error('Login failed');
-            }
-            throw new Error(reponseText);
-        }
+        if (!response.ok) throw await errorFromResponse(response, 'Login failed');
         return response.json();
     },
 
@@ -102,7 +95,7 @@ export const twobingoApi = {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body),
         });
-        if (!response.ok) throw new Error('Registration failed');
+        if (!response.ok) throw await errorFromResponse(response, 'Registration failed');
         return response.json();
     },
 
@@ -117,7 +110,7 @@ export const twobingoApi = {
                 'Authorization': `Bearer ${token}`
             }
         });
-        if (!response.ok) throw new Error('Token validation failed');
+        if (!response.ok) throw await errorFromResponse(response, 'Token validation failed');
         return response.json();
     },
 
@@ -147,7 +140,7 @@ export const twobingoApi = {
             },
             body: JSON.stringify(gridData),
         });
-        if (!response.ok) throw new Error('Failed to create grid');
+        if (!response.ok) throw await errorFromResponse(response, 'Failed to create grid');
         return response.json();
     },
 
@@ -164,10 +157,7 @@ export const twobingoApi = {
             },
             body: JSON.stringify(gridData),
         });
-        if (!response.ok) {
-            let text = await response.text();
-            throw new Error(`Failed to update grid: ${text}`);
-        }
+        if (!response.ok) throw await errorFromResponse(response, 'Failed to update grid');
         return response.json();
     },
 

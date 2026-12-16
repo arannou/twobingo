@@ -1,0 +1,70 @@
+# Error codes
+
+Decision 2026-12-14 #5: the backend sends a code with each error, and the frontend translates it.
+
+## Error body
+
+All errors of the REST API have the same JSON body:
+
+```json
+{ "code": "E005-pseudo-used", "message": "This pseudo is already used in this grid, please choose another one" }
+```
+
+- `code` has the format `E###-kebab-name`. It never changes once it is used, because the frontend uses it.
+- `message` is an English text for developers and logs. Do not show it to the players when a translation exists.
+
+## Backend
+
+- `ErrorCode` (`com.twobingo.exceptions`) lists the codes, with their HTTP status and English message.
+- The services throw `AuthException`, `ForbiddenException`, `NotFoundException`, `ConflictException` or
+  `ValidationException` with an `ErrorCode`. They all extend `TwobingoException`.
+- `GlobalExceptionHandler` (a `@RestControllerAdvice` that extends `ResponseEntityExceptionHandler`) builds the
+  error body and logs the error. The HTTP status comes from the `ErrorCode`.
+- A missing or unknown token is refused by Spring Security before the controller: `SecurityConfig` sends the same
+  body with `E001-invalid-token`.
+- To add an error: add a value to `ErrorCode` with the next free number, then add its text in the `errors`
+  section of `frontend/src/locales/en-US.json` and `fr-FR.json`. A frontend test checks that every code is translated.
+
+## Frontend
+
+- `services/apiError.js` reads the error body. The thrown `Error` has `code`, `status`, and a translated `message`.
+- The text comes from the `errors` section of the locale files, in the language chosen in the app. Without a
+  translation, the backend message is used, then the generic text `errors.generic`.
+- An answer without a code (plain text) keeps the old message: `<action failed>: <text>`.
+
+## List of codes
+
+| Code | Status | Meaning |
+|------|--------|---------|
+| `E000-internal-error` | 500 | Unexpected error on the server (a bug). The details are only in the server log. |
+| `E001-invalid-token` | 401 | The token is missing or unknown. The frontend then forgets an old guest token. |
+| `E002-account-required` | 401 | A guest (anonymous player) tries an action that needs an account. |
+| `E003-invalid-credentials` | 401 | Wrong username or password at login. |
+| `E004-pseudo-required` | 400 | Join without a pseudo. |
+| `E005-pseudo-used` | 409 | The pseudo is already used in this grid. |
+| `E006-pseudo-too-long` | 400 | The pseudo has more than 100 characters. |
+| `E007-username-required` | 400 | Register without a username. |
+| `E008-password-required` | 400 | Register without a password. |
+| `E009-username-used` | 400 | Register with a username that already exists. |
+| `E010-grid-not-found` | 404 | No grid with this id. |
+| `E011-cell-not-found` | 404 | No cell with this id. |
+| `E012-participation-not-found` | 404 | No participation with this id in this grid. |
+| `E013-invitation-not-found` | 404 | No grid for this invitation link. |
+| `E014-creator-only` | 403 | Only the grid creator can do this (archive, join mode, delete, approve, reject). |
+| `E015-approved-participant-only` | 403 | Only approved participants can do this (edit the grid, check cells, see participants). |
+| `E016-grid-not-visible` | 403 | A guest opens a grid that they did not join. |
+| `E017-grid-archived` | 403 | Join an archived grid. |
+| `E018-player-removed` | 403 | Join a grid again after being removed from it. |
+| `E019-grid-read-only` | 409 | Check a cell of an archived grid. |
+| `E020-participation-not-pending` | 409 | Approve or reject a participation that is not pending. |
+| `E021-grid-name-required` | 400 | Grid without a name. |
+| `E022-grid-size-invalid` | 400 | Grid size is missing or not positive. |
+| `E023-cells-required` | 400 | Grid without cells. |
+| `E024-too-many-cells` | 400 | More cells than size × size. |
+| `E025-cell-content-required` | 400 | All cells are empty. |
+| `E026-join-mode-invalid` | 400 | Join mode is not `OPEN` or `APPROVAL`. |
+| `E027-invalid-id` | 400 | Id in the URL is zero or negative. |
+| `E028-invalid-request` | 4xx | Request refused by Spring (bad JSON, missing header, wrong method...). The status is the one given by Spring. |
+
+The Socket.io connection is not concerned: a refused socket still receives `connect_error` with the message
+`Unauthorized` (see `NOTIFICATIONCENTER.md`).

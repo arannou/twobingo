@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { twobingoApi } from '../api'
 import { guestSession } from '../guestSession'
 
+const INVALID_TOKEN_BODY = JSON.stringify({ code: 'E001-invalid-token', message: 'Invalid token' })
+
 function mockResponse(status, text) {
   global.fetch = vi.fn().mockResolvedValue({
     ok: status >= 200 && status < 300,
@@ -22,9 +24,9 @@ describe('twobingoApi and the guest token (review P1-1)', () => {
 
   it('forgets a guest token that the server does not know any more', async () => {
     guestSession.save('old-guest', 'Toto')
-    mockResponse(401, 'Invalid token')
+    mockResponse(401, INVALID_TOKEN_BODY)
 
-    await expect(twobingoApi.getGridsForUser()).rejects.toThrow('Invalid token')
+    await expect(twobingoApi.getGridsForUser()).rejects.toMatchObject({ code: 'E001-invalid-token', status: 401 })
 
     expect(guestSession.getToken()).toBeNull()
     expect(fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer old-guest')
@@ -32,7 +34,7 @@ describe('twobingoApi and the guest token (review P1-1)', () => {
 
   it('keeps a valid guest token when the action needs an account', async () => {
     guestSession.save('guest-1', 'Toto')
-    mockResponse(401, 'This action needs an account')
+    mockResponse(401, JSON.stringify({ code: 'E002-account-required', message: 'This action needs an account' }))
 
     await expect(twobingoApi.getGridsForUser()).rejects.toThrow()
 
@@ -42,7 +44,7 @@ describe('twobingoApi and the guest token (review P1-1)', () => {
   it('keeps the guest token when the account token is refused', async () => {
     guestSession.save('guest-1', 'Toto')
     localStorage.setItem('connectionToken', 'expired-account-token')
-    mockResponse(401, 'Invalid token')
+    mockResponse(401, INVALID_TOKEN_BODY)
 
     await expect(twobingoApi.getGridsForUser()).rejects.toThrow()
 
@@ -56,5 +58,37 @@ describe('twobingoApi and the guest token (review P1-1)', () => {
     await expect(twobingoApi.getGridsForUser()).rejects.toThrow()
 
     expect(guestSession.getToken()).toBe('guest-1')
+  })
+
+  it('keeps the guest token when the old plain text answer is received', async () => {
+    guestSession.save('guest-1', 'Toto')
+    mockResponse(401, 'Invalid token')
+
+    await expect(twobingoApi.getGridsForUser()).rejects.toThrow('Failed to fetch grids: Invalid token')
+
+    expect(guestSession.getToken()).toBe('guest-1')
+  })
+})
+
+describe('twobingoApi error messages (error codes)', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it('shows the translated text of the error code', async () => {
+    localStorage.setItem('locale', 'fr-FR')
+    mockResponse(409, JSON.stringify({ code: 'E005-pseudo-used', message: 'This pseudo is already used in this grid' }))
+
+    await expect(twobingoApi.joinGrid('share-1', 'Toto')).rejects.toMatchObject({
+      code: 'E005-pseudo-used',
+      status: 409,
+      message: 'Ce pseudo est déjà utilisé dans cette grille. Veuillez en choisir un autre.',
+    })
+  })
+
+  it('translates the login error', async () => {
+    mockResponse(401, JSON.stringify({ code: 'E003-invalid-credentials', message: 'Invalid username or password' }))
+
+    await expect(twobingoApi.login('bob', 'bad')).rejects.toThrow('Wrong username or password.')
   })
 })
