@@ -6,6 +6,8 @@ import com.twobingo.repository.GridRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -108,6 +110,21 @@ public class GridSyncService {
     }
 
     private void emit(Long gridId, String event, Map<String, Object> data) {
+        // inside a transaction, wait for the commit: clients refetch via REST and must see the new data,
+        // and nothing is sent if the transaction is rolled back
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    send(gridId, event, data);
+                }
+            });
+            return;
+        }
+        send(gridId, event, data);
+    }
+
+    private void send(Long gridId, String event, Map<String, Object> data) {
         // real-time notification is best effort: it must never fail the REST operation
         try {
             socketService.notifyRoom(roomName(gridId), event, data);
