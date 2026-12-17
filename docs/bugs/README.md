@@ -13,7 +13,8 @@ A bug file contains:
 
 | Id | Title |
 |----|-------|
-| - | No open bug |
+| [TBBUG-012](./TBBUG-012_cell-change-lost-during-toggle.md) | A change from another player can be lost during an optimistic toggle |
+| [TBBUG-013](./TBBUG-013_pseudo-unique-no-db-constraint.md) | Pseudo uniqueness has no database constraint |
 
 ## Fixed
 
@@ -29,3 +30,4 @@ A bug file contains:
 | [TBBUG-008](./done/TBBUG-008_pending-players-can-open-grid.md) | Pending players can see and open the grid |
 | [TBBUG-009](./done/TBBUG-009_grid-users-endpoint-exposes-users.md) | GET /grids/{gridId}/users returns full user entities |
 | [TBBUG-010](./done/TBBUG-010_archived-grid-can-be-edited.md) | An archived grid can be edited |
+| [TBBUG-011](./done/TBBUG-011_register-and-link-not-one-transaction.md) | Creating the account and linking the guest games are not one transaction |

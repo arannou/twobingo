@@ -12,6 +12,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
 import java.util.HashMap;
 import java.util.Map;
 
@@ -181,5 +184,36 @@ class GridSyncServiceTest {
     @Test
     void roomName_followsContract() {
         assertThat(GridSyncService.roomName(12L)).isEqualTo("grid:12");
+    }
+
+    @Test
+    void notifyGridUpdated_insideTransaction_waitsForCommit() {
+        when(socketIOServer.getRoomOperations("grid:7")).thenReturn(roomOperations);
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            gridSyncService.notifyGridUpdated(7L);
+            verifyNoInteractions(roomOperations);
+
+            for (TransactionSynchronization synchronization : TransactionSynchronizationManager.getSynchronizations()) {
+                synchronization.afterCommit();
+            }
+            verify(roomOperations).sendEvent("grid:updated", Map.of("gridId", 7L));
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    void notifyGridUpdated_insideRolledBackTransaction_sendsNothing() {
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            gridSyncService.notifyGridUpdated(7L);
+            for (TransactionSynchronization synchronization : TransactionSynchronizationManager.getSynchronizations()) {
+                synchronization.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK);
+            }
+            verifyNoInteractions(socketIOServer);
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 }

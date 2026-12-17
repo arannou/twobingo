@@ -69,6 +69,9 @@ Ownership is proved by the **same pseudo**, inside the games of the same browser
   whose pseudo is the given one (case ignored), and removes its guest token. Games with another pseudo stay
   anonymous. A grid where the user already participates is skipped.
 - The answer has `linkedParticipations`, the number of linked games. Each linked grid gets a `grid:updated` event.
+- Creating the account and linking are one transaction (`UserService.registerUser`, TBBUG-011): if linking fails,
+  the account is not created, and the user can try again with the same username. The `grid:updated` events are
+  sent only after the commit (`GridSyncService` waits for the end of an active transaction).
 
 Note: only the games of the browser's guest token are linked, not every anonymous participation with that pseudo
 in the database; otherwise anybody could take the games of another anonymous player who used the same pseudo.

@@ -11,6 +11,7 @@ import com.twobingo.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -31,6 +32,13 @@ public class UserService {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private ParticipationService participationService;
+
+    /** Result of a registration: the new account and the number of linked guest participations. */
+    public record Registration(User user, int linkedParticipations) {
+    }
 
     List<String> AVATARS = List.of(
             "butter.svg",
@@ -74,6 +82,18 @@ public class UserService {
         user.setPassword(passwordEncoder.encode(user.getPassword()));
         user.setAvatarImagePath(getRandomAvatar());
         return userRepository.save(user);
+    }
+
+    /**
+     * Create the account and link the games this browser played anonymously with the same pseudo (TB-10).
+     * Both steps are one transaction: if linking fails, the account is not created, so the user can try again
+     * with the same username.
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Registration registerUser(User user, String guestToken, String pseudo) throws ValidationException {
+        User createdUser = createUser(user);
+        int linked = participationService.linkGuestParticipations(createdUser, guestToken, pseudo);
+        return new Registration(createdUser, linked);
     }
 
     public User updateUser(Long id, User userDetails) {

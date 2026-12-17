@@ -77,11 +77,12 @@ public class TwobingoController {
         User user = new User();
         user.setUsername(request.getUsername());
         user.setPassword(request.getPassword());
-        // the service checks that the username and the password are not empty
-        User createdUser = userService.createUser(user);
-        // TB-10: link the games this browser played anonymously with the same pseudo
-        int linked = participationService.linkGuestParticipations(createdUser, request.getGuestToken(),
+        // the service checks that the username and the password are not empty, and links the games
+        // this browser played anonymously with the same pseudo (TB-10), in one transaction
+        UserService.Registration registration = userService.registerUser(user, request.getGuestToken(),
                 request.getPseudo());
+        User createdUser = registration.user();
+        int linked = registration.linkedParticipations();
 
         // Build a json response without the password field
         Map<String, Object> successResponse = Map.of(
