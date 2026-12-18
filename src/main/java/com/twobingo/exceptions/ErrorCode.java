@@ -39,7 +39,11 @@ public enum ErrorCode {
     JOIN_MODE_INVALID("E026-join-mode-invalid", HttpStatus.BAD_REQUEST, "Join mode must be OPEN or APPROVAL"),
     INVALID_ID("E027-invalid-id", HttpStatus.BAD_REQUEST, "Invalid id"),
     // the status of this code is given by Spring (400, 405, 415...): bad JSON, missing header, wrong method
-    INVALID_REQUEST("E028-invalid-request", HttpStatus.BAD_REQUEST, "Invalid request");
+    INVALID_REQUEST("E028-invalid-request", HttpStatus.BAD_REQUEST, "Invalid request"),
+    CREATOR_NOT_KICKABLE("E029-creator-not-kickable", HttpStatus.CONFLICT,
+            "The grid creator cannot be removed from the grid"),
+    PARTICIPATION_NOT_APPROVED("E030-participation-not-approved", HttpStatus.CONFLICT,
+            "Only an approved participant can be removed");
 
     private final String code;
     private final HttpStatus status;

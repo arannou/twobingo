@@ -63,6 +63,17 @@ public class SocketService {
     }
 
     /**
+     * Sockets that are in a room now; empty when the server is not started
+     */
+    public Collection<SocketIOClient> getRoomClients(String roomName) {
+        if (socketIOServer == null) {
+            return List.of();
+        }
+        // copy: the caller can make the clients leave the room while it reads the list
+        return new ArrayList<>(socketIOServer.getRoomOperations(roomName).getClients());
+    }
+
+    /**
      * Get connected users count
      */
     public int getConnectedUsersCount() {

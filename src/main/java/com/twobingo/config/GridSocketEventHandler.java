@@ -29,7 +29,7 @@ import java.util.Optional;
 public class GridSocketEventHandler {
 
     /** Key of the {@link Requester} stored on each authenticated socket. */
-    static final String REQUESTER_KEY = "requester";
+    static final String REQUESTER_KEY = GridSyncService.SOCKET_REQUESTER_KEY;
 
     private static final Logger logger = LoggerFactory.getLogger(GridSocketEventHandler.class);
 

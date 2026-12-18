@@ -43,7 +43,8 @@
         "archive": "Archiver",
         "unarchive": "Désarchiver",
         "approve": "Accepter",
-        "reject": "Refuser"
+        "reject": "Refuser",
+        "kick": "Retirer"
     },
     "answer": {
         "yes": "Oui",
@@ -72,7 +73,10 @@
         "noPendingParticipants": "Aucune demande en attente",
         "archivedReadonly": "Cette grille est archivée et en lecture seule.",
         "gridDeleted": "La grille « {name} » a été supprimée par son créateur.",
-        "notAllowed": "Vous ne pouvez pas ouvrir cette grille : votre demande est en attente ou vous en avez été retiré."
+        "notAllowed": "Vous ne pouvez pas ouvrir cette grille : votre demande est en attente ou vous en avez été retiré.",
+        "creator": "créateur",
+        "kickConfirm": "Retirer {pseudo} de cette grille ? Ce joueur perdra tout de suite l'accès à la grille.",
+        "kicked": "Le créateur de la grille « {name} » vous a retiré de cette grille."
     },
     "joinGrid": {
         "title": "Rejoindre une grille",
@@ -112,6 +116,8 @@
         "E025-cell-content-required": "Veuillez écrire quelque chose dans au moins une case.",
         "E026-join-mode-invalid": "Ce mode d'accès n'est pas valide.",
         "E027-invalid-id": "Cet identifiant n'est pas valide.",
-        "E028-invalid-request": "La requête n'est pas valide."
+        "E028-invalid-request": "La requête n'est pas valide.",
+        "E029-creator-not-kickable": "Le créateur de la grille ne peut pas en être retiré.",
+        "E030-participation-not-approved": "Seul un joueur accepté peut être retiré."
     }
 }
