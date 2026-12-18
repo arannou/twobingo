@@ -19,4 +19,18 @@ public record Requester(User user, String guestToken) {
     public boolean isGuest() {
         return user == null;
     }
+
+    /**
+     * True if both requesters are the same person: the same guest token, or the same user id.
+     * Used to find the sockets of a player (TB-22).
+     */
+    public boolean isSamePlayer(Requester other) {
+        if (other == null || isGuest() != other.isGuest()) {
+            return false;
+        }
+        if (isGuest()) {
+            return guestToken != null && guestToken.equals(other.guestToken());
+        }
+        return user.getId() != null && user.getId().equals(other.user().getId());
+    }
 }

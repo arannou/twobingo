@@ -13,6 +13,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -181,5 +182,60 @@ class GridSyncServiceTest {
     @Test
     void roomName_followsContract() {
         assertThat(GridSyncService.roomName(12L)).isEqualTo("grid:12");
+    }
+
+    // --- TB-22: kicked player ---
+
+    private static com.twobingo.model.User user(long id) {
+        com.twobingo.model.User user = new com.twobingo.model.User();
+        user.setId(id);
+        return user;
+    }
+
+    @Test
+    void removePlayerFromGrid_kicksOnlyTheSocketsOfThisPlayer(@Mock SocketIOClient otherClient,
+            @Mock SocketIOClient anonymousClient) {
+        when(socketIOServer.getRoomOperations("grid:7")).thenReturn(roomOperations);
+        when(roomOperations.getClients()).thenReturn(List.of(client, otherClient, anonymousClient));
+        // the socket keeps the user loaded when it connected: the ids are compared, not the objects
+        when(client.get(GridSyncService.SOCKET_REQUESTER_KEY)).thenReturn(Requester.ofUser(user(2L)));
+        when(otherClient.get(GridSyncService.SOCKET_REQUESTER_KEY)).thenReturn(Requester.ofUser(user(3L)));
+        when(anonymousClient.get(GridSyncService.SOCKET_REQUESTER_KEY)).thenReturn(Requester.ofGuest("guest"));
+
+        int removed = gridSyncService.removePlayerFromGrid(7L, Requester.ofUser(user(2L)));
+
+        assertThat(removed).isEqualTo(1);
+        verify(client).sendEvent("grid:kicked", Map.of("gridId", 7L));
+        verify(client).leaveRoom("grid:7");
+        verify(otherClient, never()).leaveRoom(anyString());
+        verify(otherClient, never()).sendEvent(anyString(), any());
+        verify(anonymousClient, never()).leaveRoom(anyString());
+    }
+
+    @Test
+    void removePlayerFromGrid_findsAnonymousPlayerByGuestToken() {
+        when(socketIOServer.getRoomOperations("grid:7")).thenReturn(roomOperations);
+        when(roomOperations.getClients()).thenReturn(List.of(client));
+        when(client.get(GridSyncService.SOCKET_REQUESTER_KEY)).thenReturn(Requester.ofGuest("guest"));
+
+        assertThat(gridSyncService.removePlayerFromGrid(7L, Requester.ofGuest("guest"))).isEqualTo(1);
+        verify(client).leaveRoom("grid:7");
+    }
+
+    @Test
+    void removePlayerFromGrid_neverFailsTheCaller() {
+        when(socketIOServer.getRoomOperations("grid:7")).thenThrow(new IllegalStateException("socket down"));
+
+        assertThatCode(() -> gridSyncService.removePlayerFromGrid(7L, Requester.ofGuest("guest")))
+                .doesNotThrowAnyException();
+        assertThat(gridSyncService.removePlayerFromGrid(null, Requester.ofGuest("guest"))).isZero();
+        assertThat(gridSyncService.removePlayerFromGrid(7L, null)).isZero();
+    }
+
+    @Test
+    void removePlayerFromGrid_withoutServer_removesNothing() {
+        GridSyncService withoutServer = new GridSyncService(new SocketService(), gridRepository);
+
+        assertThat(withoutServer.removePlayerFromGrid(7L, Requester.ofGuest("guest"))).isZero();
     }
 }
