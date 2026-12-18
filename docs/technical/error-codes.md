@@ -50,11 +50,11 @@ All errors of the REST API have the same JSON body:
 | `E011-cell-not-found` | 404 | No cell with this id. |
 | `E012-participation-not-found` | 404 | No participation with this id in this grid. |
 | `E013-invitation-not-found` | 404 | No grid for this invitation link. |
-| `E014-creator-only` | 403 | Only the grid creator can do this (archive, join mode, delete, approve, reject). |
+| `E014-creator-only` | 403 | Only the grid creator can do this (archive, join mode, delete, approve, reject, kick). |
 | `E015-approved-participant-only` | 403 | Only approved participants can do this (edit the grid, check cells, see participants). |
 | `E016-grid-not-visible` | 403 | A guest opens a grid that they did not join. |
 | `E017-grid-archived` | 403 | Join an archived grid. |
-| `E018-player-removed` | 403 | Join a grid again after being removed from it. |
+| `E018-player-removed` | 403 | Not sent any more since TB-22: a kicked player can join again, with the current join mode. Kept because codes never change. |
 | `E019-grid-read-only` | 409 | Check a cell of an archived grid. |
 | `E020-participation-not-pending` | 409 | Approve or reject a participation that is not pending. |
 | `E021-grid-name-required` | 400 | Grid without a name. |
@@ -65,6 +65,8 @@ All errors of the REST API have the same JSON body:
 | `E026-join-mode-invalid` | 400 | Join mode is not `OPEN` or `APPROVAL`. |
 | `E027-invalid-id` | 400 | Id in the URL is zero or negative. |
 | `E028-invalid-request` | 4xx | Request refused by Spring (bad JSON, missing header, wrong method...). The status is the one given by Spring. |
+| `E029-creator-not-kickable` | 409 | The creator tries to kick their own participation (TB-22). |
+| `E030-participation-not-approved` | 409 | Kick a participation that is not approved: a pending request (reject it instead) or a player already kicked (TB-22). |
 
 The Socket.io connection is not concerned: a refused socket still receives `connect_error` with the message
 `Unauthorized` (see `NOTIFICATIONCENTER.md`).

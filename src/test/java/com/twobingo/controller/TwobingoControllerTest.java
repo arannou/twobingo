@@ -1,9 +1,11 @@
 package com.twobingo.controller;
 
 import com.corundumstudio.socketio.BroadcastOperations;
+import com.corundumstudio.socketio.SocketIOClient;
 import com.corundumstudio.socketio.SocketIOServer;
 import com.jayway.jsonpath.JsonPath;
 import com.twobingo.app.TwobingoApplication;
+import com.twobingo.service.Requester;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Answers;
@@ -17,6 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -29,6 +32,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -711,5 +715,151 @@ class TwobingoControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.grids", hasSize(1)))
                 .andExpect(jsonPath("$.grids[0].id").value((int) id(grid2, "$.id")));
+    }
+
+    // --- TB-22: kick a player ---
+
+    private MockHttpServletRequestBuilder kickRequest(long gridId, long participationId, String token) {
+        return put(API + "/grids/" + gridId + "/participations/" + participationId + "/kick")
+                .header("Authorization", token);
+    }
+
+    @Test
+    void kick_byCreator_revokesAccessAndNotifiesTheRoom() throws Exception {
+        String creator = newUser();
+        String grid = createGrid(creator);
+        long gridId = id(grid, "$.id");
+        long cellId = id(grid, "$.cells[0].id");
+        String player = newUser();
+        long participationId = id(join(player, JsonPath.read(grid, "$.shareURL")), "$.id");
+        clearInvocations(roomOperations);
+
+        // only the creator can kick
+        mockMvc.perform(kickRequest(gridId, participationId, player))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("E014-creator-only"));
+        mockMvc.perform(kickRequest(gridId, participationId, creator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("KICKED"));
+        verify(roomOperations).sendEvent("grid:updated", Map.of("gridId", gridId));
+
+        // the kicked player cannot see the grid, check a cell or see the participants any more
+        mockMvc.perform(get(API + "/grids/" + gridId).header("Authorization", player))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(json(put(API + "/cells/" + cellId), "{\"checked\":true}").header("Authorization", player))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get(API + "/grids/" + gridId + "/participations").header("Authorization", player))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get(API + "/grids/user").header("Authorization", player))
+                .andExpect(jsonPath("$.grids[0].participationStatus").value("KICKED"))
+                .andExpect(jsonPath("$.grids[0].cells", hasSize(0)));
+        // the kicked player is not in the participants list
+        mockMvc.perform(get(API + "/grids/" + gridId + "/participations").header("Authorization", creator))
+                .andExpect(jsonPath("$.approved", hasSize(1)))
+                .andExpect(jsonPath("$.approved[0].creator").value(true));
+
+        // kicking again is a conflict
+        mockMvc.perform(kickRequest(gridId, participationId, creator))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("E030-participation-not-approved"));
+    }
+
+    @Test
+    void kick_unknownParticipationOrCreatorOrPending_isRefused() throws Exception {
+        String creator = newUser();
+        String grid = createGrid(creator);
+        long gridId = id(grid, "$.id");
+        String otherGrid = createGrid(newUser());
+        long otherParticipationId = id(join(newUser(), JsonPath.read(otherGrid, "$.shareURL")), "$.id");
+
+        mockMvc.perform(kickRequest(gridId, 999999L, creator))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("E012-participation-not-found"));
+        // a participation of another grid is not found in this grid
+        mockMvc.perform(kickRequest(gridId, otherParticipationId, creator))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("E012-participation-not-found"));
+        mockMvc.perform(kickRequest(999999L, otherParticipationId, creator))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("E010-grid-not-found"));
+
+        // the creator cannot kick themselves
+        String participants = mockMvc.perform(get(API + "/grids/" + gridId + "/participations")
+                .header("Authorization", creator)).andReturn().getResponse().getContentAsString();
+        long creatorParticipationId = id(participants, "$.approved[0].id");
+        mockMvc.perform(kickRequest(gridId, creatorParticipationId, creator))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("E029-creator-not-kickable"));
+
+        // a pending request is rejected, not kicked
+        mockMvc.perform(joinModeRequest(gridId, "APPROVAL", creator)).andExpect(status().isOk());
+        long pendingId = id(join(newUser(), JsonPath.read(grid, "$.shareURL")), "$.id");
+        mockMvc.perform(kickRequest(gridId, pendingId, creator))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("E030-participation-not-approved"));
+    }
+
+    @Test
+    void kickedPlayer_joinsAgainWithTheCurrentJoinMode() throws Exception {
+        String creator = newUser();
+        String grid = createGrid(creator);
+        long gridId = id(grid, "$.id");
+        String shareURL = JsonPath.read(grid, "$.shareURL");
+        String player = newUser();
+        long participationId = id(join(player, shareURL), "$.id");
+        mockMvc.perform(kickRequest(gridId, participationId, creator)).andExpect(status().isOk());
+
+        // APPROVAL mode: the kicked player must be approved again
+        mockMvc.perform(joinModeRequest(gridId, "APPROVAL", creator)).andExpect(status().isOk());
+        String rejoined = join(player, shareURL);
+        assertThat(id(rejoined, "$.id")).isEqualTo(participationId);
+        assertThat((String) JsonPath.read(rejoined, "$.status")).isEqualTo("PENDING");
+        mockMvc.perform(get(API + "/grids/" + gridId).header("Authorization", player))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put(API + "/grids/" + gridId + "/participations/" + participationId + "/approve")
+                .header("Authorization", creator)).andExpect(status().isOk());
+        mockMvc.perform(get(API + "/grids/" + gridId).header("Authorization", player))
+                .andExpect(status().isOk());
+
+        // OPEN mode: the kicked player joins again at once
+        mockMvc.perform(kickRequest(gridId, participationId, creator)).andExpect(status().isOk());
+        mockMvc.perform(joinModeRequest(gridId, "OPEN", creator)).andExpect(status().isOk());
+        assertThat((String) JsonPath.read(join(player, shareURL), "$.status")).isEqualTo("APPROVED");
+    }
+
+    @Test
+    void kick_anonymousPlayer_removesTheirSocketsFromTheRoom() throws Exception {
+        String creator = newUser();
+        String grid = createGrid(creator);
+        long gridId = id(grid, "$.id");
+        String joined = joinAsGuest(JsonPath.read(grid, "$.shareURL"), uniqueName("Guest"), null);
+        String guestToken = JsonPath.read(joined, "$.guestToken");
+        SocketIOClient kickedSocket = mock(SocketIOClient.class);
+        when(kickedSocket.get("requester")).thenReturn(Requester.ofGuest(guestToken));
+        SocketIOClient otherSocket = mock(SocketIOClient.class);
+        when(otherSocket.get("requester")).thenReturn(Requester.ofGuest("someone-else"));
+        when(roomOperations.getClients()).thenReturn(List.of(kickedSocket, otherSocket));
+
+        mockMvc.perform(kickRequest(gridId, id(joined, "$.id"), creator)).andExpect(status().isOk());
+
+        verify(kickedSocket).sendEvent("grid:kicked", Map.of("gridId", gridId));
+        verify(kickedSocket).leaveRoom("grid:" + gridId);
+        verify(otherSocket, never()).leaveRoom(anyString());
+        mockMvc.perform(get(API + "/grids/" + gridId).header("Authorization", "Bearer " + guestToken))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void kick_onArchivedGrid_isAllowed() throws Exception {
+        // like approve, moderation still works on an archived grid
+        String creator = newUser();
+        String grid = createGrid(creator);
+        long gridId = id(grid, "$.id");
+        long participationId = id(join(newUser(), JsonPath.read(grid, "$.shareURL")), "$.id");
+        mockMvc.perform(archiveRequest(gridId, creator)).andExpect(status().isOk());
+
+        mockMvc.perform(kickRequest(gridId, participationId, creator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("KICKED"));
     }
 }

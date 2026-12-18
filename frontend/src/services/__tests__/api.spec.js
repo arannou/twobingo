@@ -92,3 +92,36 @@ describe('twobingoApi error messages (error codes)', () => {
     await expect(twobingoApi.login('bob', 'bad')).rejects.toThrow('Wrong username or password.')
   })
 })
+
+describe('twobingoApi.kickParticipation (TB-22)', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('sends PUT .../kick with the account token', async () => {
+    localStorage.setItem('connectionToken', 'account-1')
+    mockResponse(200, JSON.stringify({ id: 7, status: 'KICKED' }))
+
+    await expect(twobingoApi.kickParticipation(3, 7)).resolves.toEqual({ id: 7, status: 'KICKED' })
+
+    const [url, options] = global.fetch.mock.calls[0]
+    expect(url).toMatch(/\/grids\/3\/participations\/7\/kick$/)
+    expect(options.method).toBe('PUT')
+    expect(options.headers.Authorization).toBe('Bearer account-1')
+  })
+
+  it('translates the error when the creator tries to remove themselves', async () => {
+    localStorage.setItem('connectionToken', 'account-1')
+    mockResponse(409, JSON.stringify({ code: 'E029-creator-not-kickable', message: 'x' }))
+
+    await expect(twobingoApi.kickParticipation(3, 1)).rejects.toMatchObject({
+      code: 'E029-creator-not-kickable',
+      status: 409,
+      message: 'The creator of the grid cannot be removed from it.',
+    })
+  })
+})

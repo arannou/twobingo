@@ -38,12 +38,17 @@ const load = async () => {
   }
 }
 
+// the creator can kick every approved participant except themselves (TB-22)
+const canKick = (participant) => props.isCreator && !participant.creator
+
 const moderate = async (participationId, action) => {
   error.value = null
   busyId.value = participationId
   try {
     if (action === 'approve') {
       await gridStore.approveParticipation(props.gridId, participationId)
+    } else if (action === 'kick') {
+      await gridStore.kickParticipation(props.gridId, participationId)
     } else {
       await gridStore.rejectParticipation(props.gridId, participationId)
     }
@@ -52,6 +57,15 @@ const moderate = async (participationId, action) => {
   } finally {
     busyId.value = null
   }
+}
+
+// id of the participant whose removal waits for the confirmation of the creator
+const confirmKickId = ref(null)
+
+const confirmKick = async () => {
+  const participationId = confirmKickId.value
+  confirmKickId.value = null
+  await moderate(participationId, 'kick')
 }
 
 watch(() => props.gridId, load, { immediate: true })
@@ -85,6 +99,14 @@ onBeforeUnmount(() => {
       <li v-for="participant in approved" :key="participant.id">
         <span class="participant-color" :style="{ backgroundColor: participant.color || 'var(--text)' }"></span>
         <span class="participant-pseudo">{{ participant.pseudo }}</span>
+        <span v-if="participant.creator" class="participant-creator">({{ t('gridPlayer.creator') }})</span>
+        <button v-if="canKick(participant) && confirmKickId !== participant.id" class="small kick-button"
+          :disabled="busyId === participant.id" @click="confirmKickId = participant.id">{{ t('verb.kick') }}</button>
+        <span v-if="confirmKickId === participant.id" class="confirm-kick">
+          {{ t('gridPlayer.kickConfirm', { pseudo: participant.pseudo }) }}
+          <button class="small confirm-kick-yes" @click="confirmKick()">{{ t('answer.yes') }}</button>
+          <button class="small confirm-kick-no" @click="confirmKickId = null">{{ t('answer.no') }}</button>
+        </span>
       </li>
     </ul>
     <p v-else>{{ t('gridPlayer.noParticipants') }}</p>
@@ -120,10 +142,16 @@ onBeforeUnmount(() => {
 
     li {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: .5rem;
       padding: .25rem 0;
     }
+  }
+
+  .participant-creator {
+    opacity: .7;
+    font-size: .9em;
   }
 
   .participant-color {

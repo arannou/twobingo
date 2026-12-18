@@ -43,7 +43,8 @@
         "archive": "Archive",
         "unarchive": "Unarchive",
         "approve": "Approve",
-        "reject": "Reject"
+        "reject": "Reject",
+        "kick": "Remove"
     },
     "answer": {
         "yes": "Yes",
@@ -72,7 +73,10 @@
         "noPendingParticipants": "No pending requests",
         "archivedReadonly": "This grid is archived and read-only.",
         "gridDeleted": "The grid \"{name}\" was deleted by its creator.",
-        "notAllowed": "You cannot open this grid: your request is pending or you were removed from it."
+        "notAllowed": "You cannot open this grid: your request is pending or you were removed from it.",
+        "creator": "creator",
+        "kickConfirm": "Remove {pseudo} from this grid? They will lose access to the grid at once.",
+        "kicked": "You were removed from the grid \"{name}\" by its creator."
     },
     "joinGrid": {
         "title": "Join a grid",
@@ -112,6 +116,8 @@
         "E025-cell-content-required": "Please write something in at least one cell.",
         "E026-join-mode-invalid": "This join mode is not valid.",
         "E027-invalid-id": "This identifier is not valid.",
-        "E028-invalid-request": "The request is not valid."
+        "E028-invalid-request": "The request is not valid.",
+        "E029-creator-not-kickable": "The creator of the grid cannot be removed from it.",
+        "E030-participation-not-approved": "Only an approved player can be removed."
     }
 }

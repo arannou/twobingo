@@ -23,8 +23,8 @@ read the new state with the REST API.
 | Class | Role |
 |-------|------|
 | `config/GridSocketEventHandler` | Authenticates sockets when they connect; registers `grid:join` / `grid:leave` |
-| `service/GridSyncService` | Room names, join/leave, emits `cell:changed`, `grid:updated`, `grid:deleted` |
-| `service/SocketService` | Holds the `SocketIOServer`; `notifyRoom(room, event, data)` |
+| `service/GridSyncService` | Room names, join/leave, emits `cell:changed`, `grid:updated`, `grid:deleted`; removes a kicked player's sockets from a room (`grid:kicked`) |
+| `service/SocketService` | Holds the `SocketIOServer`; `notifyRoom(room, event, data)`, `getRoomClients(room)` |
 | `service/AccessService` | Finds the user (or anonymous guest) of a token; shared with the REST security |
 
 Emitting is best effort: an error while emitting is logged and never fails the REST request.
@@ -49,8 +49,9 @@ The token is not put in the URL, so it is not written in access logs.
 | client → server | `grid:join` | `{ gridId }` | Accepted only if the socket user can view the grid: the creator, or a participant who is not kicked (`ParticipationService.canViewGrid`). Otherwise ignored and logged. |
 | client → server | `grid:leave` | `{ gridId }` | |
 | server → room | `cell:changed` | `{ gridId, cellId, isChecked }` | A cell was checked or un-checked |
-| server → room | `grid:updated` | `{ gridId }` | Grid saved, archived, join mode changed, participant joined / approved / rejected / linked. Clients refetch via REST. |
+| server → room | `grid:updated` | `{ gridId }` | Grid saved, archived, join mode changed, participant joined / approved / rejected / kicked / linked. Clients refetch via REST. |
 | server → room | `grid:deleted` | `{ gridId }` | The creator deleted the grid. Clients leave the grid page. |
+| server → client | `grid:kicked` | `{ gridId }` | TB-22: sent only to the sockets of the kicked player (same user id or same guest token), which then leave the room. The room also gets `grid:updated`. |
 | server → client | `connected` | welcome text | Sent on each connection |
 
 ### Emitting from a service
@@ -60,7 +61,17 @@ The token is not put in the URL, so it is not written in access logs.
 gridSyncService.notifyCellChanged(savedCell);
 gridSyncService.notifyGridUpdated(gridId);
 gridSyncService.notifyGridDeleted(gridId);
+// TB-22: send grid:kicked to the sockets of this player and remove them from the room
+gridSyncService.removePlayerFromGrid(gridId, kickedRequester);
 ```
+
+### Removing a socket from a room (TB-22)
+
+A socket keeps its room until it leaves or disconnects. When a player is kicked, `GridSyncService.removePlayerFromGrid`
+reads the sockets of the room (`SocketService.getRoomClients`), and for each socket whose stored `Requester` is the
+same player (`Requester.isSamePlayer`: same user id, or same guest token), sends `grid:kicked` and calls
+`leaveRoom`. All the tabs of this player are removed. A new `grid:join` is refused, because the player cannot view
+the grid any more.
 
 ## Frontend
 
@@ -79,10 +90,12 @@ gridSyncService.notifyGridDeleted(gridId);
 
 ### Grid page (`GridPlayer.vue`)
 
-1. On mount: listen to `cell:changed`, `grid:updated`, `grid:deleted`, `connect`, then join the room of the grid.
+1. On mount: listen to `cell:changed`, `grid:updated`, `grid:deleted`, `grid:kicked`, `connect`, then join the room of the grid.
 2. `cell:changed`: `gridStore.applyCellChange(event)`. The echo of a local toggle still in flight is ignored.
 3. `grid:updated`: `gridStore.refreshGrid(gridId)` (REST).
 4. `grid:deleted`: remove the grid from the store, show a message on the dashboard, go to `/`.
+   `grid:kicked` (TB-22): forget the selected grid (`gridStore.leaveKickedGrid`), show "You were removed from the
+   grid ..." on the dashboard, go to `/`.
 5. `connect` (first connection or reconnection): join the room again and refetch the grid.
 6. On unmount: leave the room and remove the listeners.
 

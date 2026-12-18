@@ -13,7 +13,7 @@ See `Participation` entity in [database.md](./database.md). Key fields reused be
   Unique in a grid, case ignored (TB-10)
 - `guestToken` — secret of the browser of an anonymous player (TB-10); null for registered users
 - `color` — participant color on the grid
-- `status` — PENDING | APPROVED | KICKED = whether the creator approved this participation
+- `status` — PENDING | APPROVED | KICKED = whether the creator approved this participation, or removed it (TB-22)
 
 ## Join modes
 
@@ -75,12 +75,23 @@ in the database; otherwise anybody could take the games of another anonymous pla
 
 ## Moderation
 
-The grid creator can remove a `Participation` at any time (see `TB-22_kick-player.md`). Removal:
-- Revokes access to the grid for that participant (`status` = kicked) and can no longer play or see the grid
-- If the grid is in `APPROVAL` mode, the removed participant must request to join again and be re-approved.
+The grid creator can remove (kick) an approved participant at any time (see `TB-22_kick-player.md`):
+`PUT /grids/{gridId}/participations/{participationId}/kick`, `ParticipationService.kick`.
+- Creator only (403 `E014-creator-only`). The creator cannot kick themselves (409 `E029-creator-not-kickable`).
+- Only an `APPROVED` participation can be kicked (409 `E030-participation-not-approved`): a pending request is
+  rejected instead, and a kicked player cannot be kicked again. It also works on an archived grid, like approve.
+- The participation is kept with `status = KICKED`. The player cannot see the grid, check cells, see the
+  participants nor join the grid room any more (`canViewGrid` is false). The dashboard shows a "Removed" badge.
+- The sockets of the player (same user id, or same guest token, read from the `Requester` stored on the socket)
+  receive `grid:kicked` `{ gridId }` and leave the room `grid:{gridId}` (decision 2026-12-14 #3). The room then
+  receives `grid:updated`.
+- Re-joining with the invitation link follows the grid's current join mode: in `OPEN` mode the participation is
+  `APPROVED` again; in `APPROVAL` mode it is `PENDING` again and the creator must approve it again. The same
+  participation is used (same pseudo and color). An archived grid cannot be joined.
 
 ## Real-time events summary
 
-Join, approve, reject, link and grid changes emit `grid:updated` `{ gridId }` to the grid room; deleting a grid
-emits `grid:deleted` `{ gridId }` (TB-09). Sockets are authenticated with the account token or the guest token,
+Join, approve, reject, kick, link and grid changes emit `grid:updated` `{ gridId }` to the grid room; deleting a grid
+emits `grid:deleted` `{ gridId }` (TB-09). Kicking a player also sends `grid:kicked` `{ gridId }` to the sockets of
+this player only, and removes these sockets from the room (TB-22). Sockets are authenticated with the account token or the guest token,
 and only users who can view a grid can join its room. See [NOTIFICATIONCENTER.md](../../NOTIFICATIONCENTER.md).

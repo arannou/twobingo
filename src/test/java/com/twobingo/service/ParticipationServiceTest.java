@@ -101,16 +101,149 @@ class ParticipationServiceTest {
     }
 
     @Test
-    void joinGrid_kickedUser_isForbidden() {
+    void joinGrid_kickedUser_inApprovalMode_isPendingAgain() throws Exception {
+        // TB-22: the kicked player must be approved again
+        Grid grid = grid(user(1L), JoinMode.APPROVAL);
+        User player = user(2L);
+        Participation kicked = participation(3L, grid, player, ParticipationStatus.KICKED);
+        when(gridRepository.findByShareURL("share-uuid")).thenReturn(Optional.of(grid));
+        when(participationRepository.findFirstByGridAndUseraccount(grid, player)).thenReturn(Optional.of(kicked));
+        when(participationRepository.save(any(Participation.class))).thenAnswer(i -> i.getArgument(0));
+
+        Participation result = participationService.joinGrid("share-uuid", Requester.ofUser(player), "Other");
+
+        assertThat(result).isSameAs(kicked);
+        assertThat(result.getStatus()).isEqualTo(ParticipationStatus.PENDING);
+        // the pseudo of the participation is kept
+        assertThat(result.getPseudo()).isEqualTo("user2");
+        verify(gridSyncService).notifyGridUpdated(10L);
+    }
+
+    @Test
+    void joinGrid_kickedUser_inOpenMode_isApprovedAgain() throws Exception {
         Grid grid = grid(user(1L), JoinMode.OPEN);
         User player = user(2L);
         when(gridRepository.findByShareURL("share-uuid")).thenReturn(Optional.of(grid));
         when(participationRepository.findFirstByGridAndUseraccount(grid, player))
                 .thenReturn(Optional.of(participation(3L, grid, player, ParticipationStatus.KICKED)));
+        when(participationRepository.save(any(Participation.class))).thenAnswer(i -> i.getArgument(0));
 
-        assertThatThrownBy(() -> participationService.joinGrid("share-uuid", Requester.ofUser(player), null))
+        assertThat(participationService.joinGrid("share-uuid", Requester.ofUser(player), null).getStatus())
+                .isEqualTo(ParticipationStatus.APPROVED);
+    }
+
+    @Test
+    void joinGrid_kickedUser_onArchivedGrid_isForbidden() {
+        Grid grid = grid(user(1L), JoinMode.OPEN);
+        grid.setIsArchived(true);
+        when(gridRepository.findByShareURL("share-uuid")).thenReturn(Optional.of(grid));
+
+        assertThatThrownBy(() -> participationService.joinGrid("share-uuid", Requester.ofUser(user(2L)), null))
                 .isInstanceOf(ForbiddenException.class);
         verify(participationRepository, never()).save(any(Participation.class));
+    }
+
+    // --- TB-22: kick ---
+
+    @Test
+    void kick_byCreator_kicksAndRemovesThePlayerSockets() throws Exception {
+        User creator = user(1L);
+        User player = user(2L);
+        Grid grid = grid(creator, JoinMode.OPEN);
+        when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
+        when(participationRepository.findById(5L))
+                .thenReturn(Optional.of(participation(5L, grid, player, ParticipationStatus.APPROVED)));
+        when(participationRepository.save(any(Participation.class))).thenAnswer(i -> i.getArgument(0));
+
+        Participation result = participationService.kick(10L, 5L, creator);
+
+        assertThat(result.getStatus()).isEqualTo(ParticipationStatus.KICKED);
+        org.mockito.InOrder inOrder = org.mockito.Mockito.inOrder(gridSyncService);
+        inOrder.verify(gridSyncService).removePlayerFromGrid(10L, Requester.ofUser(player));
+        inOrder.verify(gridSyncService).notifyGridUpdated(10L);
+    }
+
+    @Test
+    void kick_anonymousPlayer_removesTheSocketsOfTheGuestToken() throws Exception {
+        User creator = user(1L);
+        Grid grid = grid(creator, JoinMode.OPEN);
+        when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
+        when(participationRepository.findById(5L))
+                .thenReturn(Optional.of(guestParticipation(5L, grid, "Toto", "guest")));
+        when(participationRepository.save(any(Participation.class))).thenAnswer(i -> i.getArgument(0));
+
+        participationService.kick(10L, 5L, creator);
+
+        verify(gridSyncService).removePlayerFromGrid(10L, Requester.ofGuest("guest"));
+    }
+
+    @Test
+    void kick_byNonCreator_isForbidden() {
+        Grid grid = grid(user(1L), JoinMode.OPEN);
+        when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
+
+        assertThatThrownBy(() -> participationService.kick(10L, 5L, user(2L)))
+                .isInstanceOf(ForbiddenException.class);
+        verify(participationRepository, never()).save(any(Participation.class));
+        verifyNoInteractions(gridSyncService);
+    }
+
+    @Test
+    void kick_participationOfAnotherGrid_isNotFound() {
+        User creator = user(1L);
+        Grid grid = grid(creator, JoinMode.OPEN);
+        Grid otherGrid = grid(user(3L), JoinMode.OPEN);
+        otherGrid.setId(11L);
+        when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
+        when(participationRepository.findById(5L))
+                .thenReturn(Optional.of(participation(5L, otherGrid, user(2L), ParticipationStatus.APPROVED)));
+
+        assertThatThrownBy(() -> participationService.kick(10L, 5L, creator))
+                .isInstanceOf(NotFoundException.class);
+        verifyNoInteractions(gridSyncService);
+    }
+
+    @Test
+    void kick_creatorParticipation_isConflict() {
+        User creator = user(1L);
+        Grid grid = grid(creator, JoinMode.OPEN);
+        when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
+        when(participationRepository.findById(5L))
+                .thenReturn(Optional.of(participation(5L, grid, creator, ParticipationStatus.APPROVED)));
+
+        assertThatThrownBy(() -> participationService.kick(10L, 5L, creator))
+                .isInstanceOf(ConflictException.class)
+                .extracting("errorCode").isEqualTo(com.twobingo.exceptions.ErrorCode.CREATOR_NOT_KICKABLE);
+        verify(participationRepository, never()).save(any(Participation.class));
+    }
+
+    @Test
+    void kick_kickedOrPendingParticipation_isConflict() {
+        User creator = user(1L);
+        Grid grid = grid(creator, JoinMode.APPROVAL);
+        when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
+        when(participationRepository.findById(5L))
+                .thenReturn(Optional.of(participation(5L, grid, user(2L), ParticipationStatus.KICKED)));
+        when(participationRepository.findById(6L))
+                .thenReturn(Optional.of(participation(6L, grid, user(3L), ParticipationStatus.PENDING)));
+
+        assertThatThrownBy(() -> participationService.kick(10L, 5L, creator))
+                .isInstanceOf(ConflictException.class)
+                .extracting("errorCode").isEqualTo(com.twobingo.exceptions.ErrorCode.PARTICIPATION_NOT_APPROVED);
+        assertThatThrownBy(() -> participationService.kick(10L, 6L, creator))
+                .isInstanceOf(ConflictException.class);
+        verify(participationRepository, never()).save(any(Participation.class));
+        verifyNoInteractions(gridSyncService);
+    }
+
+    @Test
+    void requester_isSamePlayer_comparesUserIdsOrGuestTokens() {
+        assertThat(Requester.ofUser(user(2L)).isSamePlayer(Requester.ofUser(user(2L)))).isTrue();
+        assertThat(Requester.ofUser(user(2L)).isSamePlayer(Requester.ofUser(user(3L)))).isFalse();
+        assertThat(Requester.ofGuest("a").isSamePlayer(Requester.ofGuest("a"))).isTrue();
+        assertThat(Requester.ofGuest("a").isSamePlayer(Requester.ofGuest("b"))).isFalse();
+        assertThat(Requester.ofGuest("a").isSamePlayer(Requester.ofUser(user(2L)))).isFalse();
+        assertThat(Requester.ofGuest("a").isSamePlayer(null)).isFalse();
     }
 
     @Test
@@ -128,6 +261,11 @@ class ParticipationServiceTest {
 
         assertThat((List<Map<String, Object>>) result.get("approved")).extracting(m -> m.get("pseudo"))
                 .containsExactly("user1");
+        // TB-22: the frontend hides the kick button of the creator
+        assertThat((List<Map<String, Object>>) result.get("approved")).extracting(m -> m.get("creator"))
+                .containsExactly(true);
+        assertThat((List<Map<String, Object>>) result.get("pending")).extracting(m -> m.get("creator"))
+                .containsExactly(false);
         assertThat((List<Map<String, Object>>) result.get("pending")).extracting(m -> m.get("pseudo"))
                 .containsExactly("user2");
     }

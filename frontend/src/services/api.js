@@ -199,6 +199,12 @@ export const twobingoApi = {
             'Failed to approve participant');
     },
 
+    // creator-only: kick (remove) an approved participant (TB-22)
+    async kickParticipation(gridId, participationId) {
+        return authFetch(`/grids/${gridId}/participations/${participationId}/kick`, 'PUT', undefined,
+            'Failed to remove participant');
+    },
+
     // creator-only: reject a pending participation
     async rejectParticipation(gridId, participationId) {
         return authFetch(`/grids/${gridId}/participations/${participationId}`, 'DELETE', undefined,

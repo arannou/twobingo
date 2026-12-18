@@ -98,6 +98,15 @@ const onGridDeleted = (event) => {
   router.push('/')
 }
 
+// the creator removed this player from the grid (TB-22): the server already took the socket out of the
+// room; tell the player and go back to the dashboard
+const onGridKicked = (event) => {
+  if (!event || roomGridId === null || String(event.gridId) !== String(roomGridId)) return
+  gridStore.leaveKickedGrid(event.gridId)
+  gridStore.infoMessage = t('gridPlayer.kicked', { name: playedGrid.value.name })
+  router.push('/')
+}
+
 // first connection or reconnection: join the room again and resync over REST
 const onSocketConnect = () => {
   if (roomGridId === null) return
@@ -109,6 +118,7 @@ onMounted(() => {
   notificationStore.onEvent('cell:changed', onCellChanged)
   notificationStore.onEvent('grid:updated', onGridUpdated)
   notificationStore.onEvent('grid:deleted', onGridDeleted)
+  notificationStore.onEvent('grid:kicked', onGridKicked)
   notificationStore.onEvent('connect', onSocketConnect)
   if (routeGridId.value) {
     enterRoom(routeGridId.value)
@@ -131,6 +141,7 @@ onBeforeUnmount(() => {
   notificationStore.offEvent('cell:changed', onCellChanged)
   notificationStore.offEvent('grid:updated', onGridUpdated)
   notificationStore.offEvent('grid:deleted', onGridDeleted)
+  notificationStore.offEvent('grid:kicked', onGridKicked)
   notificationStore.offEvent('connect', onSocketConnect)
 })
 
