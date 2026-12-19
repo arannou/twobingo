@@ -6,6 +6,8 @@
 * TB-02_basic-frontend-ui.md : create frontend and basic ui
 * TB-03_create-grid.md : Add feature to create grid
 * TB-04_modify-grid.md : Add feature to edit and delete grids
+* TB-14_password-encryption.md : passwords hashed with BCrypt, old plain text passwords migrated
+* TB-15_user-last-login.md : user last login date
 
 ## In progress
 
@@ -28,8 +30,6 @@
 * TB-11_accessibility.md : add aria labels, titles and other accessibility features
 * TB-12_toast-notifications.md : add frontend toast notifications
 * TB-13_add-tests.md : add tests
-* TB-14_password-encryption.md : add password encryption
-* TB-15_user-last-login.md : add user last login date
 * TB-16_auto-cleanup-admin.md : add auto-clean up and management interface
 * TB-17_about-legal-contact.md : add about and legal and contact
 * TB-18_docker-deployment.md : add docker file and other deployment preparation

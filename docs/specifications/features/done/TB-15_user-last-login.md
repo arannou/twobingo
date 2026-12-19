@@ -24,3 +24,12 @@ Add a `lastLoginAt` field to the `User` entity (extending the model described in
 - Backend compiles, builds and runs without errors.
 - `lastLoginAt` is set on first login and updated on every subsequent successful login.
 - The field is never updated on failed login attempts.
+
+# Implementation
+
+- `User.lastLoginAt`, column `useraccount.last_login_at` (Liquibase changeset `006-useraccount-last-login-at`).
+- `UserService.login` sets it to now, only when the password is correct. Registration does not set it: the
+  value stays `null` until the first login.
+- The value is not sent by the API.
+- Tests: `UserServiceTest` (`login_returnsTokenForValidCredentials`, `login_updatesLastLoginAtOnEverySuccessfulLogin`,
+  `login_withWrongPassword_returnsEmpty`), `HashPlainTextPasswordsTest` (the column exists after Liquibase).
