@@ -44,6 +44,9 @@ class UserServiceTest {
     @Mock
     private PasswordEncoder passwordEncoder;
 
+    @Mock
+    private ParticipationService participationService;
+
     @InjectMocks
     private UserService userService;
 
@@ -233,5 +236,31 @@ class UserServiceTest {
 
         assertThat(user.getConnectionToken()).isNull();
         verify(userRepository).save(user);
+    }
+
+    @Test
+    void registerUser_createsAccountAndLinksGuestGames() throws ValidationException {
+        User user = new User();
+        user.setUsername("newPlayer");
+        user.setPassword("pwd");
+        when(userRepository.findByUsername("newPlayer")).thenReturn(Optional.empty());
+        when(passwordEncoder.encode("pwd")).thenReturn("hashed");
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(participationService.linkGuestParticipations(user, "guest-token", "Toto")).thenReturn(2);
+
+        UserService.Registration registration = userService.registerUser(user, "guest-token", "Toto");
+
+        assertThat(registration.user()).isSameAs(user);
+        assertThat(registration.linkedParticipations()).isEqualTo(2);
+    }
+
+    @Test
+    void registerUser_withInvalidUser_linksNothing() {
+        User user = new User();
+        user.setPassword("pwd");
+
+        assertThatThrownBy(() -> userService.registerUser(user, "guest-token", "Toto"))
+                .isInstanceOf(ValidationException.class);
+        verify(participationService, never()).linkGuestParticipations(any(), anyString(), anyString());
     }
 }
