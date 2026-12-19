@@ -350,6 +350,81 @@ describe('grid store', () => {
       // once nothing is in flight, remote changes are applied again
       expect(store.applyCellChange({ gridId: 1, cellId: 10, isChecked: true })).toBe(true)
     })
+
+    // TBBUG-012
+    it('applies a change of another player received during a local toggle', async () => {
+      const request = deferred()
+      twobingoApi.updateCell.mockReturnValue(request.promise)
+
+      // A checks the cell; the server handles A, then B un-checks it; both events arrive before A's answer
+      const done = store.toggleCell(10, true)
+      store.applyCellChange({ gridId: 1, cellId: 10, isChecked: true })
+      store.applyCellChange({ gridId: 1, cellId: 10, isChecked: false })
+      expect(cell(store, 10).isChecked).toBe(true)
+
+      request.resolve({})
+      await done
+
+      expect(cell(store, 10).isChecked).toBe(false)
+    })
+
+    it('keeps the local toggle when the server handled it after the other player', async () => {
+      const request = deferred()
+      twobingoApi.updateCell.mockReturnValue(request.promise)
+
+      // B un-checks first, then the server handles A's check
+      const done = store.toggleCell(10, true)
+      store.applyCellChange({ gridId: 1, cellId: 10, isChecked: false })
+      store.applyCellChange({ gridId: 1, cellId: 10, isChecked: true })
+      request.resolve({})
+      await done
+
+      expect(cell(store, 10).isChecked).toBe(true)
+    })
+
+    it('ends with the server state when our echo arrives after the answer', async () => {
+      const request = deferred()
+      twobingoApi.updateCell.mockReturnValue(request.promise)
+
+      // B un-checks first; A's echo arrives after A's answer
+      const done = store.toggleCell(10, true)
+      store.applyCellChange({ gridId: 1, cellId: 10, isChecked: false })
+      request.resolve({})
+      await done
+      store.applyCellChange({ gridId: 1, cellId: 10, isChecked: true })
+
+      expect(cell(store, 10).isChecked).toBe(true)
+    })
+
+    it('applies a change of another player after a failed toggle', async () => {
+      const request = deferred()
+      twobingoApi.updateCell.mockReturnValue(request.promise)
+      store.selectedGrid.cells[0].isChecked = true
+
+      // A un-checks, the request fails; meanwhile B un-checked the cell
+      const done = store.toggleCell(10, false)
+      store.applyCellChange({ gridId: 1, cellId: 10, isChecked: false })
+      request.reject(new Error('offline'))
+      await done
+
+      expect(cell(store, 10).isChecked).toBe(false)
+    })
+
+    it('does not apply a kept event when another grid is now selected', async () => {
+      const request = deferred()
+      twobingoApi.updateCell.mockReturnValue(request.promise)
+
+      const done = store.toggleCell(10, true)
+      store.applyCellChange({ gridId: 1, cellId: 10, isChecked: true })
+      store.applyCellChange({ gridId: 1, cellId: 10, isChecked: false })
+      const other = makeGrid(2)
+      store.selectedGrid = other
+      request.resolve({})
+      await done
+
+      expect(cell(store, 10).isChecked).toBe(false)
+      expect(store.selectedGrid.id).toBe(2)
+    })
   })
 
   describe('refreshGrid (grid:updated / reconnection)', () => {

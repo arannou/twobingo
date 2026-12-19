@@ -99,7 +99,9 @@ linked to an account. A kick or ban of this player does not find this socket unt
 ### Grid page (`GridPlayer.vue`)
 
 1. On mount: listen to `cell:changed`, `grid:updated`, `grid:deleted`, `grid:kicked`, `grid:banned`, `connect`, then join the room of the grid.
-2. `cell:changed`: `gridStore.applyCellChange(event)`. The echo of a local toggle still in flight is ignored.
+2. `cell:changed`: `gridStore.applyCellChange(event)`. While a local toggle of the same cell is in flight, the event is
+   kept, not applied. When the last request ends, the last kept event is applied if all our echoes are in (number of
+   kept events >= number of successful requests); else the missing echoes come later and are applied in order (TBBUG-012).
 3. `grid:updated`: `gridStore.refreshGrid(gridId)` (REST).
 4. `grid:deleted`: remove the grid from the store, show a message on the dashboard, go to `/`.
    `grid:kicked` (TB-22): forget the selected grid (`gridStore.leaveKickedGrid`), show "You were removed from the
