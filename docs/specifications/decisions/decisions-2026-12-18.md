@@ -15,8 +15,9 @@
    Consequence: in `OPEN` mode a kick does not keep a player out; the creator must switch to `APPROVAL` mode.
    `E018-player-removed` is not sent any more. Keep this, or go back to "always refused" (one-line change in
    `ParticipationService.joinGrid`)?
-   Answer:
-2. **Guest socket after account linking.** A socket opened with a guest token keeps the guest identity after the
+   Answer: let's change this and distinct two actions. Action 1: Kicking a player is only available in Approval mode. when kicked, a player can ask to re-join.
+   Action 2: Banba player forever. this action is available in Open mode and in Approval. Add a New status for a player : 'BANNED', and document the flow.
+3. **Guest socket after account linking.** A socket opened with a guest token keeps the guest identity after the
    games are linked to an account. Kicking that player does not find this socket until it reconnects.
    Is this acceptable (rare case), or should linking also update the open sockets?
-   Answer:
+   Answer: this is acceptable, but mark this as a low priority risk for later reviews
