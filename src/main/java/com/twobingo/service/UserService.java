@@ -82,7 +82,10 @@ public class UserService {
             User user = existingUser.get();
             user.setUsername(userDetails.getUsername());
             user.setAvatarImagePath(userDetails.getAvatarImagePath());
-            user.setPassword(userDetails.getPassword());
+            // the password is changed only when a new one is given, and it is always hashed
+            if (userDetails.getPassword() != null && !userDetails.getPassword().trim().isEmpty()) {
+                user.setPassword(passwordEncoder.encode(userDetails.getPassword()));
+            }
             return userRepository.save(user);
         }
         throw new RuntimeException("User not found with id: " + id);
@@ -129,6 +132,7 @@ public class UserService {
             if (passwordEncoder.matches(password, user.getPassword())) {
                 String token = UUID.randomUUID().toString();
                 user.setConnectionToken(token);
+                user.setLastLoginAt(java.time.LocalDateTime.now());
                 userRepository.save(user);
                 return Optional.of(user);
             }
