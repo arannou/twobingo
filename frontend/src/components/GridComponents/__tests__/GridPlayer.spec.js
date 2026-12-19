@@ -42,7 +42,8 @@ describe('GridPlayer real-time sync', () => {
     expect(notificationStore.joinGridRoom).toHaveBeenCalledWith(1)
     const events = notificationStore.onEvent.mock.calls.map(([name]) => name)
     expect(events).toEqual(
-      expect.arrayContaining(['cell:changed', 'grid:updated', 'grid:deleted', 'grid:kicked', 'grid:banned', 'connect']))
+      expect.arrayContaining(['cell:changed', 'grid:updated', 'grid:deleted', 'grid:kicked', 'grid:banned',
+        'grid:completed', 'connect']))
   })
 
   it('applies cell:changed events through the grid store', () => {
@@ -104,6 +105,31 @@ describe('GridPlayer real-time sync', () => {
     expect(gridStore.leaveKickedGrid).toHaveBeenCalledWith(1)
     expect(gridStore.infoMessage).toBe('gridPlayer.banned')
     expect(router.push).toHaveBeenCalledWith('/')
+  })
+
+  it('refetches the grid on grid:completed for this grid only (TB-21)', () => {
+    const { gridStore, notificationStore } = mountPlayer()
+    const onGridCompleted = listener(notificationStore, 'grid:completed')
+
+    onGridCompleted({ gridId: 2 })
+    expect(gridStore.refreshGrid).not.toHaveBeenCalled()
+
+    onGridCompleted({ gridId: 1 })
+    expect(gridStore.refreshGrid).toHaveBeenCalledWith(1)
+  })
+
+  it('shows the win banner only when all the cells are checked (TB-21)', async () => {
+    const cells = (checked) => [1, 2, 3, 4].map((n) => ({ id: n, position: n, isChecked: n <= checked }))
+    const { wrapper, gridStore } = mountPlayer()
+
+    gridStore.selectedGrid = { id: 1, size: 2, color: 'x', cells: cells(3) }
+    await nextTick()
+    expect(wrapper.find('.completed-message').exists()).toBe(false)
+    expect(wrapper.find('[role="status"]').exists()).toBe(true)
+
+    gridStore.selectedGrid = { id: 1, size: 2, color: 'x', cells: cells(4) }
+    await nextTick()
+    expect(wrapper.find('.completed-message').text()).toBe('gridPlayer.completed')
   })
 
   it('joins again and resyncs the grid on reconnection', () => {

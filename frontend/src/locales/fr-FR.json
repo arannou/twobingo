@@ -74,6 +74,7 @@
         "pendingParticipants": "Demandes en attente",
         "noPendingParticipants": "Aucune demande en attente",
         "archivedReadonly": "Cette grille est archivée et en lecture seule.",
+        "completed": "Grille terminée ! Toutes les cases sont cochées : vous avez gagné ensemble.",
         "gridDeleted": "La grille « {name} » a été supprimée par son créateur.",
         "notAllowed": "Vous ne pouvez pas ouvrir cette grille : votre demande est en attente, ou vous en avez été retiré ou banni.",
         "creator": "créateur",

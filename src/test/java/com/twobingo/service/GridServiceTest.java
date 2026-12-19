@@ -406,6 +406,71 @@ class GridServiceTest {
     }
 
     @Test
+    void checkCell_lastCell_notifiesGridCompleted() throws Exception {
+        Grid grid = gridOwnedBy(user(1L));
+        grid.setSize(3);
+        Cell cell = new Cell("content");
+        cell.setId(5L);
+        cell.setGrid(grid);
+        when(cellRepository.findById(5L)).thenReturn(Optional.of(cell));
+        when(cellRepository.save(cell)).thenReturn(cell);
+        when(cellRepository.countByGrid_IdAndIsCheckedTrue(10L)).thenReturn(9L);
+        when(participationService.isApprovedParticipant(grid, PLAYER)).thenReturn(true);
+
+        gridService.checkCell(5L, true, PLAYER);
+
+        verify(gridSyncService).notifyCellChanged(cell);
+        verify(gridSyncService).notifyGridCompleted(10L);
+    }
+
+    @Test
+    void checkCell_notAllCellsChecked_doesNotNotifyCompleted() throws Exception {
+        Grid grid = gridOwnedBy(user(1L));
+        grid.setSize(3);
+        Cell cell = new Cell("content");
+        cell.setId(5L);
+        cell.setGrid(grid);
+        when(cellRepository.findById(5L)).thenReturn(Optional.of(cell));
+        when(cellRepository.save(cell)).thenReturn(cell);
+        when(cellRepository.countByGrid_IdAndIsCheckedTrue(10L)).thenReturn(8L);
+        when(participationService.isApprovedParticipant(grid, PLAYER)).thenReturn(true);
+
+        gridService.checkCell(5L, true, PLAYER);
+
+        verify(gridSyncService, never()).notifyGridCompleted(any());
+    }
+
+    @Test
+    void checkCell_uncheckOrCheckAgain_doesNotNotifyCompleted() throws Exception {
+        Grid grid = gridOwnedBy(user(1L));
+        grid.setSize(3);
+        Cell cell = new Cell("content");
+        cell.setId(5L);
+        cell.setGrid(grid);
+        cell.setIsChecked(true);
+        when(cellRepository.findById(5L)).thenReturn(Optional.of(cell));
+        when(cellRepository.save(cell)).thenReturn(cell);
+        when(participationService.isApprovedParticipant(grid, PLAYER)).thenReturn(true);
+
+        gridService.checkCell(5L, true, PLAYER);
+        gridService.checkCell(5L, false, PLAYER);
+
+        verify(gridSyncService, never()).notifyGridCompleted(any());
+        verify(cellRepository, never()).countByGrid_IdAndIsCheckedTrue(any());
+    }
+
+    @Test
+    void isGridComplete_needsSizeTimesSizeCheckedCells() {
+        Grid grid = gridOwnedBy(user(1L));
+        grid.setSize(4);
+        when(cellRepository.countByGrid_IdAndIsCheckedTrue(10L)).thenReturn(15L, 16L);
+
+        assertThat(gridService.isGridComplete(grid)).isFalse();
+        assertThat(gridService.isGridComplete(grid)).isTrue();
+        assertThat(gridService.isGridComplete(null)).isFalse();
+    }
+
+    @Test
     void checkCell_unknownCell_throws() {
         when(cellRepository.findById(99L)).thenReturn(Optional.empty());
 

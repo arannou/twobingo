@@ -33,6 +33,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -298,6 +299,34 @@ class TwobingoControllerTest {
 
         verify(roomOperations).sendEvent("cell:changed",
                 Map.of("gridId", gridId, "cellId", cellId, "isChecked", true));
+    }
+
+    @Test
+    void checkCell_lastCell_emitsGridCompletedOnce() throws Exception {
+        String token = newUser();
+        // a full 2x2 grid: 4 cells
+        String grid = mockMvc.perform(json(post(API + "/grids"), "{\"name\":\"Full\",\"size\":2,\"theme\":\"t\","
+                        + "\"color\":\"blue\",\"cells\":[{\"content\":\"a\",\"position\":1},{\"content\":\"b\",\"position\":2},"
+                        + "{\"content\":\"c\",\"position\":3},{\"content\":\"d\",\"position\":4}]}")
+                        .header("Authorization", token))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long gridId = id(grid, "$.id");
+        Map<String, Object> completed = Map.of("gridId", gridId);
+
+        for (int i = 0; i < 3; i++) {
+            mockMvc.perform(json(put(API + "/cells/" + id(grid, "$.cells[" + i + "].id")), "{\"checked\":true}")
+                    .header("Authorization", token)).andExpect(status().isOk());
+        }
+        verify(roomOperations, never()).sendEvent("grid:completed", completed);
+
+        long lastCell = id(grid, "$.cells[3].id");
+        mockMvc.perform(json(put(API + "/cells/" + lastCell), "{\"checked\":true}").header("Authorization", token))
+                .andExpect(status().isOk());
+        // checking the same cell again does not send the event a second time
+        mockMvc.perform(json(put(API + "/cells/" + lastCell), "{\"checked\":true}").header("Authorization", token))
+                .andExpect(status().isOk());
+        verify(roomOperations, times(1)).sendEvent("grid:completed", completed);
     }
 
     @Test

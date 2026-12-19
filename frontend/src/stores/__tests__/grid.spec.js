@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
-import { useGridStore } from '../grid'
+import { useGridStore, isGridComplete } from '../grid'
 import { twobingoApi } from '../../services/api'
 
 vi.mock('../../services/api', () => ({
@@ -459,5 +459,44 @@ describe('grid store', () => {
       expect(store.selectedGrid.id).toBe(1)
       expect(store.error).toBe('offline')
     })
+  })
+})
+
+describe('grid completion (TB-21)', () => {
+  const grid = (size, checked, total = size * size) => ({
+    id: 1,
+    size,
+    cells: Array.from({ length: total }, (_, i) => ({ id: i, position: i + 1, isChecked: i < checked })),
+  })
+
+  it('needs size x size checked cells', () => {
+    expect(isGridComplete(grid(3, 8))).toBe(false)
+    expect(isGridComplete(grid(3, 9))).toBe(true)
+    expect(isGridComplete(grid(4, 16))).toBe(true)
+    expect(isGridComplete(grid(5, 24))).toBe(false)
+    expect(isGridComplete(grid(5, 25))).toBe(true)
+  })
+
+  it('is false when the grid has less cells than size x size', () => {
+    expect(isGridComplete(grid(3, 8, 8))).toBe(false)
+  })
+
+  it('is false for a missing grid, size or cell list', () => {
+    expect(isGridComplete(null)).toBe(false)
+    expect(isGridComplete({ size: 3 })).toBe(false)
+    expect(isGridComplete({ cells: [] })).toBe(false)
+  })
+
+  it('selectedGridComplete follows the cell changes of the selected grid', () => {
+    setActivePinia(createPinia())
+    const store = useGridStore()
+    store.selectedGrid = { ...grid(2, 3), id: 1 }
+    expect(store.selectedGridComplete).toBe(false)
+
+    store.applyCellChange({ gridId: 1, cellId: 3, isChecked: true })
+    expect(store.selectedGridComplete).toBe(true)
+
+    store.applyCellChange({ gridId: 1, cellId: 0, isChecked: false })
+    expect(store.selectedGridComplete).toBe(false)
   })
 })

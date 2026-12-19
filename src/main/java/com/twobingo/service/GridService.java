@@ -208,6 +208,8 @@ public class GridService {
     /**
      * Check or un-check a cell. Only approved participants of the grid can do it (TBBUG-003),
      * and archived grids are read-only.
+     * When this check makes the grid complete (see {@link #isGridComplete(Grid)}), the room also gets
+     * {@code grid:completed} (TB-21).
      *
      * @throws NotFoundException  if the cell does not exist
      * @throws ForbiddenException     if the requester is not an approved participant
@@ -224,9 +226,27 @@ public class GridService {
         if (Boolean.TRUE.equals(grid.getIsArchived())) {
             throw new ConflictException(ErrorCode.GRID_READ_ONLY);
         }
+        boolean wasChecked = Boolean.TRUE.equals(cell.getIsChecked());
         cell.setIsChecked(Boolean.TRUE.equals(checked));
         Cell saved = cellRepository.save(cell);
         gridSyncService.notifyCellChanged(saved);
+        // only the check that completes the grid sends the event, not a second check of the same cell
+        if (!wasChecked && Boolean.TRUE.equals(saved.getIsChecked()) && isGridComplete(grid)) {
+            logger.info("Grid {} is complete", grid.getId());
+            gridSyncService.notifyGridCompleted(grid.getId());
+        }
         return saved;
+    }
+
+    /**
+     * TB-21: the players win together when all the cells of the grid are checked,
+     * that is size x size checked cells (9 for a 3x3 grid).
+     */
+    public boolean isGridComplete(Grid grid) {
+        if (grid == null || grid.getId() == null || grid.getSize() == null || grid.getSize() <= 0) {
+            return false;
+        }
+        long needed = (long) grid.getSize() * grid.getSize();
+        return cellRepository.countByGrid_IdAndIsCheckedTrue(grid.getId()) >= needed;
     }
 }

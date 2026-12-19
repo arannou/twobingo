@@ -74,6 +74,7 @@
         "pendingParticipants": "Pending requests",
         "noPendingParticipants": "No pending requests",
         "archivedReadonly": "This grid is archived and read-only.",
+        "completed": "Grid complete! All the cells are checked: you won together.",
         "gridDeleted": "The grid \"{name}\" was deleted by its creator.",
         "notAllowed": "You cannot open this grid: your request is pending, or you were removed or banned from it.",
         "creator": "creator",
