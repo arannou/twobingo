@@ -28,6 +28,10 @@ public class User {
     @Column(name = "connection_token")
     private String connectionToken;
 
+    // date of the last successful login (TB-15), null if the user never logged in
+    @Column(name = "last_login_at")
+    private LocalDateTime lastLoginAt;
+
     @OneToMany(mappedBy = "useraccount", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Participation> participations;
 
@@ -95,6 +99,14 @@ public class User {
 
     public void setConnectionToken(String connectionToken) {
         this.connectionToken = connectionToken;
+    }
+
+    public LocalDateTime getLastLoginAt() {
+        return lastLoginAt;
+    }
+
+    public void setLastLoginAt(LocalDateTime lastLoginAt) {
+        this.lastLoginAt = lastLoginAt;
     }
 
     @PrePersist

@@ -221,3 +221,26 @@ databaseChangeLog:
         - dropColumn:
             tableName: participation
             columnName: is_approved
+
+  # ---------------------------------------------------------------------------
+  # 005 - TB-14: the first versions saved passwords in plain text. Hash them with BCrypt.
+  # Passwords that are already BCrypt hashes are not changed.
+  # ---------------------------------------------------------------------------
+  - changeSet:
+      id: 005-hash-plain-text-passwords
+      author: twobingo
+      changes:
+        - customChange:
+            class: com.twobingo.db.HashPlainTextPasswords
+
+  # ---------------------------------------------------------------------------
+  # 006 - TB-15: date of the last successful login, to find inactive accounts later (TB-16).
+  # ---------------------------------------------------------------------------
+  - changeSet:
+      id: 006-useraccount-last-login-at
+      author: twobingo
+      changes:
+        - addColumn:
+            tableName: useraccount
+            columns:
+              - column: { name: last_login_at, type: TIMESTAMP }

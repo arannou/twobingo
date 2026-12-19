@@ -118,13 +118,30 @@ class UserServiceTest {
         details.setPassword("newpass");
 
         when(userRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(passwordEncoder.encode("newpass")).thenReturn("hashedNewpass");
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         User result = userService.updateUser(1L, details);
 
         assertThat(result.getUsername()).isEqualTo("newUser");
         assertThat(result.getAvatarImagePath()).isEqualTo("/new-avatar.png");
-        assertThat(result.getPassword()).isEqualTo("newpass");
+        // TB-14: the new password is hashed, never saved in plain text
+        assertThat(result.getPassword()).isEqualTo("hashedNewpass");
+    }
+
+    @Test
+    void updateUser_withoutPassword_keepsTheExistingHash() {
+        User existing = new User("oldUser", "/avatar.png", "existingHash");
+        existing.setId(1L);
+        User details = new User("newUser", "/avatar.png", null);
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        User result = userService.updateUser(1L, details);
+
+        assertThat(result.getPassword()).isEqualTo("existingHash");
+        verify(passwordEncoder, never()).encode(anyString());
     }
 
     @Test
@@ -145,10 +162,27 @@ class UserServiceTest {
         when(passwordEncoder.matches("password", "hashedPassword")).thenReturn(true);
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
+        java.time.LocalDateTime before = java.time.LocalDateTime.now();
         Optional<User> result = userService.login("testuser", "password");
 
         assertThat(result).isPresent();
         verify(userRepository).save(user);
+        // TB-15: the date of the last login is set
+        assertThat(user.getLastLoginAt()).isNotNull().isAfterOrEqualTo(before);
+    }
+
+    @Test
+    void login_updatesLastLoginAtOnEverySuccessfulLogin() {
+        java.time.LocalDateTime previousLogin = java.time.LocalDateTime.now().minusDays(3);
+        User user = new User("testuser", null, "hashedPassword");
+        user.setLastLoginAt(previousLogin);
+        when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("password", "hashedPassword")).thenReturn(true);
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        userService.login("testuser", "password");
+
+        assertThat(user.getLastLoginAt()).isAfter(previousLogin);
     }
 
     @Test
@@ -208,6 +242,8 @@ class UserServiceTest {
 
         assertThat(userService.login("testuser", "wrong")).isEmpty();
         verify(userRepository, never()).save(any(User.class));
+        // TB-15: a failed login does not change the date of the last login
+        assertThat(user.getLastLoginAt()).isNull();
     }
 
     @Test
