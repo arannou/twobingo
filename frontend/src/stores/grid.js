@@ -213,6 +213,13 @@ export const useGridStore = defineStore('grid', () => {
         }
     };
 
+    // 'grid:kicked' or 'grid:banned' event: the player was removed from the grid (TB-22) and cannot see it any more
+    const leaveKickedGrid = (gridId) => {
+        if (isSelectedGrid(gridId)) {
+            selectedGrid.value = null;
+        }
+    };
+
     const toggleArchivedFilter = () => fetchForUser();
 
     const replaceGrid = (updatedGrid) => {
@@ -297,6 +304,18 @@ export const useGridStore = defineStore('grid', () => {
         return fetchParticipations(gridId);
     };
 
+    // creator-only (TB-22): the kicked player loses access to the grid at once
+    const kickParticipation = async (gridId, participationId) => {
+        await twobingoApi.kickParticipation(gridId, participationId);
+        return fetchParticipations(gridId);
+    };
+
+    // creator-only (TB-22): the banned player loses access to the grid and can never join it again
+    const banParticipation = async (gridId, participationId) => {
+        await twobingoApi.banParticipation(gridId, participationId);
+        return fetchParticipations(gridId);
+    };
+
     return {
         // State
         grids,
@@ -323,6 +342,7 @@ export const useGridStore = defineStore('grid', () => {
         applyCellChange,
         refreshGrid,
         removeDeletedGrid,
+        leaveKickedGrid,
 
         toggleArchivedFilter,
         setArchived,
@@ -331,5 +351,7 @@ export const useGridStore = defineStore('grid', () => {
         fetchParticipations,
         approveParticipation,
         rejectParticipation,
+        kickParticipation,
+        banParticipation,
     };
 });

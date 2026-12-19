@@ -27,7 +27,7 @@ public enum ErrorCode {
             "Only approved participants of this grid can do this action"),
     GRID_NOT_VISIBLE("E016-grid-not-visible", HttpStatus.FORBIDDEN, "You cannot see this grid"),
     GRID_ARCHIVED("E017-grid-archived", HttpStatus.FORBIDDEN, "This grid is archived and cannot be joined"),
-    PLAYER_REMOVED("E018-player-removed", HttpStatus.FORBIDDEN, "You have been removed from this grid"),
+    PLAYER_REMOVED("E018-player-removed", HttpStatus.FORBIDDEN, "You are banned from this grid"),
     GRID_READ_ONLY("E019-grid-read-only", HttpStatus.CONFLICT, "Grid is archived and read-only"),
     PARTICIPATION_NOT_PENDING("E020-participation-not-pending", HttpStatus.CONFLICT, "Participation is not pending"),
     GRID_NAME_REQUIRED("E021-grid-name-required", HttpStatus.BAD_REQUEST, "Grid name cannot be empty"),
@@ -39,7 +39,15 @@ public enum ErrorCode {
     JOIN_MODE_INVALID("E026-join-mode-invalid", HttpStatus.BAD_REQUEST, "Join mode must be OPEN or APPROVAL"),
     INVALID_ID("E027-invalid-id", HttpStatus.BAD_REQUEST, "Invalid id"),
     // the status of this code is given by Spring (400, 405, 415...): bad JSON, missing header, wrong method
-    INVALID_REQUEST("E028-invalid-request", HttpStatus.BAD_REQUEST, "Invalid request");
+    INVALID_REQUEST("E028-invalid-request", HttpStatus.BAD_REQUEST, "Invalid request"),
+    CREATOR_NOT_KICKABLE("E029-creator-not-kickable", HttpStatus.CONFLICT,
+            "The grid creator cannot be removed from the grid"),
+    PARTICIPATION_NOT_APPROVED("E030-participation-not-approved", HttpStatus.CONFLICT,
+            "Only an approved participant can be removed"),
+    KICK_NEEDS_APPROVAL_MODE("E031-kick-needs-approval-mode", HttpStatus.CONFLICT,
+            "A player can only be kicked when the grid is in approval mode. Ban the player instead"),
+    PARTICIPATION_ALREADY_BANNED("E032-participation-already-banned", HttpStatus.CONFLICT,
+            "This player is already banned");
 
     private final String code;
     private final HttpStatus status;

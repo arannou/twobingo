@@ -43,7 +43,9 @@
         "archive": "Archiver",
         "unarchive": "Désarchiver",
         "approve": "Accepter",
-        "reject": "Refuser"
+        "reject": "Refuser",
+        "kick": "Retirer",
+        "ban": "Bannir"
     },
     "answer": {
         "yes": "Oui",
@@ -56,6 +58,7 @@
         "archived": "Archivée",
         "pending": "En attente",
         "kicked": "Retiré",
+        "banned": "Banni",
         "pendingMessage": "Votre demande attend la validation du créateur de la grille. Rechargez cette page une fois validée."
     },
     "gridEditor": {
@@ -72,7 +75,12 @@
         "noPendingParticipants": "Aucune demande en attente",
         "archivedReadonly": "Cette grille est archivée et en lecture seule.",
         "gridDeleted": "La grille « {name} » a été supprimée par son créateur.",
-        "notAllowed": "Vous ne pouvez pas ouvrir cette grille : votre demande est en attente ou vous en avez été retiré."
+        "notAllowed": "Vous ne pouvez pas ouvrir cette grille : votre demande est en attente, ou vous en avez été retiré ou banni.",
+        "creator": "créateur",
+        "kickConfirm": "Retirer {pseudo} de cette grille ? Ce joueur perdra tout de suite l'accès à la grille.",
+        "kicked": "Le créateur de la grille « {name} » vous a retiré de cette grille.",
+        "banConfirm": "Bannir {pseudo} de cette grille ? Ce joueur perdra tout de suite l'accès et ne pourra jamais revenir.",
+        "banned": "Le créateur de la grille « {name} » vous a banni de cette grille."
     },
     "joinGrid": {
         "title": "Rejoindre une grille",
@@ -102,7 +110,7 @@
         "E015-approved-participant-only": "Seuls les joueurs acceptés dans cette grille peuvent faire cela.",
         "E016-grid-not-visible": "Vous ne pouvez pas voir cette grille.",
         "E017-grid-archived": "Cette grille est archivée. Vous ne pouvez pas la rejoindre.",
-        "E018-player-removed": "Vous avez été retiré de cette grille.",
+        "E018-player-removed": "Vous êtes banni de cette grille. Vous ne pouvez plus la rejoindre.",
         "E019-grid-read-only": "Cette grille est archivée et en lecture seule.",
         "E020-participation-not-pending": "Cette demande a déjà été traitée.",
         "E021-grid-name-required": "Veuillez saisir un nom de grille.",
@@ -112,6 +120,10 @@
         "E025-cell-content-required": "Veuillez écrire quelque chose dans au moins une case.",
         "E026-join-mode-invalid": "Ce mode d'accès n'est pas valide.",
         "E027-invalid-id": "Cet identifiant n'est pas valide.",
-        "E028-invalid-request": "La requête n'est pas valide."
+        "E028-invalid-request": "La requête n'est pas valide.",
+        "E029-creator-not-kickable": "Le créateur de la grille ne peut pas en être retiré.",
+        "E030-participation-not-approved": "Seul un joueur accepté peut être retiré.",
+        "E031-kick-needs-approval-mode": "Vous pouvez retirer un joueur seulement si la grille est en mode « Sur validation ». Bannissez plutôt ce joueur.",
+        "E032-participation-already-banned": "Ce joueur est déjà banni."
     }
 }

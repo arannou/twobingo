@@ -41,7 +41,8 @@ describe('GridPlayer real-time sync', () => {
 
     expect(notificationStore.joinGridRoom).toHaveBeenCalledWith(1)
     const events = notificationStore.onEvent.mock.calls.map(([name]) => name)
-    expect(events).toEqual(expect.arrayContaining(['cell:changed', 'grid:updated', 'grid:deleted', 'connect']))
+    expect(events).toEqual(
+      expect.arrayContaining(['cell:changed', 'grid:updated', 'grid:deleted', 'grid:kicked', 'grid:banned', 'connect']))
   })
 
   it('applies cell:changed events through the grid store', () => {
@@ -74,6 +75,34 @@ describe('GridPlayer real-time sync', () => {
     onGridDeleted({ gridId: 1 })
     expect(gridStore.removeDeletedGrid).toHaveBeenCalledWith(1)
     expect(gridStore.infoMessage).toBe('gridPlayer.gridDeleted')
+    expect(router.push).toHaveBeenCalledWith('/')
+  })
+
+  it('goes back to the dashboard with a message when the player is kicked (TB-22)', () => {
+    const { gridStore, notificationStore } = mountPlayer()
+    const onGridKicked = listener(notificationStore, 'grid:kicked')
+
+    onGridKicked({ gridId: 2 })
+    expect(router.push).not.toHaveBeenCalled()
+    expect(gridStore.leaveKickedGrid).not.toHaveBeenCalled()
+
+    onGridKicked({ gridId: 1 })
+    expect(gridStore.leaveKickedGrid).toHaveBeenCalledWith(1)
+    expect(gridStore.infoMessage).toBe('gridPlayer.kicked')
+    expect(router.push).toHaveBeenCalledWith('/')
+  })
+
+  it('goes back to the dashboard with a specific message when the player is banned (TB-22)', () => {
+    const { gridStore, notificationStore } = mountPlayer()
+    const onGridBanned = listener(notificationStore, 'grid:banned')
+
+    onGridBanned({ gridId: 2 })
+    expect(router.push).not.toHaveBeenCalled()
+    expect(gridStore.leaveKickedGrid).not.toHaveBeenCalled()
+
+    onGridBanned({ gridId: 1 })
+    expect(gridStore.leaveKickedGrid).toHaveBeenCalledWith(1)
+    expect(gridStore.infoMessage).toBe('gridPlayer.banned')
     expect(router.push).toHaveBeenCalledWith('/')
   })
 

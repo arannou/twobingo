@@ -98,6 +98,17 @@ const onGridDeleted = (event) => {
   router.push('/')
 }
 
+// the creator kicked or banned this player (TB-22): the server already took the socket out of the
+// room; tell the player and go back to the dashboard
+const leaveRemovedGrid = (event, messageKey) => {
+  if (!event || roomGridId === null || String(event.gridId) !== String(roomGridId)) return
+  gridStore.leaveKickedGrid(event.gridId)
+  gridStore.infoMessage = t(messageKey, { name: playedGrid.value.name })
+  router.push('/')
+}
+const onGridKicked = (event) => leaveRemovedGrid(event, 'gridPlayer.kicked')
+const onGridBanned = (event) => leaveRemovedGrid(event, 'gridPlayer.banned')
+
 // first connection or reconnection: join the room again and resync over REST
 const onSocketConnect = () => {
   if (roomGridId === null) return
@@ -109,6 +120,8 @@ onMounted(() => {
   notificationStore.onEvent('cell:changed', onCellChanged)
   notificationStore.onEvent('grid:updated', onGridUpdated)
   notificationStore.onEvent('grid:deleted', onGridDeleted)
+  notificationStore.onEvent('grid:kicked', onGridKicked)
+  notificationStore.onEvent('grid:banned', onGridBanned)
   notificationStore.onEvent('connect', onSocketConnect)
   if (routeGridId.value) {
     enterRoom(routeGridId.value)
@@ -131,6 +144,8 @@ onBeforeUnmount(() => {
   notificationStore.offEvent('cell:changed', onCellChanged)
   notificationStore.offEvent('grid:updated', onGridUpdated)
   notificationStore.offEvent('grid:deleted', onGridDeleted)
+  notificationStore.offEvent('grid:kicked', onGridKicked)
+  notificationStore.offEvent('grid:banned', onGridBanned)
   notificationStore.offEvent('connect', onSocketConnect)
 })
 

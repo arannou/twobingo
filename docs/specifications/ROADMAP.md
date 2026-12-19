@@ -6,6 +6,7 @@
 * TB-02_basic-frontend-ui.md : create frontend and basic ui
 * TB-03_create-grid.md : Add feature to create grid
 * TB-04_modify-grid.md : Add feature to edit and delete grids
+* TB-22_kick-player.md : feature: kick a player
 
 ## In progress
 
@@ -36,7 +37,6 @@
 * TB-19_app-security-hardening.md : ensure app is secure
 * TB-20_cell-order-mode.md : feature: ordered cells or random
 * TB-21_completion-detection.md : feature: check if the grid is complete
-* TB-22_kick-player.md : feature: kick a player
 
 ## Future Enhancements (AI generated, not priorized)
 

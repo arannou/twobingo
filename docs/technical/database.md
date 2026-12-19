@@ -47,7 +47,8 @@ Tests use the same changelog on H2.
 - `user` — user reference
 - `pseudo` — participant pseudonym
 - `color` — participant color
-- `status` — `PENDING` | `APPROVED` | `KICKED` (replaces the former `isApproved` boolean; the old
+- `status` — `PENDING` | `APPROVED` | `KICKED` | `BANNED`, stored as text in a `VARCHAR(20)` column, no database
+  constraint on the values (see [participation.md](./participation.md#moderation) for the transitions; replaces the former `isApproved` boolean; the old
   `is_approved` column is dropped by changeset `004-drop-participation-is-approved`)
 - `guestToken` — secret of the browser of an anonymous player, null for registered users (TB-10)
 - `createdAt` — creation timestamp

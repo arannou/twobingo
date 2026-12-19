@@ -90,7 +90,7 @@ public class ParticipationService {
 
     /**
      * The requester can see the grid and listen to its real-time events: the creator, or an
-     * approved participant. Pending and kicked participants cannot (TBBUG-008).
+     * approved participant. Pending, kicked and banned participants cannot (TBBUG-008, TB-22).
      */
     public boolean canViewGrid(Grid grid, Requester requester) {
         if (requester == null || grid == null) {
@@ -105,7 +105,7 @@ public class ParticipationService {
     /**
      * A grid as shown in the dashboard of the requester, with the status of their participation
      * ({@code participationStatus}). The cells are only sent to the users who can view the grid:
-     * a pending or kicked player gets an empty cells list (TBBUG-008).
+     * a pending, kicked or banned player gets an empty cells list (TBBUG-008).
      */
     public Map<String, Object> toDashboardMap(Grid grid, Requester requester) {
         Map<String, Object> map = grid.toResponseMap();
@@ -137,6 +137,8 @@ public class ParticipationService {
      * Join a grid through its share URL. The participation status follows the
      * grid's current join mode: APPROVED in OPEN mode, PENDING in APPROVAL mode.
      * If the requester already has a participation on the grid, it is returned as is.
+     * A kicked player can join again: the status follows the current join mode (TB-22).
+     * A banned player can never join again (403 E018-player-removed).
      *
      * @param requester the registered user or the guest; null for an anonymous player who
      *                  joins for the first time: a new guest token is then created
@@ -151,8 +153,12 @@ public class ParticipationService {
 
         Optional<Participation> existing = findParticipation(grid, requester);
         if (existing.isPresent()) {
-            if (existing.get().getStatus() == ParticipationStatus.KICKED) {
+            if (existing.get().getStatus() == ParticipationStatus.BANNED) {
+                logger.info("Banned participation {} tried to join grid {} again", existing.get().getId(), grid.getId());
                 throw new ForbiddenException(ErrorCode.PLAYER_REMOVED);
+            }
+            if (existing.get().getStatus() == ParticipationStatus.KICKED) {
+                return rejoinAfterKick(existing.get());
             }
             return existing.get();
         }
@@ -172,9 +178,7 @@ public class ParticipationService {
             throw new ConflictException(ErrorCode.PSEUDO_USED);
         }
 
-        ParticipationStatus status = grid.getJoinMode() == JoinMode.APPROVAL
-                ? ParticipationStatus.PENDING
-                : ParticipationStatus.APPROVED;
+        ParticipationStatus status = statusForJoinMode(grid);
         Participation participation;
         if (requester != null && !requester.isGuest()) {
             participation = new Participation(grid, requester.user(), finalPseudo, status);
@@ -183,6 +187,28 @@ public class ParticipationService {
             participation.setGuestToken(requester != null ? requester.guestToken() : UUID.randomUUID().toString());
         }
         return createParticipation(participation);
+    }
+
+    /**
+     * A kicked player joins again (TB-22). The status follows the current join mode of the grid:
+     * PENDING in APPROVAL mode (the creator must approve the player again). A player can only be kicked in
+     * APPROVAL mode, but the creator can switch the grid to OPEN mode later: the player is then APPROVED at once.
+     * The participation keeps its pseudo and its color.
+     */
+    private Participation rejoinAfterKick(Participation participation) {
+        Grid grid = participation.getGrid();
+        participation.setStatus(statusForJoinMode(grid));
+        Participation saved = participationRepository.save(participation);
+        logger.info("Kicked participation {} joins grid {} again with status {}",
+                saved.getId(), grid.getId(), saved.getStatus());
+        gridSyncService.notifyGridUpdated(grid.getId());
+        return saved;
+    }
+
+    private static ParticipationStatus statusForJoinMode(Grid grid) {
+        return grid.getJoinMode() == JoinMode.APPROVAL
+                ? ParticipationStatus.PENDING
+                : ParticipationStatus.APPROVED;
     }
 
     /**
@@ -221,6 +247,7 @@ public class ParticipationService {
     /**
      * List participants of a grid. Approved participants are visible to the creator
      * and to approved participants. Pending participants are only returned to the creator.
+     * Kicked and banned participants are never returned. Each participant has {@code creator: true|false}.
      */
     public Map<String, Object> getParticipants(@NonNull Long gridId, Requester requester)
             throws ForbiddenException, NotFoundException {
@@ -234,8 +261,8 @@ public class ParticipationService {
         }
         List<Participation> all = participationRepository.findByGrid(grid);
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("approved", toResponse(all, ParticipationStatus.APPROVED));
-        result.put("pending", isCreator ? toResponse(all, ParticipationStatus.PENDING) : List.of());
+        result.put("approved", toResponse(grid, all, ParticipationStatus.APPROVED));
+        result.put("pending", isCreator ? toResponse(grid, all, ParticipationStatus.PENDING) : List.of());
         return result;
     }
 
@@ -260,19 +287,89 @@ public class ParticipationService {
         gridSyncService.notifyGridUpdated(gridId);
     }
 
+    /**
+     * Kick (remove) an approved participant from the grid (TB-22). Creator only, and only when the grid is in
+     * APPROVAL mode: in OPEN mode a kicked player could join again at once, so the creator must ban instead.
+     * The creator cannot kick themselves. The participation is kept with the status KICKED: the player cannot
+     * see the grid nor check cells any more, but can ask to join again (the creator must approve them).
+     * Their sockets get {@code grid:kicked} and leave the grid room, then the room gets {@code grid:updated}.
+     * Like approve, this also works on an archived grid.
+     */
+    public Participation kick(@NonNull Long gridId, @NonNull Long participationId, User user)
+            throws ForbiddenException, ConflictException, NotFoundException {
+        Participation participation = getForCreator(gridId, participationId, user);
+        if (participation.getGrid().getJoinMode() != JoinMode.APPROVAL) {
+            throw new ConflictException(ErrorCode.KICK_NEEDS_APPROVAL_MODE);
+        }
+        checkNotCreator(participation);
+        if (participation.getStatus() != ParticipationStatus.APPROVED) {
+            // a pending request is rejected, not kicked; a kicked or banned player cannot be kicked
+            throw new ConflictException(ErrorCode.PARTICIPATION_NOT_APPROVED);
+        }
+        return removeFromGrid(participation, ParticipationStatus.KICKED, GridSyncService.EVENT_GRID_KICKED, user);
+    }
+
+    /**
+     * Ban a participant from the grid forever (TB-22). Creator only, in OPEN and APPROVAL modes. Works on an
+     * approved, pending or kicked participation. The creator cannot ban themselves. The participation is kept
+     * with the status BANNED: the player loses access like a kicked player, and {@link #joinGrid} always refuses
+     * them. Their sockets get {@code grid:banned} and leave the grid room, then the room gets {@code grid:updated}.
+     * Like approve, this also works on an archived grid.
+     */
+    public Participation ban(@NonNull Long gridId, @NonNull Long participationId, User user)
+            throws ForbiddenException, ConflictException, NotFoundException {
+        Participation participation = getForCreator(gridId, participationId, user);
+        checkNotCreator(participation);
+        if (participation.getStatus() == ParticipationStatus.BANNED) {
+            throw new ConflictException(ErrorCode.PARTICIPATION_ALREADY_BANNED);
+        }
+        return removeFromGrid(participation, ParticipationStatus.BANNED, GridSyncService.EVENT_GRID_BANNED, user);
+    }
+
+    private static void checkNotCreator(Participation participation) throws ConflictException {
+        if (participation.getUser() != null && participation.getGrid().isCreatedBy(participation.getUser())) {
+            throw new ConflictException(ErrorCode.CREATOR_NOT_KICKABLE);
+        }
+    }
+
+    /**
+     * Save the new status (KICKED or BANNED), remove the player's sockets from the grid room with the given
+     * event, then tell the room. Not transactional on purpose: the socket event is sent at once.
+     */
+    private Participation removeFromGrid(Participation participation, ParticipationStatus status, String event,
+            User creator) {
+        Long gridId = participation.getGrid().getId();
+        participation.setStatus(status);
+        Participation saved = participationRepository.save(participation);
+        logger.info("Participation {} of grid {} is now {} (by user {})", saved.getId(), gridId, status,
+                creator.getId());
+        Requester player = saved.isAnonymous()
+                ? Requester.ofGuest(saved.getGuestToken())
+                : Requester.ofUser(saved.getUser());
+        gridSyncService.removePlayerFromGrid(gridId, player, event);
+        gridSyncService.notifyGridUpdated(gridId);
+        return saved;
+    }
+
     private Participation getPendingForCreator(Long gridId, Long participationId, User user)
             throws ForbiddenException, ConflictException, NotFoundException {
-        Grid grid = findGrid(gridId);
-        if (!grid.isCreatedBy(user)) {
-            throw new ForbiddenException(ErrorCode.CREATOR_ONLY);
-        }
-        Participation participation = participationRepository.findById(participationId)
-                .filter(p -> p.getGrid() != null && grid.getId().equals(p.getGrid().getId()))
-                .orElseThrow(() -> new NotFoundException(ErrorCode.PARTICIPATION_NOT_FOUND));
+        Participation participation = getForCreator(gridId, participationId, user);
         if (participation.getStatus() != ParticipationStatus.PENDING) {
             throw new ConflictException(ErrorCode.PARTICIPATION_NOT_PENDING);
         }
         return participation;
+    }
+
+    /** A participation of the grid, for a moderation action of the creator. */
+    private Participation getForCreator(Long gridId, Long participationId, User user)
+            throws ForbiddenException, NotFoundException {
+        Grid grid = findGrid(gridId);
+        if (!grid.isCreatedBy(user)) {
+            throw new ForbiddenException(ErrorCode.CREATOR_ONLY);
+        }
+        return participationRepository.findById(participationId)
+                .filter(p -> p.getGrid() != null && grid.getId().equals(p.getGrid().getId()))
+                .orElseThrow(() -> new NotFoundException(ErrorCode.PARTICIPATION_NOT_FOUND));
     }
 
     private Grid findGrid(Long gridId) throws NotFoundException {
@@ -280,10 +377,16 @@ public class ParticipationService {
                 .orElseThrow(() -> new NotFoundException(ErrorCode.GRID_NOT_FOUND));
     }
 
-    private List<Map<String, Object>> toResponse(List<Participation> participations, ParticipationStatus status) {
+    /** Participants with the given status. {@code creator} is true for the participation of the grid creator. */
+    private List<Map<String, Object>> toResponse(Grid grid, List<Participation> participations,
+            ParticipationStatus status) {
         return participations.stream()
                 .filter(p -> p.getStatus() == status)
-                .map(Participation::toResponseMap)
+                .map(p -> {
+                    Map<String, Object> map = p.toResponseMap();
+                    map.put("creator", p.getUser() != null && grid.isCreatedBy(p.getUser()));
+                    return map;
+                })
                 .toList();
     }
 

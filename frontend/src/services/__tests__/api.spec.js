@@ -92,3 +92,79 @@ describe('twobingoApi error messages (error codes)', () => {
     await expect(twobingoApi.login('bob', 'bad')).rejects.toThrow('Wrong username or password.')
   })
 })
+
+describe('twobingoApi.kickParticipation (TB-22)', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('sends PUT .../kick with the account token', async () => {
+    localStorage.setItem('connectionToken', 'account-1')
+    mockResponse(200, JSON.stringify({ id: 7, status: 'KICKED' }))
+
+    await expect(twobingoApi.kickParticipation(3, 7)).resolves.toEqual({ id: 7, status: 'KICKED' })
+
+    const [url, options] = global.fetch.mock.calls[0]
+    expect(url).toMatch(/\/grids\/3\/participations\/7\/kick$/)
+    expect(options.method).toBe('PUT')
+    expect(options.headers.Authorization).toBe('Bearer account-1')
+  })
+
+  it('translates the error when the creator tries to remove themselves', async () => {
+    localStorage.setItem('connectionToken', 'account-1')
+    mockResponse(409, JSON.stringify({ code: 'E029-creator-not-kickable', message: 'x' }))
+
+    await expect(twobingoApi.kickParticipation(3, 1)).rejects.toMatchObject({
+      code: 'E029-creator-not-kickable',
+      status: 409,
+      message: 'The creator of the grid cannot be removed from it.',
+    })
+  })
+})
+
+describe('twobingoApi.banParticipation (TB-22)', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('sends PUT .../ban with the account token', async () => {
+    localStorage.setItem('connectionToken', 'account-1')
+    mockResponse(200, JSON.stringify({ id: 7, status: 'BANNED' }))
+
+    await expect(twobingoApi.banParticipation(3, 7)).resolves.toEqual({ id: 7, status: 'BANNED' })
+
+    const [url, options] = global.fetch.mock.calls[0]
+    expect(url).toMatch(/\/grids\/3\/participations\/7\/ban$/)
+    expect(options.method).toBe('PUT')
+    expect(options.headers.Authorization).toBe('Bearer account-1')
+  })
+
+  it('translates the error when the player is already banned', async () => {
+    localStorage.setItem('connectionToken', 'account-1')
+    mockResponse(409, JSON.stringify({ code: 'E032-participation-already-banned', message: 'x' }))
+
+    await expect(twobingoApi.banParticipation(3, 7)).rejects.toMatchObject({
+      code: 'E032-participation-already-banned',
+      status: 409,
+      message: 'This player is already banned.',
+    })
+  })
+
+  it('translates the error when a kick is refused in OPEN mode', async () => {
+    localStorage.setItem('connectionToken', 'account-1')
+    mockResponse(409, JSON.stringify({ code: 'E031-kick-needs-approval-mode', message: 'x' }))
+
+    await expect(twobingoApi.kickParticipation(3, 7)).rejects.toMatchObject({
+      code: 'E031-kick-needs-approval-mode',
+      status: 409,
+    })
+  })
+})

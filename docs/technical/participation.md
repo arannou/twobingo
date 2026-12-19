@@ -13,7 +13,8 @@ See `Participation` entity in [database.md](./database.md). Key fields reused be
   Unique in a grid, case ignored (TB-10)
 - `guestToken` — secret of the browser of an anonymous player (TB-10); null for registered users
 - `color` — participant color on the grid
-- `status` — PENDING | APPROVED | KICKED = whether the creator approved this participation
+- `status` — PENDING | APPROVED | KICKED | BANNED = whether the creator approved this participation, removed it
+  for now (kick) or removed it forever (ban), see [Moderation](#moderation) (TB-22)
 
 ## Join modes
 
@@ -73,17 +74,93 @@ Ownership is proved by the **same pseudo**, inside the games of the same browser
   the account is not created, and the user can try again with the same username. The `grid:updated` events are
   sent only after the commit (`GridSyncService` waits for the end of an active transaction).
 
+Known risk (low priority, decision 2026-12-18 #2): a socket opened with the guest token keeps the guest identity
+after the link. A kick or ban of this player does not find this socket until it reconnects. See
+[security.md](./security.md#known-risks).
+
 Note: only the games of the browser's guest token are linked, not every anonymous participation with that pseudo
 in the database; otherwise anybody could take the games of another anonymous player who used the same pseudo.
 
 ## Moderation
 
-The grid creator can remove a `Participation` at any time (see `TB-22_kick-player.md`). Removal:
-- Revokes access to the grid for that participant (`status` = kicked) and can no longer play or see the grid
-- If the grid is in `APPROVAL` mode, the removed participant must request to join again and be re-approved.
+The grid creator has two actions to remove a player (decision 2026-12-18 #1, see `TB-22_kick-player.md`):
+
+| | Kick ("Remove") | Ban |
+|---|---|---|
+| Endpoint | `PUT /grids/{gridId}/participations/{participationId}/kick` | `PUT /grids/{gridId}/participations/{participationId}/ban` |
+| Service | `ParticipationService.kick` | `ParticipationService.ban` |
+| Join mode | `APPROVAL` only (409 `E031-kick-needs-approval-mode` in `OPEN` mode) | `OPEN` and `APPROVAL` |
+| Allowed on | `APPROVED` (409 `E030-participation-not-approved` otherwise) | `APPROVED`, `PENDING`, `KICKED` (409 `E032-participation-already-banned` if already `BANNED`) |
+| New status | `KICKED` | `BANNED` |
+| Socket event to the player | `grid:kicked` `{ gridId }` | `grid:banned` `{ gridId }` |
+| Dashboard badge | "Removed" | "Banned" |
+| Join again | Yes: the player asks again and must be approved (see below) | Never: 403 `E018-player-removed` |
+
+Common rules for both actions:
+- Creator only (403 `E014-creator-only`). The creator cannot kick or ban themselves (409 `E029-creator-not-kickable`).
+  Unknown grid: 404 `E010-grid-not-found`; unknown participation, or participation of another grid:
+  404 `E012-participation-not-found`. Both also work on an archived grid, like approve.
+- The participation is kept (not deleted), with its new status. The player cannot see the grid, check cells, see
+  the participants nor join the grid room any more (`canViewGrid` is false). They are not in the participants lists.
+  The dashboard (`GET /grids/user`) lists the grid with its `participationStatus` and without its cells.
+- The sockets of the player (same user id, or same guest token, read from the `Requester` stored on the socket)
+  receive `grid:kicked` or `grid:banned` `{ gridId }` and leave the room `grid:{gridId}` (decision 2026-12-14 #3,
+  `GridSyncService.removePlayerFromGrid`). The room then receives `grid:updated`.
+- `kick` and `ban` are not `@Transactional`: the participation is saved first, then the player event is sent at
+  once. `grid:updated` goes through `GridSyncService.emit`, which also sends at once outside a transaction.
+
+Why kick needs `APPROVAL` mode: in `OPEN` mode a kicked player could open the link again and play at once, so the
+kick would not keep them out. In `OPEN` mode the creator bans the player, or switches the grid to `APPROVAL` first.
+
+### Join again after a kick
+
+A kicked player can open the invitation link again (`ParticipationService.joinGrid`). The same participation is
+used again (same pseudo and color, the new pseudo is ignored), and its status **follows the current join mode**:
+- `APPROVAL` (the normal case, a kick needs this mode): `PENDING`, the creator must approve the player again.
+- `OPEN`: the creator switched the grid to `OPEN` mode after the kick. The player is `APPROVED` at once, like any
+  new player in `OPEN` mode. Switching to `OPEN` already approves all pending requests, so this rule is consistent:
+  `OPEN` mode means "everybody with the link, except banned players".
+
+An archived grid cannot be joined again (403 `E017-grid-archived`).
+
+### Banned players
+
+A banned participation stays `BANNED` forever: `joinGrid` always answers 403 `E018-player-removed`, in both join
+modes, and the creator cannot approve (409 `E020`) or kick (409 `E030`) it. There is no "unban" action for now.
+The ban is linked to the participation: the user account, or the guest token of the browser. An anonymous player
+who clears the browser storage gets a new guest token and can join again with another pseudo (the old pseudo is
+still used by the banned participation, so it is refused with 409 `E005-pseudo-used`).
+
+### Status transitions
+
+| From \ Action | join (APPROVAL) | join (OPEN) | approve | reject | switch to OPEN | kick | ban |
+|---|---|---|---|---|---|---|---|
+| (none) | `PENDING` | `APPROVED` | | | | | |
+| `PENDING` | stays | stays | `APPROVED` | deleted | `APPROVED` | 409 | `BANNED` |
+| `APPROVED` | stays | stays | 409 | 409 | stays | `KICKED` (APPROVAL only) | `BANNED` |
+| `KICKED` | `PENDING` | `APPROVED` | 409 | 409 | stays | 409 | `BANNED` |
+| `BANNED` | 403 | 403 | 409 | 409 | stays | 409 | 409 |
+
+```
+            join (APPROVAL)
+   (none) -----------------> PENDING ---- reject ----> (deleted)
+     |                          |
+     | join (OPEN)              | approve, or switch to OPEN
+     v                          v
+   APPROVED <-------------------+
+     |    ^
+     |    | join again in OPEN mode
+     |    |
+     | kick (APPROVAL mode only)
+     v    |
+   KICKED +---- join again in APPROVAL mode ----> PENDING
+
+   PENDING, APPROVED or KICKED ---- ban ----> BANNED  (final: join refused, 403 E018)
+```
 
 ## Real-time events summary
 
-Join, approve, reject, link and grid changes emit `grid:updated` `{ gridId }` to the grid room; deleting a grid
-emits `grid:deleted` `{ gridId }` (TB-09). Sockets are authenticated with the account token or the guest token,
+Join, approve, reject, kick, ban, link and grid changes emit `grid:updated` `{ gridId }` to the grid room; deleting a
+grid emits `grid:deleted` `{ gridId }` (TB-09). Kicking or banning a player also sends `grid:kicked` or `grid:banned`
+`{ gridId }` to the sockets of this player only, and removes these sockets from the room (TB-22). Sockets are authenticated with the account token or the guest token,
 and only users who can view a grid can join its room. See [NOTIFICATIONCENTER.md](../../NOTIFICATIONCENTER.md).

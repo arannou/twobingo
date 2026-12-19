@@ -50,6 +50,15 @@ describe('GridCard', () => {
     expect(wrapper.find('.play-button').exists()).toBe(false)
   })
 
+  it('shows a banned badge and no play nor edit button for a banned player (TB-22)', () => {
+    const wrapper = mountCard({ ...grid(false), creatorUsername: 'bob', participationStatus: 'BANNED' })
+
+    expect(wrapper.find('.banned-badge').exists()).toBe(true)
+    expect(wrapper.find('.kicked-badge').exists()).toBe(false)
+    expect(wrapper.find('.play-button').exists()).toBe(false)
+    expect(wrapper.find('.edit-button').exists()).toBe(false)
+  })
+
   it('shows the play button for an approved player', () => {
     const wrapper = mountCard({ ...grid(false), creatorUsername: 'bob', participationStatus: 'APPROVED' })
 
