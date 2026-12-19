@@ -11,9 +11,7 @@ A bug file contains:
 
 ## Open
 
-| Id | Title |
-|----|-------|
-| [TBBUG-013](./TBBUG-013_pseudo-unique-no-db-constraint.md) | Pseudo uniqueness has no database constraint |
+None.
 
 ## Fixed
 
@@ -31,3 +29,4 @@ A bug file contains:
 | [TBBUG-010](./done/TBBUG-010_archived-grid-can-be-edited.md) | An archived grid can be edited |
 | [TBBUG-011](./done/TBBUG-011_register-and-link-not-one-transaction.md) | Creating the account and linking the guest games are not one transaction |
 | [TBBUG-012](./done/TBBUG-012_cell-change-lost-during-toggle.md) | A change from another player can be lost during an optimistic toggle |
+| [TBBUG-013](./done/TBBUG-013_pseudo-unique-no-db-constraint.md) | Pseudo uniqueness has no database constraint |

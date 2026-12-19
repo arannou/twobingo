@@ -30,6 +30,8 @@ Navigating to this link displays a page where the invited user can either login,
 After login or register, the user opens the link again to join (decision of 2026-12-03).
 The suggested pseudo is the username (or the last pseudo of the anonymous player); it can be changed.
 If the pseudo is already used in the grid, the join is refused (409) and the player picks another one.
+The database also has a unique constraint on the pseudo (case ignored), so two players who send the same pseudo at
+the same moment cannot both be saved: the second one also gets 409 `E005-pseudo-used` (TBBUG-013).
 An archived grid cannot be joined (403), played or edited (409).
 Then, if the `joinMode` is open, the participation is directly approved and invited user is redirected to the grid player.
 If the `joinMode` is by approval, the screen displays the status of participation = PENDING. Until the approval, the
