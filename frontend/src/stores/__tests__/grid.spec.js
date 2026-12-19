@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
-import { useGridStore, isGridComplete } from '../grid'
+import { useGridStore, isGridComplete, isGridFull } from '../grid'
 import { twobingoApi } from '../../services/api'
 
 vi.mock('../../services/api', () => ({
@@ -498,5 +498,17 @@ describe('grid completion (TB-21)', () => {
 
     store.applyCellChange({ gridId: 1, cellId: 0, isChecked: false })
     expect(store.selectedGridComplete).toBe(false)
+  })
+})
+
+describe('grid with empty cells (decision 2026-12-19 #2)', () => {
+  const grid = (size, contents) => ({ size, cells: contents.map((content, i) => ({ id: i, position: i + 1, content })) })
+
+  it('is full only when size x size cells have a content', () => {
+    expect(isGridFull(grid(2, ['a', 'b', 'c', 'd']))).toBe(true)
+    expect(isGridFull(grid(2, ['a', 'b', 'c']))).toBe(false)
+    expect(isGridFull(grid(2, ['a', 'b', 'c', '  ']))).toBe(false)
+    expect(isGridFull(grid(2, ['a', 'b', 'c', null]))).toBe(false)
+    expect(isGridFull(null)).toBe(false)
   })
 })

@@ -3,7 +3,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useUserStore } from '../../stores/user'
-import { useGridStore, isGridComplete } from '../../stores/grid'
+import { useGridStore, isGridComplete, isGridFull } from '../../stores/grid'
 import { useNotificationStore } from '../../stores/notifications';
 import CellComponent from './CellComponent.vue'
 import GridParticipants from './GridParticipants.vue'
@@ -165,8 +165,11 @@ const isCreator = computed(() =>
 // TB-21: all the cells are checked, the players won together
 const isComplete = computed(() => isGridComplete(playedGrid.value))
 
-// archived grids stay visible but read-only
-const isReadonly = computed(() => !!playedGrid.value.isArchived)
+// a grid with empty cells cannot be played until the creator fills them (decision 2026-12-19 #2)
+const hasEmptyCells = computed(() => !!playedGrid.value.id && !isGridFull(playedGrid.value))
+
+// archived grids stay visible but read-only; same for a grid with empty cells
+const isReadonly = computed(() => !!playedGrid.value.isArchived || hasEmptyCells.value)
 
 const cellsByPosition = computed(() => {
   if (!playedGrid.value.cells) return {};
@@ -195,7 +198,8 @@ const onCellCheck = (cellIndex, isChecked) => {
     <div class="player">
       <h3>{{ playedGrid.name }}</h3>
       <p>{{ playedGrid.description }}</p>
-      <p v-if="isReadonly" class="banner info-message">{{ t('gridPlayer.archivedReadonly') }}</p>
+      <p v-if="playedGrid.isArchived" class="banner info-message">{{ t('gridPlayer.archivedReadonly') }}</p>
+      <p v-else-if="hasEmptyCells" class="banner info-message">{{ t('gridPlayer.emptyCells') }}</p>
       <p class="completed-status" role="status" aria-live="polite">
         <span v-if="isComplete" class="banner completed-message">{{ t('gridPlayer.completed') }}</span>
       </p>

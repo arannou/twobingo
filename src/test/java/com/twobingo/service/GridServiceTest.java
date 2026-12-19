@@ -392,6 +392,8 @@ class GridServiceTest {
     @Test
     void checkCell_updatesFlagAndNotifiesGridRoom() throws Exception {
         Grid grid = gridOwnedBy(user(1L));
+        grid.setSize(3);
+        stubFullGrid(3);
         Cell cell = new Cell("content");
         cell.setId(5L);
         cell.setGrid(grid);
@@ -409,6 +411,7 @@ class GridServiceTest {
     void checkCell_lastCell_notifiesGridCompleted() throws Exception {
         Grid grid = gridOwnedBy(user(1L));
         grid.setSize(3);
+        stubFullGrid(3);
         Cell cell = new Cell("content");
         cell.setId(5L);
         cell.setGrid(grid);
@@ -427,6 +430,7 @@ class GridServiceTest {
     void checkCell_notAllCellsChecked_doesNotNotifyCompleted() throws Exception {
         Grid grid = gridOwnedBy(user(1L));
         grid.setSize(3);
+        stubFullGrid(3);
         Cell cell = new Cell("content");
         cell.setId(5L);
         cell.setGrid(grid);
@@ -444,6 +448,7 @@ class GridServiceTest {
     void checkCell_uncheckOrCheckAgain_doesNotNotifyCompleted() throws Exception {
         Grid grid = gridOwnedBy(user(1L));
         grid.setSize(3);
+        stubFullGrid(3);
         Cell cell = new Cell("content");
         cell.setId(5L);
         cell.setGrid(grid);
@@ -468,6 +473,38 @@ class GridServiceTest {
         assertThat(gridService.isGridComplete(grid)).isFalse();
         assertThat(gridService.isGridComplete(grid)).isTrue();
         assertThat(gridService.isGridComplete(null)).isFalse();
+    }
+
+    @Test
+    void checkCell_gridWithEmptyCells_isRejected() {
+        Grid grid = gridOwnedBy(user(1L));
+        grid.setSize(3);
+        Cell cell = new Cell("content");
+        cell.setId(5L);
+        cell.setGrid(grid);
+        List<Cell> cells = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            cells.add(new Cell("c" + i));
+        }
+        cells.add(new Cell("  "));
+        when(cellRepository.findById(5L)).thenReturn(Optional.of(cell));
+        when(cellRepository.findByGrid_Id(10L)).thenReturn(cells);
+        when(participationService.isApprovedParticipant(grid, PLAYER)).thenReturn(true);
+
+        assertThatThrownBy(() -> gridService.checkCell(5L, true, PLAYER))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("empty cells");
+        verify(cellRepository, never()).save(any(Cell.class));
+        verifyNoInteractions(gridSyncService);
+    }
+
+    /** The grid 10 has size x size cells with a content. */
+    private void stubFullGrid(int size) {
+        List<Cell> cells = new ArrayList<>();
+        for (int i = 0; i < size * size; i++) {
+            cells.add(new Cell("c" + i));
+        }
+        when(cellRepository.findByGrid_Id(10L)).thenReturn(cells);
     }
 
     @Test

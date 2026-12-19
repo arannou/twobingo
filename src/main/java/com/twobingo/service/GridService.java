@@ -208,12 +208,13 @@ public class GridService {
     /**
      * Check or un-check a cell. Only approved participants of the grid can do it (TBBUG-003),
      * and archived grids are read-only.
+     * A grid with empty cells cannot be played (decision 2026-12-19 #2).
      * When this check makes the grid complete (see {@link #isGridComplete(Grid)}), the room also gets
      * {@code grid:completed} (TB-21).
      *
      * @throws NotFoundException  if the cell does not exist
      * @throws ForbiddenException     if the requester is not an approved participant
-     * @throws ConflictException  if the grid is archived
+     * @throws ConflictException  if the grid is archived, or has empty cells
      */
     public Cell checkCell(@NonNull Long cellId, Boolean checked, Requester requester)
             throws ForbiddenException, NotFoundException, ConflictException {
@@ -226,6 +227,9 @@ public class GridService {
         if (Boolean.TRUE.equals(grid.getIsArchived())) {
             throw new ConflictException(ErrorCode.GRID_READ_ONLY);
         }
+        if (!isGridFull(grid)) {
+            throw new ConflictException(ErrorCode.GRID_NOT_FULL);
+        }
         boolean wasChecked = Boolean.TRUE.equals(cell.getIsChecked());
         cell.setIsChecked(Boolean.TRUE.equals(checked));
         Cell saved = cellRepository.save(cell);
@@ -236,6 +240,21 @@ public class GridService {
             gridSyncService.notifyGridCompleted(grid.getId());
         }
         return saved;
+    }
+
+    /**
+     * A grid can be played only when all its size x size cells have a content (decision 2026-12-19 #2).
+     * The creator can still save a grid with empty cells, and fill them later.
+     */
+    public boolean isGridFull(Grid grid) {
+        if (grid == null || grid.getId() == null || grid.getSize() == null || grid.getSize() <= 0) {
+            return false;
+        }
+        long needed = (long) grid.getSize() * grid.getSize();
+        long filled = cellRepository.findByGrid_Id(grid.getId()).stream()
+                .filter(cell -> cell.getContent() != null && !cell.getContent().isBlank())
+                .count();
+        return filled >= needed;
     }
 
     /**

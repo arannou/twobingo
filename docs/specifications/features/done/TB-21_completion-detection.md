@@ -38,7 +38,8 @@ participant". It was changed to follow the functional details above (collective 
 # Implementation
 
 - Rule: the grid is complete when it has `size x size` checked cells (9 for 3x3, 16 for 4x4, 25 for 5x5).
-  A grid with less than `size x size` cells can never be complete (see
+  A grid with empty cells cannot be played at all: checking a cell answers 409 `E033-grid-not-full`, and the grid
+  page shows a message with read-only cells (decision 2026-12-19 #2, see
   [decisions-2026-12-19.md](../decisions/decisions-2026-12-19.md)).
 - Backend: `GridService.checkCell` counts the checked cells (`CellRepository.countByGrid_IdAndIsCheckedTrue`)
   when a cell goes from unchecked to checked. If the grid is now complete, `GridSyncService.notifyGridCompleted`
@@ -51,8 +52,10 @@ participant". It was changed to follow the functional details above (collective 
 
 # Tests
 
-- Backend: `GridServiceTest` (event on the last cell only, not on a second check or an un-check, rule per size),
+- Backend: `GridServiceTest` (event on the last cell only, not on a second check or an un-check, rule per size,
+  grid with empty cells refused),
   `GridSyncServiceTest` (`grid:completed` payload), `TwobingoControllerTest` (2x2 grid on H2: the event is sent once,
-  on the 4th check).
+  on the 4th check; a 3x3 grid with 2 cells answers `E033-grid-not-full`).
 - Frontend: `grid.spec.js` (`isGridComplete` for 3x3, 4x4, 5x5, missing cells; `selectedGridComplete` follows
-  `cell:changed`), `GridPlayer.spec.js` (`grid:completed` listener, win banner).
+  `cell:changed`; `isGridFull`), `GridPlayer.spec.js` (`grid:completed` listener, win banner, read-only grid with
+  empty cells).

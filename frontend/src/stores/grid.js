@@ -10,6 +10,14 @@ export const isGridComplete = (grid) => {
     return grid.cells.filter((cell) => cell?.isChecked).length >= size * size;
 };
 
+// a grid can be played only when all its size x size cells have a content (decision 2026-12-19 #2).
+// Same rule as GridService.isGridFull in the backend.
+export const isGridFull = (grid) => {
+    const size = parseInt(grid?.size);
+    if (!Array.isArray(grid?.cells) || !(size > 0)) return false;
+    return grid.cells.filter((cell) => cell?.content != null && String(cell.content).trim() !== '').length >= size * size;
+};
+
 export const useGridStore = defineStore('grid', () => {
     // State
     const grids = ref([]);

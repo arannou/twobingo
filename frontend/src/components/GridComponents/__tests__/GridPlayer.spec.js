@@ -119,7 +119,7 @@ describe('GridPlayer real-time sync', () => {
   })
 
   it('shows the win banner only when all the cells are checked (TB-21)', async () => {
-    const cells = (checked) => [1, 2, 3, 4].map((n) => ({ id: n, position: n, isChecked: n <= checked }))
+    const cells = (checked) => [1, 2, 3, 4].map((n) => ({ id: n, position: n, content: 'c' + n, isChecked: n <= checked }))
     const { wrapper, gridStore } = mountPlayer()
 
     gridStore.selectedGrid = { id: 1, size: 2, color: 'x', cells: cells(3) }
@@ -130,6 +130,21 @@ describe('GridPlayer real-time sync', () => {
     gridStore.selectedGrid = { id: 1, size: 2, color: 'x', cells: cells(4) }
     await nextTick()
     expect(wrapper.find('.completed-message').text()).toBe('gridPlayer.completed')
+  })
+
+  it('makes a grid with empty cells read-only, with a message (decision 2026-12-19 #2)', async () => {
+    const { wrapper, gridStore } = mountPlayer()
+    const cells = [1, 2, 3].map((n) => ({ id: n, position: n, content: 'c' + n, isChecked: false }))
+
+    gridStore.selectedGrid = { id: 1, size: 2, color: 'x', cells }
+    await nextTick()
+    expect(wrapper.text()).toContain('gridPlayer.emptyCells')
+    expect(wrapper.findAllComponents({ name: 'CellComponent' }).every((cell) => cell.props('readonly'))).toBe(true)
+
+    gridStore.selectedGrid = { id: 1, size: 2, color: 'x', cells: [...cells, { id: 4, position: 4, content: 'c4' }] }
+    await nextTick()
+    expect(wrapper.text()).not.toContain('gridPlayer.emptyCells')
+    expect(wrapper.findAllComponents({ name: 'CellComponent' }).some((cell) => cell.props('readonly'))).toBe(false)
   })
 
   it('joins again and resyncs the grid on reconnection', () => {
