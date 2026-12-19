@@ -14,6 +14,10 @@ Tests use the same changelog on H2.
 - `003-*`: `participation.guest_token` (TB-10).
 - `004-*`: drops the old `participation.is_approved` column, if it exists (decision 2026-12-14). It runs after the
   `002-*` backfill, so the old values are already copied to `status`.
+- `005-*`: hashes with BCrypt the passwords that are still in plain text (TB-14). The first versions of the application
+  saved passwords without hashing them. This is a Java change, `com.twobingo.db.HashPlainTextPasswords`: it does not
+  change a password that is already a BCrypt hash, and it logs only the number of hashed passwords.
+- `006-*`: `useraccount.last_login_at` (TB-15).
 
 ## Tables
 
@@ -33,8 +37,10 @@ Tests use the same changelog on H2.
 - `id` — primary key
 - `username` — user name
 - `avatarImagePath` — optional avatar path
-- `password` — hashed password
+- `password` — BCrypt hash of the password, never the plain text (TB-14)
 - `createdAt` — creation timestamp
+- `lastLoginAt` — date of the last successful login, `null` if the user never logged in (TB-15). Registration
+  does not set it. It will help to find inactive accounts (TB-16)
 ### Cell
 - `id` — primary key
 - `grid_id` — reference to the grid
