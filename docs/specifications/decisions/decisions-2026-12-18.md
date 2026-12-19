@@ -17,7 +17,19 @@
    `ParticipationService.joinGrid`)?
    Answer: let's change this and distinct two actions. Action 1: Kicking a player is only available in Approval mode. when kicked, a player can ask to re-join.
    Action 2: Banba player forever. this action is available in Open mode and in Approval. Add a New status for a player : 'BANNED', and document the flow.
+
+   **Applied:** kick (`PUT .../kick`) only works in `APPROVAL` mode (409 `E031-kick-needs-approval-mode` in `OPEN`
+   mode); a kicked player can ask again and goes back to `PENDING`. If the grid was switched to `OPEN` mode after the
+   kick, re-join follows the current mode (`APPROVED`). New ban (`PUT .../ban`, both modes, on `APPROVED`, `PENDING`
+   or `KICKED`): status `BANNED`, socket event `grid:banned`, re-join always refused with 403 `E018-player-removed`.
+   Flow and state table: [participation.md](../../technical/participation.md#moderation),
+   spec: [TB-22](../features/done/TB-22_kick-player.md).
+
 3. **Guest socket after account linking.** A socket opened with a guest token keeps the guest identity after the
    games are linked to an account. Kicking that player does not find this socket until it reconnects.
    Is this acceptable (rare case), or should linking also update the open sockets?
    Answer: this is acceptable, but mark this as a low priority risk for later reviews
+
+   **Applied:** added as a Low priority item in the new "Known risks" section of
+   [security.md](../../technical/security.md#known-risks) (linked from `ARCHITECTURE.md`, `participation.md` and
+   `NOTIFICATIONCENTER.md`). No code change.

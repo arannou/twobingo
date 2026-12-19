@@ -21,10 +21,11 @@ const isCreator = computed(() =>
   !!userStore.currentUser.username && props.grid.creatorUsername === userStore.currentUser.username
 )
 
-// a pending (or removed) player cannot open nor edit the grid until approved (TBBUG-008)
+// a pending, kicked or banned player cannot open nor edit the grid (TBBUG-008, TB-22)
 const isPending = computed(() => props.grid.participationStatus === 'PENDING')
 const isKicked = computed(() => props.grid.participationStatus === 'KICKED')
-const canPlay = computed(() => !isPending.value && !isKicked.value)
+const isBanned = computed(() => props.grid.participationStatus === 'BANNED')
+const canPlay = computed(() => !isPending.value && !isKicked.value && !isBanned.value)
 
 const canEdit = computed(() => !!userStore.currentUser.username && !props.grid.isArchived && canPlay.value)
 
@@ -102,7 +103,8 @@ const onClickPlay = () => {
     </div>
     <h3>{{ props.grid.name }} <span v-if="props.grid.isArchived" class="archived-badge">{{ t('gridCard.archived') }}</span>
       <span v-if="isPending" class="status-badge pending-badge">{{ t('gridCard.pending') }}</span>
-      <span v-if="isKicked" class="status-badge kicked-badge">{{ t('gridCard.kicked') }}</span></h3>
+      <span v-if="isKicked" class="status-badge kicked-badge">{{ t('gridCard.kicked') }}</span>
+      <span v-if="isBanned" class="status-badge banned-badge">{{ t('gridCard.banned') }}</span></h3>
     <p>{{ props.grid.description }}</p>
 
     <div class="icon-group">

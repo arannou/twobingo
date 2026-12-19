@@ -298,12 +298,21 @@ public class TwobingoController {
         return ResponseEntity.ok(participationService.approve(gridId, participationId, user).toResponseMap());
     }
 
-    // Kick an approved participant (creator only, TB-22): the player loses access to the grid at once
+    // Kick an approved participant (creator only, APPROVAL mode only, TB-22): the player loses access to
+    // the grid at once, and can ask to join again
     @PutMapping("/grids/{gridId}/participations/{participationId}/kick")
     public ResponseEntity<?> kickParticipation(@RequestHeader("Authorization") String token,
             @PathVariable Long gridId, @PathVariable Long participationId) throws TwobingoException {
         User user = getValidUserFromToken(token);
         return ResponseEntity.ok(participationService.kick(gridId, participationId, user).toResponseMap());
+    }
+
+    // Ban a participant (creator only, TB-22): the player loses access to the grid and can never join it again
+    @PutMapping("/grids/{gridId}/participations/{participationId}/ban")
+    public ResponseEntity<?> banParticipation(@RequestHeader("Authorization") String token,
+            @PathVariable Long gridId, @PathVariable Long participationId) throws TwobingoException {
+        User user = getValidUserFromToken(token);
+        return ResponseEntity.ok(participationService.ban(gridId, participationId, user).toResponseMap());
     }
 
     // Reject a pending participation (creator only)

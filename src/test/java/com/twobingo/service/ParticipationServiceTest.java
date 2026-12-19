@@ -1,6 +1,7 @@
 package com.twobingo.service;
 
 import com.twobingo.exceptions.ConflictException;
+import com.twobingo.exceptions.ErrorCode;
 import com.twobingo.exceptions.ForbiddenException;
 import com.twobingo.exceptions.NotFoundException;
 import com.twobingo.exceptions.ValidationException;
@@ -133,6 +134,36 @@ class ParticipationServiceTest {
     }
 
     @Test
+    void joinGrid_bannedUser_isAlwaysRefused() {
+        // TB-22: a banned player can never join again, in both join modes
+        User player = user(2L);
+        for (JoinMode mode : JoinMode.values()) {
+            Grid grid = grid(user(1L), mode);
+            when(gridRepository.findByShareURL("share-uuid")).thenReturn(Optional.of(grid));
+            when(participationRepository.findFirstByGridAndUseraccount(grid, player))
+                    .thenReturn(Optional.of(participation(3L, grid, player, ParticipationStatus.BANNED)));
+
+            assertThatThrownBy(() -> participationService.joinGrid("share-uuid", Requester.ofUser(player), "New"))
+                    .isInstanceOf(ForbiddenException.class)
+                    .extracting("errorCode").isEqualTo(ErrorCode.PLAYER_REMOVED);
+        }
+        verify(participationRepository, never()).save(any(Participation.class));
+        verifyNoInteractions(gridSyncService);
+    }
+
+    @Test
+    void joinGrid_bannedGuest_isRefused() {
+        Grid grid = grid(user(1L), JoinMode.OPEN);
+        Participation banned = guestParticipation(3L, grid, "Toto", "guest");
+        banned.setStatus(ParticipationStatus.BANNED);
+        when(gridRepository.findByShareURL("share-uuid")).thenReturn(Optional.of(grid));
+        when(participationRepository.findFirstByGridAndGuestToken(grid, "guest")).thenReturn(Optional.of(banned));
+
+        assertThatThrownBy(() -> participationService.joinGrid("share-uuid", Requester.ofGuest("guest"), "Toto"))
+                .extracting("errorCode").isEqualTo(ErrorCode.PLAYER_REMOVED);
+    }
+
+    @Test
     void joinGrid_kickedUser_onArchivedGrid_isForbidden() {
         Grid grid = grid(user(1L), JoinMode.OPEN);
         grid.setIsArchived(true);
@@ -149,7 +180,7 @@ class ParticipationServiceTest {
     void kick_byCreator_kicksAndRemovesThePlayerSockets() throws Exception {
         User creator = user(1L);
         User player = user(2L);
-        Grid grid = grid(creator, JoinMode.OPEN);
+        Grid grid = grid(creator, JoinMode.APPROVAL);
         when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
         when(participationRepository.findById(5L))
                 .thenReturn(Optional.of(participation(5L, grid, player, ParticipationStatus.APPROVED)));
@@ -159,14 +190,14 @@ class ParticipationServiceTest {
 
         assertThat(result.getStatus()).isEqualTo(ParticipationStatus.KICKED);
         org.mockito.InOrder inOrder = org.mockito.Mockito.inOrder(gridSyncService);
-        inOrder.verify(gridSyncService).removePlayerFromGrid(10L, Requester.ofUser(player));
+        inOrder.verify(gridSyncService).removePlayerFromGrid(10L, Requester.ofUser(player), GridSyncService.EVENT_GRID_KICKED);
         inOrder.verify(gridSyncService).notifyGridUpdated(10L);
     }
 
     @Test
     void kick_anonymousPlayer_removesTheSocketsOfTheGuestToken() throws Exception {
         User creator = user(1L);
-        Grid grid = grid(creator, JoinMode.OPEN);
+        Grid grid = grid(creator, JoinMode.APPROVAL);
         when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
         when(participationRepository.findById(5L))
                 .thenReturn(Optional.of(guestParticipation(5L, grid, "Toto", "guest")));
@@ -174,7 +205,7 @@ class ParticipationServiceTest {
 
         participationService.kick(10L, 5L, creator);
 
-        verify(gridSyncService).removePlayerFromGrid(10L, Requester.ofGuest("guest"));
+        verify(gridSyncService).removePlayerFromGrid(10L, Requester.ofGuest("guest"), GridSyncService.EVENT_GRID_KICKED);
     }
 
     @Test
@@ -206,14 +237,14 @@ class ParticipationServiceTest {
     @Test
     void kick_creatorParticipation_isConflict() {
         User creator = user(1L);
-        Grid grid = grid(creator, JoinMode.OPEN);
+        Grid grid = grid(creator, JoinMode.APPROVAL);
         when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
         when(participationRepository.findById(5L))
                 .thenReturn(Optional.of(participation(5L, grid, creator, ParticipationStatus.APPROVED)));
 
         assertThatThrownBy(() -> participationService.kick(10L, 5L, creator))
                 .isInstanceOf(ConflictException.class)
-                .extracting("errorCode").isEqualTo(com.twobingo.exceptions.ErrorCode.CREATOR_NOT_KICKABLE);
+                .extracting("errorCode").isEqualTo(ErrorCode.CREATOR_NOT_KICKABLE);
         verify(participationRepository, never()).save(any(Participation.class));
     }
 
@@ -229,11 +260,136 @@ class ParticipationServiceTest {
 
         assertThatThrownBy(() -> participationService.kick(10L, 5L, creator))
                 .isInstanceOf(ConflictException.class)
-                .extracting("errorCode").isEqualTo(com.twobingo.exceptions.ErrorCode.PARTICIPATION_NOT_APPROVED);
+                .extracting("errorCode").isEqualTo(ErrorCode.PARTICIPATION_NOT_APPROVED);
         assertThatThrownBy(() -> participationService.kick(10L, 6L, creator))
                 .isInstanceOf(ConflictException.class);
         verify(participationRepository, never()).save(any(Participation.class));
         verifyNoInteractions(gridSyncService);
+    }
+
+    @Test
+    void kick_inOpenMode_isConflict() {
+        // TB-22: in OPEN mode the creator must ban the player
+        User creator = user(1L);
+        Grid grid = grid(creator, JoinMode.OPEN);
+        when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
+        when(participationRepository.findById(5L))
+                .thenReturn(Optional.of(participation(5L, grid, user(2L), ParticipationStatus.APPROVED)));
+
+        assertThatThrownBy(() -> participationService.kick(10L, 5L, creator))
+                .isInstanceOf(ConflictException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.KICK_NEEDS_APPROVAL_MODE);
+        verify(participationRepository, never()).save(any(Participation.class));
+        verifyNoInteractions(gridSyncService);
+    }
+
+    // --- TB-22: ban ---
+
+    @Test
+    void ban_approvedPendingOrKickedParticipation_inBothModes_bansAndRemovesThePlayerSockets() throws Exception {
+        User creator = user(1L);
+        when(participationRepository.save(any(Participation.class))).thenAnswer(i -> i.getArgument(0));
+        long id = 5L;
+        for (JoinMode mode : JoinMode.values()) {
+            for (ParticipationStatus status : List.of(ParticipationStatus.APPROVED, ParticipationStatus.PENDING,
+                    ParticipationStatus.KICKED)) {
+                Grid grid = grid(creator, mode);
+                User player = user(id);
+                when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
+                when(participationRepository.findById(id))
+                        .thenReturn(Optional.of(participation(id, grid, player, status)));
+
+                Participation result = participationService.ban(10L, id, creator);
+
+                assertThat(result.getStatus()).isEqualTo(ParticipationStatus.BANNED);
+                org.mockito.InOrder inOrder = org.mockito.Mockito.inOrder(gridSyncService);
+                inOrder.verify(gridSyncService)
+                        .removePlayerFromGrid(10L, Requester.ofUser(player), GridSyncService.EVENT_GRID_BANNED);
+                inOrder.verify(gridSyncService).notifyGridUpdated(10L);
+                id++;
+            }
+        }
+    }
+
+    @Test
+    void ban_anonymousPlayer_removesTheSocketsOfTheGuestToken() throws Exception {
+        User creator = user(1L);
+        Grid grid = grid(creator, JoinMode.OPEN);
+        when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
+        when(participationRepository.findById(5L))
+                .thenReturn(Optional.of(guestParticipation(5L, grid, "Toto", "guest")));
+        when(participationRepository.save(any(Participation.class))).thenAnswer(i -> i.getArgument(0));
+
+        participationService.ban(10L, 5L, creator);
+
+        verify(gridSyncService).removePlayerFromGrid(10L, Requester.ofGuest("guest"), GridSyncService.EVENT_GRID_BANNED);
+    }
+
+    @Test
+    void ban_byNonCreator_isForbidden() {
+        Grid grid = grid(user(1L), JoinMode.OPEN);
+        when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
+
+        assertThatThrownBy(() -> participationService.ban(10L, 5L, user(2L)))
+                .isInstanceOf(ForbiddenException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.CREATOR_ONLY);
+        verify(participationRepository, never()).save(any(Participation.class));
+        verifyNoInteractions(gridSyncService);
+    }
+
+    @Test
+    void ban_unknownGridOrParticipation_isNotFound() {
+        User creator = user(1L);
+        when(gridRepository.findById(99L)).thenReturn(Optional.empty());
+        when(gridRepository.findById(10L)).thenReturn(Optional.of(grid(creator, JoinMode.OPEN)));
+        when(participationRepository.findById(5L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> participationService.ban(99L, 5L, creator))
+                .extracting("errorCode").isEqualTo(ErrorCode.GRID_NOT_FOUND);
+        assertThatThrownBy(() -> participationService.ban(10L, 5L, creator))
+                .extracting("errorCode").isEqualTo(ErrorCode.PARTICIPATION_NOT_FOUND);
+        verifyNoInteractions(gridSyncService);
+    }
+
+    @Test
+    void ban_creatorParticipation_isConflict() {
+        User creator = user(1L);
+        Grid grid = grid(creator, JoinMode.OPEN);
+        when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
+        when(participationRepository.findById(5L))
+                .thenReturn(Optional.of(participation(5L, grid, creator, ParticipationStatus.APPROVED)));
+
+        assertThatThrownBy(() -> participationService.ban(10L, 5L, creator))
+                .isInstanceOf(ConflictException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.CREATOR_NOT_KICKABLE);
+        verify(participationRepository, never()).save(any(Participation.class));
+    }
+
+    @Test
+    void ban_bannedParticipation_isConflict() {
+        User creator = user(1L);
+        Grid grid = grid(creator, JoinMode.OPEN);
+        when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
+        when(participationRepository.findById(5L))
+                .thenReturn(Optional.of(participation(5L, grid, user(2L), ParticipationStatus.BANNED)));
+
+        assertThatThrownBy(() -> participationService.ban(10L, 5L, creator))
+                .isInstanceOf(ConflictException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.PARTICIPATION_ALREADY_BANNED);
+        verify(participationRepository, never()).save(any(Participation.class));
+        verifyNoInteractions(gridSyncService);
+    }
+
+    @Test
+    void kick_bannedParticipation_isConflict() {
+        User creator = user(1L);
+        Grid grid = grid(creator, JoinMode.APPROVAL);
+        when(gridRepository.findById(10L)).thenReturn(Optional.of(grid));
+        when(participationRepository.findById(5L))
+                .thenReturn(Optional.of(participation(5L, grid, user(2L), ParticipationStatus.BANNED)));
+
+        assertThatThrownBy(() -> participationService.kick(10L, 5L, creator))
+                .extracting("errorCode").isEqualTo(ErrorCode.PARTICIPATION_NOT_APPROVED);
     }
 
     @Test

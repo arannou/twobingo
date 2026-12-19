@@ -236,7 +236,7 @@ class GridSyncServiceTest {
         when(otherClient.get(GridSyncService.SOCKET_REQUESTER_KEY)).thenReturn(Requester.ofUser(user(3L)));
         when(anonymousClient.get(GridSyncService.SOCKET_REQUESTER_KEY)).thenReturn(Requester.ofGuest("guest"));
 
-        int removed = gridSyncService.removePlayerFromGrid(7L, Requester.ofUser(user(2L)));
+        int removed = gridSyncService.removePlayerFromGrid(7L, Requester.ofUser(user(2L)), GridSyncService.EVENT_GRID_KICKED);
 
         assertThat(removed).isEqualTo(1);
         verify(client).sendEvent("grid:kicked", Map.of("gridId", 7L));
@@ -252,7 +252,9 @@ class GridSyncServiceTest {
         when(roomOperations.getClients()).thenReturn(List.of(client));
         when(client.get(GridSyncService.SOCKET_REQUESTER_KEY)).thenReturn(Requester.ofGuest("guest"));
 
-        assertThat(gridSyncService.removePlayerFromGrid(7L, Requester.ofGuest("guest"))).isEqualTo(1);
+        assertThat(gridSyncService.removePlayerFromGrid(7L, Requester.ofGuest("guest"), GridSyncService.EVENT_GRID_BANNED)).isEqualTo(1);
+        // a banned player gets grid:banned instead of grid:kicked
+        verify(client).sendEvent("grid:banned", Map.of("gridId", 7L));
         verify(client).leaveRoom("grid:7");
     }
 
@@ -260,16 +262,16 @@ class GridSyncServiceTest {
     void removePlayerFromGrid_neverFailsTheCaller() {
         when(socketIOServer.getRoomOperations("grid:7")).thenThrow(new IllegalStateException("socket down"));
 
-        assertThatCode(() -> gridSyncService.removePlayerFromGrid(7L, Requester.ofGuest("guest")))
+        assertThatCode(() -> gridSyncService.removePlayerFromGrid(7L, Requester.ofGuest("guest"), GridSyncService.EVENT_GRID_BANNED))
                 .doesNotThrowAnyException();
-        assertThat(gridSyncService.removePlayerFromGrid(null, Requester.ofGuest("guest"))).isZero();
-        assertThat(gridSyncService.removePlayerFromGrid(7L, null)).isZero();
+        assertThat(gridSyncService.removePlayerFromGrid(null, Requester.ofGuest("guest"), GridSyncService.EVENT_GRID_KICKED)).isZero();
+        assertThat(gridSyncService.removePlayerFromGrid(7L, null, GridSyncService.EVENT_GRID_KICKED)).isZero();
     }
 
     @Test
     void removePlayerFromGrid_withoutServer_removesNothing() {
         GridSyncService withoutServer = new GridSyncService(new SocketService(), gridRepository);
 
-        assertThat(withoutServer.removePlayerFromGrid(7L, Requester.ofGuest("guest"))).isZero();
+        assertThat(withoutServer.removePlayerFromGrid(7L, Requester.ofGuest("guest"), GridSyncService.EVENT_GRID_BANNED)).isZero();
     }
 }

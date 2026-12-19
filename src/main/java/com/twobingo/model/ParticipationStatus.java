@@ -6,5 +6,6 @@ package com.twobingo.model;
 public enum ParticipationStatus {
     PENDING,
     APPROVED,
-    KICKED
+    KICKED,
+    BANNED
 }

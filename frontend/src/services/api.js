@@ -199,10 +199,16 @@ export const twobingoApi = {
             'Failed to approve participant');
     },
 
-    // creator-only: kick (remove) an approved participant (TB-22)
+    // creator-only: kick (remove) an approved participant, APPROVAL mode only (TB-22)
     async kickParticipation(gridId, participationId) {
         return authFetch(`/grids/${gridId}/participations/${participationId}/kick`, 'PUT', undefined,
             'Failed to remove participant');
+    },
+
+    // creator-only: ban a participant forever, in both join modes (TB-22)
+    async banParticipation(gridId, participationId) {
+        return authFetch(`/grids/${gridId}/participations/${participationId}/ban`, 'PUT', undefined,
+            'Failed to ban participant');
     },
 
     // creator-only: reject a pending participation

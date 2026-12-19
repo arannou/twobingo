@@ -19,8 +19,8 @@ import java.util.Map;
  * the room {@code grid:{gridId}}. Grid changes are emitted to that room only:
  * {@code cell:changed} with {@code { gridId, cellId, isChecked }} and {@code grid:updated} with
  * {@code { gridId }}, {@code grid:deleted} with {@code { gridId }}. Clients resync after a reconnection by re-joining and refetching via REST.
- * When a player is kicked (TB-22), only their own sockets receive {@code grid:kicked} with {@code { gridId }},
- * and these sockets leave the room.
+ * When a player is kicked or banned (TB-22), only their own sockets receive {@code grid:kicked} or
+ * {@code grid:banned} with {@code { gridId }}, and these sockets leave the room.
  */
 @Service
 public class GridSyncService {
@@ -31,6 +31,7 @@ public class GridSyncService {
     public static final String EVENT_GRID_UPDATED = "grid:updated";
     public static final String EVENT_GRID_DELETED = "grid:deleted";
     public static final String EVENT_GRID_KICKED = "grid:kicked";
+    public static final String EVENT_GRID_BANNED = "grid:banned";
 
     /** Key of the {@link Requester} stored on each authenticated socket (see GridSocketEventHandler). */
     public static final String SOCKET_REQUESTER_KEY = "requester";
@@ -116,14 +117,16 @@ public class GridSyncService {
     }
 
     /**
-     * A player was kicked from the grid (TB-22): tell their sockets with {@code grid:kicked}, then remove
-     * these sockets from the grid room, so that they receive no more events of this grid.
+     * A player was kicked or banned from the grid (TB-22): tell their sockets with the given event
+     * ({@link #EVENT_GRID_KICKED} or {@link #EVENT_GRID_BANNED}), then remove these sockets from the grid room,
+     * so that they receive no more events of this grid.
      * A socket is found by the requester stored on it (same user id, or same guest token).
+     * The event is sent at once (not after the commit): the callers (kick, ban) are not transactional.
      *
      * @return the number of sockets removed from the room
      */
-    public int removePlayerFromGrid(Long gridId, Requester player) {
-        if (gridId == null || player == null) {
+    public int removePlayerFromGrid(Long gridId, Requester player, String event) {
+        if (gridId == null || player == null || event == null) {
             return 0;
         }
         String room = roomName(gridId);
@@ -134,15 +137,15 @@ public class GridSyncService {
         try {
             for (SocketIOClient client : socketService.getRoomClients(room)) {
                 if (client.get(SOCKET_REQUESTER_KEY) instanceof Requester requester && requester.isSamePlayer(player)) {
-                    client.sendEvent(EVENT_GRID_KICKED, data);
+                    client.sendEvent(event, data);
                     client.leaveRoom(room);
                     removed++;
                 }
             }
         } catch (RuntimeException e) {
-            logger.warn("Failed to remove the sockets of a kicked player from grid {}", gridId, e);
+            logger.warn("Failed to remove the sockets of a player from grid {} ({})", gridId, event, e);
         }
-        logger.info("{} socket(s) of a kicked player removed from room {}", removed, room);
+        logger.info("{} socket(s) of a player removed from room {} ({})", removed, room, event);
         return removed;
     }
 

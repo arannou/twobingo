@@ -29,6 +29,8 @@ src/
 Errors are sent to the clients as `{ "code": "E005-pseudo-used", "message": "..." }` and translated by the
 frontend: see [error-codes.md](error-codes.md).
 
+Security rules and the list of accepted known risks: see [security.md](security.md#known-risks).
+
 ## Technology Stack
 
 - Java 25

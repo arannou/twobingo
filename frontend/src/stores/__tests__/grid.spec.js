@@ -18,6 +18,7 @@ vi.mock('../../services/api', () => ({
     approveParticipation: vi.fn(),
     rejectParticipation: vi.fn(),
     kickParticipation: vi.fn(),
+    banParticipation: vi.fn(),
   },
 }))
 
@@ -234,6 +235,23 @@ describe('grid store', () => {
       twobingoApi.kickParticipation.mockRejectedValue(new Error('Only the creator of the grid can do this.'))
 
       await expect(store.kickParticipation(1, 7)).rejects.toThrow('Only the creator')
+      expect(twobingoApi.getParticipations).not.toHaveBeenCalled()
+    })
+
+    it('refreshes the list after banning a participant (TB-22)', async () => {
+      twobingoApi.banParticipation.mockResolvedValue({ id: 7, status: 'BANNED' })
+      twobingoApi.getParticipations.mockResolvedValue({ approved: [{ id: 1 }], pending: [] })
+
+      await store.banParticipation(1, 7)
+
+      expect(twobingoApi.banParticipation).toHaveBeenCalledWith(1, 7)
+      expect(store.participations.approved).toEqual([{ id: 1 }])
+    })
+
+    it('throws when the ban fails', async () => {
+      twobingoApi.banParticipation.mockRejectedValue(new Error('This player is already banned.'))
+
+      await expect(store.banParticipation(1, 7)).rejects.toThrow('already banned')
       expect(twobingoApi.getParticipations).not.toHaveBeenCalled()
     })
   })

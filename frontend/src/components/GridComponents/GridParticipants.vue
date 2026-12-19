@@ -38,20 +38,23 @@ const load = async () => {
   }
 }
 
-// the creator can kick every approved participant except themselves (TB-22)
-const canKick = (participant) => props.isCreator && !participant.creator
+// TB-22: the creator can kick (remove) an approved participant only in APPROVAL mode: in OPEN mode the
+// player could join again at once. The creator can ban a participant in both modes. Never themselves.
+const canKick = (participant) => props.isCreator && props.joinMode === 'APPROVAL' && !participant.creator
+const canBan = (participant) => props.isCreator && !participant.creator
+
+const storeActions = {
+  approve: (participationId) => gridStore.approveParticipation(props.gridId, participationId),
+  reject: (participationId) => gridStore.rejectParticipation(props.gridId, participationId),
+  kick: (participationId) => gridStore.kickParticipation(props.gridId, participationId),
+  ban: (participationId) => gridStore.banParticipation(props.gridId, participationId),
+}
 
 const moderate = async (participationId, action) => {
   error.value = null
   busyId.value = participationId
   try {
-    if (action === 'approve') {
-      await gridStore.approveParticipation(props.gridId, participationId)
-    } else if (action === 'kick') {
-      await gridStore.kickParticipation(props.gridId, participationId)
-    } else {
-      await gridStore.rejectParticipation(props.gridId, participationId)
-    }
+    await storeActions[action](participationId)
   } catch (err) {
     error.value = err.message
   } finally {
@@ -59,13 +62,19 @@ const moderate = async (participationId, action) => {
   }
 }
 
-// id of the participant whose removal waits for the confirmation of the creator
-const confirmKickId = ref(null)
+// the kick or ban that waits for the confirmation of the creator: { id, action } or null
+const confirmation = ref(null)
 
-const confirmKick = async () => {
-  const participationId = confirmKickId.value
-  confirmKickId.value = null
-  await moderate(participationId, 'kick')
+const isConfirming = (participant) => confirmation.value !== null && confirmation.value.id === participant.id
+
+const askConfirmation = (participant, action) => {
+  confirmation.value = { id: participant.id, action }
+}
+
+const confirm = async () => {
+  const { id, action } = confirmation.value
+  confirmation.value = null
+  await moderate(id, action)
 }
 
 watch(() => props.gridId, load, { immediate: true })
@@ -100,12 +109,16 @@ onBeforeUnmount(() => {
         <span class="participant-color" :style="{ backgroundColor: participant.color || 'var(--text)' }"></span>
         <span class="participant-pseudo">{{ participant.pseudo }}</span>
         <span v-if="participant.creator" class="participant-creator">({{ t('gridPlayer.creator') }})</span>
-        <button v-if="canKick(participant) && confirmKickId !== participant.id" class="small kick-button"
-          :disabled="busyId === participant.id" @click="confirmKickId = participant.id">{{ t('verb.kick') }}</button>
-        <span v-if="confirmKickId === participant.id" class="confirm-kick">
-          {{ t('gridPlayer.kickConfirm', { pseudo: participant.pseudo }) }}
-          <button class="small confirm-kick-yes" @click="confirmKick()">{{ t('answer.yes') }}</button>
-          <button class="small confirm-kick-no" @click="confirmKickId = null">{{ t('answer.no') }}</button>
+        <template v-if="!isConfirming(participant)">
+          <button v-if="canKick(participant)" class="small kick-button"
+            :disabled="busyId === participant.id" @click="askConfirmation(participant, 'kick')">{{ t('verb.kick') }}</button>
+          <button v-if="canBan(participant)" class="small ban-button"
+            :disabled="busyId === participant.id" @click="askConfirmation(participant, 'ban')">{{ t('verb.ban') }}</button>
+        </template>
+        <span v-else :class="['confirm', 'confirm-' + confirmation.action]">
+          {{ t(`gridPlayer.${confirmation.action}Confirm`, { pseudo: participant.pseudo }) }}
+          <button class="small confirm-yes" @click="confirm()">{{ t('answer.yes') }}</button>
+          <button class="small confirm-no" @click="confirmation = null">{{ t('answer.no') }}</button>
         </span>
       </li>
     </ul>
@@ -121,6 +134,13 @@ onBeforeUnmount(() => {
             @click="moderate(participant.id, 'approve')">{{ t('verb.approve') }}</button>
           <button class="small" :disabled="busyId === participant.id"
             @click="moderate(participant.id, 'reject')">{{ t('verb.reject') }}</button>
+          <button v-if="canBan(participant) && !isConfirming(participant)" class="small ban-button"
+            :disabled="busyId === participant.id" @click="askConfirmation(participant, 'ban')">{{ t('verb.ban') }}</button>
+          <span v-if="isConfirming(participant)" class="confirm confirm-ban">
+            {{ t('gridPlayer.banConfirm', { pseudo: participant.pseudo }) }}
+            <button class="small confirm-yes" @click="confirm()">{{ t('answer.yes') }}</button>
+            <button class="small confirm-no" @click="confirmation = null">{{ t('answer.no') }}</button>
+          </span>
         </li>
       </ul>
       <p v-else>{{ t('gridPlayer.noPendingParticipants') }}</p>
