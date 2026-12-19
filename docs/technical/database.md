@@ -18,6 +18,7 @@ Tests use the same changelog on H2.
   saved passwords without hashing them. This is a Java change, `com.twobingo.db.HashPlainTextPasswords`: it does not
   change a password that is already a BCrypt hash, and it logs only the number of hashed passwords.
 - `006-*`: `useraccount.last_login_at` (TB-15).
+- `007-*`: `participation.pseudo_key` and the unique constraint `uk_participation_grid_pseudo_key` (TBBUG-013).
 
 ## Tables
 
@@ -52,6 +53,10 @@ Tests use the same changelog on H2.
 - `grid` — grid reference
 - `user` — user reference
 - `pseudo` — participant pseudonym
+- `pseudo_key` — `lower(trim(pseudo))`, set by the entity before each insert and update. Unique with `grid_id`
+  (`uk_participation_grid_pseudo_key`): a pseudo is used only once in a grid, case ignored. H2 has no index on an
+  expression, so the key is a normal column. Old duplicates found by the migration keep their pseudo, but their key
+  becomes `<key>#<id>` (only the oldest keeps the plain key).
 - `color` — participant color
 - `status` — `PENDING` | `APPROVED` | `KICKED` | `BANNED`, stored as text in a `VARCHAR(20)` column, no database
   constraint on the values (see [participation.md](./participation.md#moderation) for the transitions; replaces the former `isApproved` boolean; the old

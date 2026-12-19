@@ -18,6 +18,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.util.List;
 import java.util.Map;
@@ -622,11 +623,52 @@ class ParticipationServiceTest {
     void joinGrid_pseudoAlreadyUsedInGrid_isConflict() {
         Grid grid = grid(user(1L), JoinMode.OPEN);
         when(gridRepository.findByShareURL("share-uuid")).thenReturn(Optional.of(grid));
-        when(participationRepository.existsByGridAndPseudoIgnoreCase(grid, "user1")).thenReturn(true);
+        when(participationRepository.existsByGridAndPseudoKey(grid, "user1")).thenReturn(true);
 
         assertThatThrownBy(() -> participationService.joinGrid("share-uuid", null, "user1"))
                 .isInstanceOf(ConflictException.class);
         verify(participationRepository, never()).save(any(Participation.class));
+    }
+
+    @Test
+    void joinGrid_pseudoIsCheckedWithItsKey() {
+        Grid grid = grid(user(1L), JoinMode.OPEN);
+        when(gridRepository.findByShareURL("share-uuid")).thenReturn(Optional.of(grid));
+        when(participationRepository.existsByGridAndPseudoKey(grid, "toto")).thenReturn(true);
+
+        assertThatThrownBy(() -> participationService.joinGrid("share-uuid", null, "  ToTo "))
+                .isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void joinGrid_pseudoTakenAtTheSameMoment_isConflict() {
+        // TBBUG-013: the check passes, but another player saved the same pseudo just before
+        Grid grid = grid(user(1L), JoinMode.OPEN);
+        when(gridRepository.findByShareURL("share-uuid")).thenReturn(Optional.of(grid));
+        when(participationRepository.save(any(Participation.class))).thenThrow(new DataIntegrityViolationException(
+                "Unique index or primary key violation: \"PUBLIC.UK_PARTICIPATION_GRID_PSEUDO_KEY\""));
+
+        assertThatThrownBy(() -> participationService.joinGrid("share-uuid", null, "Toto"))
+                .isInstanceOf(ConflictException.class)
+                .satisfies(e -> assertThat(((ConflictException) e).getErrorCode()).isEqualTo(ErrorCode.PSEUDO_USED));
+        verifyNoInteractions(gridSyncService);
+    }
+
+    @Test
+    void joinGrid_otherDatabaseError_isNotHidden() {
+        Grid grid = grid(user(1L), JoinMode.OPEN);
+        when(gridRepository.findByShareURL("share-uuid")).thenReturn(Optional.of(grid));
+        when(participationRepository.save(any(Participation.class)))
+                .thenThrow(new DataIntegrityViolationException("FK_PARTICIPATION_GRID"));
+
+        assertThatThrownBy(() -> participationService.joinGrid("share-uuid", null, "Toto"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void toPseudoKey_isTrimmedLowerCase() {
+        assertThat(Participation.toPseudoKey("  ToTo ")).isEqualTo("toto");
+        assertThat(Participation.toPseudoKey(null)).isNull();
     }
 
     @Test

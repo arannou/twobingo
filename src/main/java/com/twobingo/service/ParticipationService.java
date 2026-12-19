@@ -3,6 +3,7 @@ package com.twobingo.service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
 
@@ -21,6 +22,7 @@ import com.twobingo.repository.ParticipationRepository;
 
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -33,6 +35,9 @@ public class ParticipationService {
 
     /** Same as the length of the participation.pseudo column. */
     static final int MAX_PSEUDO_LENGTH = 100;
+
+    /** Unique constraint on (grid_id, pseudo_key), see changeset 007 (TBBUG-013). */
+    static final String PSEUDO_UNIQUE_CONSTRAINT = "uk_participation_grid_pseudo_key";
 
     /** Colors assigned in turn to the participants of a grid. */
     static final List<String> PARTICIPANT_COLORS = List.of(
@@ -174,7 +179,7 @@ public class ParticipationService {
             throw new ValidationException(ErrorCode.PSEUDO_TOO_LONG,
                     "Pseudo cannot be longer than " + MAX_PSEUDO_LENGTH + " characters");
         }
-        if (participationRepository.existsByGridAndPseudoIgnoreCase(grid, finalPseudo)) {
+        if (participationRepository.existsByGridAndPseudoKey(grid, Participation.toPseudoKey(finalPseudo))) {
             throw new ConflictException(ErrorCode.PSEUDO_USED);
         }
 
@@ -186,7 +191,21 @@ public class ParticipationService {
             participation = new Participation(grid, finalPseudo, status);
             participation.setGuestToken(requester != null ? requester.guestToken() : UUID.randomUUID().toString());
         }
-        return createParticipation(participation);
+        try {
+            return createParticipation(participation);
+        } catch (DataIntegrityViolationException e) {
+            // another player took the same pseudo between the check above and the insert (TBBUG-013)
+            if (isPseudoUniqueViolation(e)) {
+                logger.info("Pseudo '{}' was taken at the same moment in grid {}", finalPseudo, grid.getId());
+                throw new ConflictException(ErrorCode.PSEUDO_USED);
+            }
+            throw e;
+        }
+    }
+
+    private static boolean isPseudoUniqueViolation(DataIntegrityViolationException e) {
+        String message = e.getMostSpecificCause().getMessage();
+        return message != null && message.toLowerCase(Locale.ROOT).contains(PSEUDO_UNIQUE_CONSTRAINT);
     }
 
     /**
