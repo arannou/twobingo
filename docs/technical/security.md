@@ -37,10 +37,16 @@ agentic coding assistant.
 
 ## Transport & configuration
 
-- CORS must be restricted to known frontend origins in production (see
-  [NOTIFICATIONCENTER.md](../../NOTIFICATIONCENTER.md) current `*` configuration, to be tightened).
+- CORS is restricted to known frontend origins (TB-19). The list is the property `twobingo.cors.allowed-origins`
+  (environment variable `TWOBINGO_CORS_ALLOWED_ORIGINS`, comma separated, exact origins, the default is the local
+  development origins). A wildcard `*` stops the application at startup. `config/AllowedOrigins` reads the list:
+  - REST: `SecurityConfig.corsConfigurationSource` allows only these origins. A request (or preflight) with
+    another `Origin` header answers 403. The controllers have no `@CrossOrigin` any more.
+  - Socket.io: `SocketIOConfig.originCheck` refuses the handshake when the `Origin` header is not in the list.
+  - A request without an `Origin` header (not a browser page of another site) is not affected.
 - Secrets (DB credentials, future JWT secrets) must be externalized via environment variables, never
-  committed to the repository (see [deployment.md](./deployment.md)).
+  committed to the repository (see [deployment.md](./deployment.md)). The datasource reads `DB_URL`,
+  `DB_USERNAME` and `DB_PASSWORD`; the values in `application.properties` are only defaults for local development.
 
 ## Known risks
 
