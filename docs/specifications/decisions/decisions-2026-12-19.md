@@ -33,3 +33,6 @@ Checks:
 3. **TB-23 acceptance criteria.** TB-23 ("Fix found bugs") has the acceptance criteria of TB-11 (accessibility
    audit, keyboard navigation). All the bugs of the last review (2026-12-14) and of `docs/bugs` are fixed. Is TB-23
    done, or should the accessibility work (TB-11) be done under TB-23?
+   Answer: TB-23 can be considered done, another recipe will cover future work.
+
+   **Applied:** TB-23 moved to `features/done/` with a "Result" section. The accessibility work stays in TB-11.
