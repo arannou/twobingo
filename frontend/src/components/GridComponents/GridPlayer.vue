@@ -3,7 +3,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useUserStore } from '../../stores/user'
-import { useGridStore } from '../../stores/grid'
+import { useGridStore, isGridComplete, isGridFull } from '../../stores/grid'
 import { useNotificationStore } from '../../stores/notifications';
 import CellComponent from './CellComponent.vue'
 import GridParticipants from './GridParticipants.vue'
@@ -109,6 +109,13 @@ const leaveRemovedGrid = (event, messageKey) => {
 const onGridKicked = (event) => leaveRemovedGrid(event, 'gridPlayer.kicked')
 const onGridBanned = (event) => leaveRemovedGrid(event, 'gridPlayer.banned')
 
+// all the cells are checked (TB-21): the banner follows the cells, so resync them in case an event was missed
+const onGridCompleted = (event) => {
+  if (event && roomGridId !== null && String(event.gridId) === String(roomGridId)) {
+    gridStore.refreshGrid(roomGridId)
+  }
+}
+
 // first connection or reconnection: join the room again and resync over REST
 const onSocketConnect = () => {
   if (roomGridId === null) return
@@ -122,6 +129,7 @@ onMounted(() => {
   notificationStore.onEvent('grid:deleted', onGridDeleted)
   notificationStore.onEvent('grid:kicked', onGridKicked)
   notificationStore.onEvent('grid:banned', onGridBanned)
+  notificationStore.onEvent('grid:completed', onGridCompleted)
   notificationStore.onEvent('connect', onSocketConnect)
   if (routeGridId.value) {
     enterRoom(routeGridId.value)
@@ -146,6 +154,7 @@ onBeforeUnmount(() => {
   notificationStore.offEvent('grid:deleted', onGridDeleted)
   notificationStore.offEvent('grid:kicked', onGridKicked)
   notificationStore.offEvent('grid:banned', onGridBanned)
+  notificationStore.offEvent('grid:completed', onGridCompleted)
   notificationStore.offEvent('connect', onSocketConnect)
 })
 
@@ -153,8 +162,14 @@ const isCreator = computed(() =>
   !!userStore.currentUser.username && playedGrid.value.creatorUsername === userStore.currentUser.username
 )
 
-// archived grids stay visible but read-only
-const isReadonly = computed(() => !!playedGrid.value.isArchived)
+// TB-21: all the cells are checked, the players won together
+const isComplete = computed(() => isGridComplete(playedGrid.value))
+
+// a grid with empty cells cannot be played until the creator fills them (decision 2026-12-19 #2)
+const hasEmptyCells = computed(() => !!playedGrid.value.id && !isGridFull(playedGrid.value))
+
+// archived grids stay visible but read-only; same for a grid with empty cells
+const isReadonly = computed(() => !!playedGrid.value.isArchived || hasEmptyCells.value)
 
 const cellsByPosition = computed(() => {
   if (!playedGrid.value.cells) return {};
@@ -183,7 +198,11 @@ const onCellCheck = (cellIndex, isChecked) => {
     <div class="player">
       <h3>{{ playedGrid.name }}</h3>
       <p>{{ playedGrid.description }}</p>
-      <p v-if="isReadonly" class="banner info-message">{{ t('gridPlayer.archivedReadonly') }}</p>
+      <p v-if="playedGrid.isArchived" class="banner info-message">{{ t('gridPlayer.archivedReadonly') }}</p>
+      <p v-else-if="hasEmptyCells" class="banner info-message">{{ t('gridPlayer.emptyCells') }}</p>
+      <p class="completed-status" role="status" aria-live="polite">
+        <span v-if="isComplete" class="banner completed-message">{{ t('gridPlayer.completed') }}</span>
+      </p>
       <div class="grid-preview" :class="'theme-' +playedGrid.theme" >
         <div class="grid-container" :class="'size-' +playedGrid.size + ' color-' + playedGrid.gridColor.name.toLowerCase().replace(/\s/g, '-')">
         <div v-for="n in parseInt(playedGrid.size)*parseInt(playedGrid.size)" :key="'row-' + n" class="grid-cell">
@@ -220,6 +239,18 @@ const onCellCheck = (cellIndex, isChecked) => {
     .player {
         flex-grow: 2;
     }
+
+  .completed-status {
+    margin: 0;
+  }
+
+  .completed-message {
+    display: block;
+    background-color: var(--accent-bg);
+    border: 1px solid var(--accent-border);
+    color: var(--text-h);
+    font-weight: bold;
+  }
 
 }
 

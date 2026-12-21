@@ -2,6 +2,22 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { twobingoApi } from '../services/api';
 
+// TB-21: the players win together when all the cells are checked, that is size x size checked cells
+// (9 for a 3x3 grid). Same rule as GridService.isGridComplete in the backend.
+export const isGridComplete = (grid) => {
+    const size = parseInt(grid?.size);
+    if (!Array.isArray(grid?.cells) || !(size > 0)) return false;
+    return grid.cells.filter((cell) => cell?.isChecked).length >= size * size;
+};
+
+// a grid can be played only when all its size x size cells have a content (decision 2026-12-19 #2).
+// Same rule as GridService.isGridFull in the backend.
+export const isGridFull = (grid) => {
+    const size = parseInt(grid?.size);
+    if (!Array.isArray(grid?.cells) || !(size > 0)) return false;
+    return grid.cells.filter((cell) => cell?.content != null && String(cell.content).trim() !== '').length >= size * size;
+};
+
 export const useGridStore = defineStore('grid', () => {
     // State
     const grids = ref([]);
@@ -224,6 +240,8 @@ export const useGridStore = defineStore('grid', () => {
         }
     };
 
+    const selectedGridComplete = computed(() => isGridComplete(selectedGrid.value));
+
     // 'grid:deleted' event: forget the grid everywhere
     const removeDeletedGrid = (gridId) => {
         grids.value = grids.value.filter((grid) => String(grid.id) !== String(gridId));
@@ -346,6 +364,7 @@ export const useGridStore = defineStore('grid', () => {
         infoMessage,
 
         // Computed
+        selectedGridComplete,
 
         // Actions
         updateCellContent,

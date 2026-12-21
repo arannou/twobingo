@@ -18,7 +18,8 @@ import java.util.Map;
  * Clients emit {@code grid:join} / {@code grid:leave} with {@code { gridId }} to enter or leave
  * the room {@code grid:{gridId}}. Grid changes are emitted to that room only:
  * {@code cell:changed} with {@code { gridId, cellId, isChecked }} and {@code grid:updated} with
- * {@code { gridId }}, {@code grid:deleted} with {@code { gridId }}. Clients resync after a reconnection by re-joining and refetching via REST.
+ * {@code { gridId }}, {@code grid:deleted} with {@code { gridId }}, {@code grid:completed} with {@code { gridId }}
+ * when the last cell of the grid is checked (TB-21). Clients resync after a reconnection by re-joining and refetching via REST.
  * When a player is kicked or banned (TB-22), only their own sockets receive {@code grid:kicked} or
  * {@code grid:banned} with {@code { gridId }}, and these sockets leave the room.
  */
@@ -32,6 +33,7 @@ public class GridSyncService {
     public static final String EVENT_GRID_DELETED = "grid:deleted";
     public static final String EVENT_GRID_KICKED = "grid:kicked";
     public static final String EVENT_GRID_BANNED = "grid:banned";
+    public static final String EVENT_GRID_COMPLETED = "grid:completed";
 
     /** Key of the {@link Requester} stored on each authenticated socket (see GridSocketEventHandler). */
     public static final String SOCKET_REQUESTER_KEY = "requester";
@@ -114,6 +116,16 @@ public class GridSyncService {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("gridId", gridId);
         emit(gridId, EVENT_GRID_DELETED, data);
+    }
+
+    /** Notify the grid room that all the cells of the grid are checked: the players won together (TB-21). */
+    public void notifyGridCompleted(Long gridId) {
+        if (gridId == null) {
+            return;
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("gridId", gridId);
+        emit(gridId, EVENT_GRID_COMPLETED, data);
     }
 
     /**

@@ -23,7 +23,7 @@ read the new state with the REST API.
 | Class | Role |
 |-------|------|
 | `config/GridSocketEventHandler` | Authenticates sockets when they connect; registers `grid:join` / `grid:leave` |
-| `service/GridSyncService` | Room names, join/leave, emits `cell:changed`, `grid:updated`, `grid:deleted`; removes a kicked or banned player's sockets from a room (`grid:kicked`, `grid:banned`) |
+| `service/GridSyncService` | Room names, join/leave, emits `cell:changed`, `grid:updated`, `grid:deleted`, `grid:completed` (TB-21); removes a kicked or banned player's sockets from a room (`grid:kicked`, `grid:banned`) |
 | `service/SocketService` | Holds the `SocketIOServer`; `notifyRoom(room, event, data)`, `getRoomClients(room)` |
 | `service/AccessService` | Finds the user (or anonymous guest) of a token; shared with the REST security |
 
@@ -51,6 +51,7 @@ The token is not put in the URL, so it is not written in access logs.
 | server → room | `cell:changed` | `{ gridId, cellId, isChecked }` | A cell was checked or un-checked |
 | server → room | `grid:updated` | `{ gridId }` | Grid saved, archived, join mode changed, participant joined / approved / rejected / kicked / banned / linked. Clients refetch via REST. |
 | server → room | `grid:deleted` | `{ gridId }` | The creator deleted the grid. Clients leave the grid page. |
+| server → room | `grid:completed` | `{ gridId }` | TB-21: a check made the grid complete (`size x size` checked cells). Sent once, after `cell:changed`. Clients refetch the grid and show the win banner. |
 | server → client | `grid:kicked` | `{ gridId }` | TB-22: sent only to the sockets of the kicked player (same user id or same guest token), which then leave the room. The room also gets `grid:updated`. |
 | server → client | `grid:banned` | `{ gridId }` | TB-22: same as `grid:kicked`, for a banned player. The frontend shows a specific message. |
 | server → client | `connected` | welcome text | Sent on each connection |
@@ -62,6 +63,7 @@ The token is not put in the URL, so it is not written in access logs.
 gridSyncService.notifyCellChanged(savedCell);
 gridSyncService.notifyGridUpdated(gridId);
 gridSyncService.notifyGridDeleted(gridId);
+gridSyncService.notifyGridCompleted(gridId); // TB-21, from GridService.checkCell
 // TB-22: send grid:kicked (or grid:banned) to the sockets of this player and remove them from the room
 gridSyncService.removePlayerFromGrid(gridId, kickedRequester, GridSyncService.EVENT_GRID_KICKED);
 ```
@@ -98,7 +100,7 @@ linked to an account. A kick or ban of this player does not find this socket unt
 
 ### Grid page (`GridPlayer.vue`)
 
-1. On mount: listen to `cell:changed`, `grid:updated`, `grid:deleted`, `grid:kicked`, `grid:banned`, `connect`, then join the room of the grid.
+1. On mount: listen to `cell:changed`, `grid:updated`, `grid:deleted`, `grid:kicked`, `grid:banned`, `grid:completed`, `connect`, then join the room of the grid.
 2. `cell:changed`: `gridStore.applyCellChange(event)`. While a local toggle of the same cell is in flight, the event is
    kept, not applied. When the last request ends, the last kept event is applied if all our echoes are in (number of
    kept events >= number of successful requests); else the missing echoes come later and are applied in order (TBBUG-012).
@@ -106,6 +108,8 @@ linked to an account. A kick or ban of this player does not find this socket unt
 4. `grid:deleted`: remove the grid from the store, show a message on the dashboard, go to `/`.
    `grid:kicked` (TB-22): forget the selected grid (`gridStore.leaveKickedGrid`), show "You were removed from the
    grid ..." on the dashboard, go to `/`. `grid:banned`: the same, with "You were banned from the grid ...".
+   `grid:completed` (TB-21): `gridStore.refreshGrid(gridId)`. The "Grid complete!" banner follows the cells
+   (`isGridComplete`), so it is also shown after a reload, and hidden again if a cell is un-checked.
 5. `connect` (first connection or reconnection): join the room again and refetch the grid.
 6. On unmount: leave the room and remove the listeners.
 
