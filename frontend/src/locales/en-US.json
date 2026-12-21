@@ -66,7 +66,29 @@
         "joinModes": {
             "OPEN": "Open (anyone with the link)",
             "APPROVAL": "On approval"
+        },
+        "name": "Grid name",
+        "description": "Description",
+        "descriptionPlaceholder": "Grid description",
+        "size": "Size",
+        "theme": "Theme",
+        "color": "Color",
+        "save": "Save",
+        "cancel": "Cancel",
+        "preview": "Preview",
+        "errors": {
+            "nameRequired": "Please enter a grid name.",
+            "sizeRange": "The grid size must be between 3 and 5.",
+            "cellsRequired": "The grid must have at least one cell."
         }
+    },
+    "toast": {
+        "dismiss": "Close",
+        "gridCreated": "The grid \"{name}\" was created.",
+        "gridUpdated": "The grid \"{name}\" was saved.",
+        "gridDeleted": "The grid \"{name}\" was deleted.",
+        "gridArchived": "The grid \"{name}\" was archived.",
+        "gridUnarchived": "The grid \"{name}\" was restored from the archive."
     },
     "gridPlayer": {
         "participants": "Participants",
