@@ -4,6 +4,17 @@ Twobingo is a app (backend and frontend) for a bingo-style grid application that
 
 ## Getting Started
 
+### With Docker
+
+The quickest way to run the whole application (PostgreSQL, backend and frontend):
+```bash
+cp .env.example .env        # then set POSTGRES_PASSWORD
+docker compose up --build
+```
+Open `http://localhost`. See [docs/technical/deployment.md](docs/technical/deployment.md) for the variables.
+
+### Without Docker
+
 ### Prerequisites
 - Java 25 or higher
 - Maven 3.6+
