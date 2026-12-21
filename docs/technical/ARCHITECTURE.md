@@ -49,6 +49,18 @@ TODO
 
 TODO
 
+### Toast notifications (TB-12)
+
+Short popups that confirm a user action or report an API error.
+- Store: `frontend/src/stores/toasts.js` (`useToastStore`): `success(message)`, `error(message)`, `dismiss(id)`.
+  A toast is removed after `TOAST_DURATION` (4 s); pass `0` as duration to keep it until the user closes it.
+- Component: `frontend/src/components/NotificationDisplay.vue`, mounted once in `App.vue`
+  (`aria-live="polite"`, error toasts have `role="alert"`).
+- The caller gives an already translated text: `t('toast.gridCreated', { name })` for a success, and
+  `err.message` for an API error (already translated from its error code, see [error-codes.md](error-codes.md)).
+- Used today by `GridEditor.vue` (create, save) and `GridCard.vue` (delete, archive, unarchive).
+  Form validation errors stay in the form.
+
 ## Frontend stack
 
 - Vue.js

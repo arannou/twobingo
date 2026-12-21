@@ -244,3 +244,32 @@ databaseChangeLog:
             tableName: useraccount
             columns:
               - column: { name: last_login_at, type: TIMESTAMP }
+
+  # ---------------------------------------------------------------------------
+  # 007 - TBBUG-013: a pseudo is unique in a grid, also when two players join at the same moment.
+  # pseudo_key = lower(trim(pseudo)). H2 (tests) has no index on an expression, so the key is a normal column.
+  # Old rows that already use the same pseudo in a grid keep their pseudo; only the oldest one gets the plain key,
+  # the others get "<key>#<id>" so that the unique constraint can be created.
+  # ---------------------------------------------------------------------------
+  - changeSet:
+      id: 007-participation-pseudo-key
+      author: twobingo
+      changes:
+        - addColumn:
+            tableName: participation
+            columns:
+              - column: { name: pseudo_key, type: VARCHAR(130) }
+        - sql:
+            sql: UPDATE participation SET pseudo_key = LOWER(TRIM(pseudo)) WHERE pseudo IS NOT NULL
+        - sql:
+            sql: >
+              UPDATE participation SET pseudo_key = pseudo_key || '#' || CAST(id AS VARCHAR(20))
+              WHERE pseudo_key IS NOT NULL AND EXISTS (
+                SELECT 1 FROM participation older
+                WHERE older.grid_id = participation.grid_id
+                AND older.pseudo_key = participation.pseudo_key
+                AND older.id < participation.id)
+        - addUniqueConstraint:
+            tableName: participation
+            columnNames: grid_id, pseudo_key
+            constraintName: uk_participation_grid_pseudo_key

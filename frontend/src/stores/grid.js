@@ -2,6 +2,22 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { twobingoApi } from '../services/api';
 
+// TB-21: the players win together when all the cells are checked, that is size x size checked cells
+// (9 for a 3x3 grid). Same rule as GridService.isGridComplete in the backend.
+export const isGridComplete = (grid) => {
+    const size = parseInt(grid?.size);
+    if (!Array.isArray(grid?.cells) || !(size > 0)) return false;
+    return grid.cells.filter((cell) => cell?.isChecked).length >= size * size;
+};
+
+// a grid can be played only when all its size x size cells have a content (decision 2026-12-19 #2).
+// Same rule as GridService.isGridFull in the backend.
+export const isGridFull = (grid) => {
+    const size = parseInt(grid?.size);
+    if (!Array.isArray(grid?.cells) || !(size > 0)) return false;
+    return grid.cells.filter((cell) => cell?.content != null && String(cell.content).trim() !== '').length >= size * size;
+};
+
 export const useGridStore = defineStore('grid', () => {
     // State
     const grids = ref([]);
@@ -139,7 +155,8 @@ export const useGridStore = defineStore('grid', () => {
 
     // ---- real-time grid sync (TB-09) ----
 
-    // cell ids with a local toggle request in flight, with the number of requests
+    // cells with a local toggle request in flight, by cell id:
+    // { pending, succeeded, ignored, lastIgnored } (see toggleCell and applyCellChange)
     const pendingCellToggles = new Map();
 
     const isSelectedGrid = (gridId) =>
@@ -156,15 +173,27 @@ export const useGridStore = defineStore('grid', () => {
         return true;
     };
 
-    // check / un-check a cell of the selected grid: optimistic update, reverted if the request fails
+    // check / un-check a cell of the selected grid: optimistic update, reverted if the request fails.
+    // While requests for a cell are in flight, 'cell:changed' events of this cell are not applied but counted
+    // (see applyCellChange). The server sends one event per successful request (our "echo"), in the order it
+    // handles them. When the last request ends:
+    // - if we got at least as many events as successful requests, all our echoes are in, so the last event is
+    //   the server state: apply it (TBBUG-012, a change of another player is not lost);
+    // - else some of our echoes are still to come, and they will be applied normally, in the server order.
     const toggleCell = async (cellId, isChecked) => {
         const previous = selectedGrid.value?.cells?.find((cell) => String(cell.id) === String(cellId))?.isChecked;
         setCellChecked(cellId, isChecked);
         const key = String(cellId);
-        pendingCellToggles.set(key, (pendingCellToggles.get(key) || 0) + 1);
+        let toggle = pendingCellToggles.get(key);
+        if (!toggle) {
+            toggle = { pending: 0, succeeded: 0, ignored: 0, lastIgnored: null };
+            pendingCellToggles.set(key, toggle);
+        }
+        toggle.pending += 1;
         error.value = null;
         try {
             await twobingoApi.updateCell(cellId, { checked: isChecked });
+            toggle.succeeded += 1;
             return true;
         } catch (err) {
             error.value = err.message;
@@ -172,20 +201,26 @@ export const useGridStore = defineStore('grid', () => {
             setCellChecked(cellId, previous);
             return false;
         } finally {
-            const count = pendingCellToggles.get(key) - 1;
-            if (count > 0) {
-                pendingCellToggles.set(key, count);
-            } else {
+            toggle.pending -= 1;
+            if (toggle.pending === 0) {
                 pendingCellToggles.delete(key);
+                if (toggle.ignored > 0 && toggle.ignored >= toggle.succeeded) {
+                    applyCellChange(toggle.lastIgnored);
+                }
             }
         }
     };
 
-    // 'cell:changed' event. Ignored for other grids, and while a local toggle of the same cell is in flight
-    // (the server echo of our own optimistic toggle must not be applied twice).
+    // 'cell:changed' event. Ignored for other grids. While a local toggle of the same cell is in flight, the event
+    // is kept for later (it may be the server echo of our own optimistic toggle, see toggleCell).
     const applyCellChange = (event) => {
         if (!event || !isSelectedGrid(event.gridId)) return false;
-        if (pendingCellToggles.has(String(event.cellId))) return false;
+        const toggle = pendingCellToggles.get(String(event.cellId));
+        if (toggle) {
+            toggle.ignored += 1;
+            toggle.lastIgnored = event;
+            return false;
+        }
         return setCellChecked(event.cellId, event.isChecked);
     };
 
@@ -204,6 +239,8 @@ export const useGridStore = defineStore('grid', () => {
             return null;
         }
     };
+
+    const selectedGridComplete = computed(() => isGridComplete(selectedGrid.value));
 
     // 'grid:deleted' event: forget the grid everywhere
     const removeDeletedGrid = (gridId) => {
@@ -327,6 +364,7 @@ export const useGridStore = defineStore('grid', () => {
         infoMessage,
 
         // Computed
+        selectedGridComplete,
 
         // Actions
         updateCellContent,

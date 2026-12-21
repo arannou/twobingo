@@ -66,7 +66,29 @@
         "joinModes": {
             "OPEN": "Open (anyone with the link)",
             "APPROVAL": "On approval"
+        },
+        "name": "Grid name",
+        "description": "Description",
+        "descriptionPlaceholder": "Grid description",
+        "size": "Size",
+        "theme": "Theme",
+        "color": "Color",
+        "save": "Save",
+        "cancel": "Cancel",
+        "preview": "Preview",
+        "errors": {
+            "nameRequired": "Please enter a grid name.",
+            "sizeRange": "The grid size must be between 3 and 5.",
+            "cellsRequired": "The grid must have at least one cell."
         }
+    },
+    "toast": {
+        "dismiss": "Close",
+        "gridCreated": "The grid \"{name}\" was created.",
+        "gridUpdated": "The grid \"{name}\" was saved.",
+        "gridDeleted": "The grid \"{name}\" was deleted.",
+        "gridArchived": "The grid \"{name}\" was archived.",
+        "gridUnarchived": "The grid \"{name}\" was restored from the archive."
     },
     "gridPlayer": {
         "participants": "Participants",
@@ -74,6 +96,8 @@
         "pendingParticipants": "Pending requests",
         "noPendingParticipants": "No pending requests",
         "archivedReadonly": "This grid is archived and read-only.",
+        "completed": "Grid complete! All the cells are checked: you won together.",
+        "emptyCells": "This grid has empty cells. It cannot be played until the creator fills all the cells.",
         "gridDeleted": "The grid \"{name}\" was deleted by its creator.",
         "notAllowed": "You cannot open this grid: your request is pending, or you were removed or banned from it.",
         "creator": "creator",
@@ -124,6 +148,7 @@
         "E029-creator-not-kickable": "The creator of the grid cannot be removed from it.",
         "E030-participation-not-approved": "Only an approved player can be removed.",
         "E031-kick-needs-approval-mode": "You can only remove a player when the grid is in \"On approval\" mode. Ban the player instead.",
-        "E032-participation-already-banned": "This player is already banned."
+        "E032-participation-already-banned": "This player is already banned.",
+        "E033-grid-not-full": "This grid has empty cells. It cannot be played until the creator fills all the cells."
     }
 }

@@ -46,6 +46,9 @@ class LiquibaseLegacyDatabaseTest {
             sql.execute("INSERT INTO grid (id, name, size, user_id) VALUES (1, 'old grid', 3, 1)");
             sql.execute("INSERT INTO participation (id, grid_id, user_id, pseudo, is_approved)"
                     + " VALUES (1, 1, 1, 'Alice', TRUE), (2, 1, 2, 'Bob', FALSE)");
+            // TBBUG-013: old rows with the same pseudo in a grid, saved before the unique constraint
+            sql.execute("INSERT INTO participation (id, grid_id, pseudo, is_approved)"
+                    + " VALUES (3, 1, 'toto', TRUE), (4, 1, ' TOTO', TRUE)");
         }
 
         Database database = DatabaseFactory.getInstance()
@@ -63,6 +66,16 @@ class LiquibaseLegacyDatabaseTest {
                 }
             }
             assertThat(statusByPseudo).containsEntry("Alice", "APPROVED").containsEntry("Bob", "PENDING");
+
+            // TBBUG-013: the oldest duplicate keeps the plain key, the other one gets "<key>#<id>"
+            Map<Long, String> keyById = new HashMap<>();
+            try (Statement sql = check.createStatement();
+                    ResultSet rows = sql.executeQuery("SELECT id, pseudo_key FROM participation")) {
+                while (rows.next()) {
+                    keyById.put(rows.getLong("id"), rows.getString("pseudo_key"));
+                }
+            }
+            assertThat(keyById).containsEntry(1L, "alice").containsEntry(3L, "toto").containsEntry(4L, "toto#4");
 
             try (ResultSet columns = check.getMetaData().getColumns(null, null, "PARTICIPATION", "IS_APPROVED")) {
                 assertThat(columns.next()).as("is_approved column is dropped").isFalse();

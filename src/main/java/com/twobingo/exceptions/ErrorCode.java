@@ -47,7 +47,9 @@ public enum ErrorCode {
     KICK_NEEDS_APPROVAL_MODE("E031-kick-needs-approval-mode", HttpStatus.CONFLICT,
             "A player can only be kicked when the grid is in approval mode. Ban the player instead"),
     PARTICIPATION_ALREADY_BANNED("E032-participation-already-banned", HttpStatus.CONFLICT,
-            "This player is already banned");
+            "This player is already banned"),
+    GRID_NOT_FULL("E033-grid-not-full", HttpStatus.CONFLICT,
+            "This grid has empty cells and cannot be played until the creator fills them");
 
     private final String code;
     private final HttpStatus status;

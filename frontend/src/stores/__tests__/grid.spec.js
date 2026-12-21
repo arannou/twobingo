@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
-import { useGridStore } from '../grid'
+import { useGridStore, isGridComplete, isGridFull } from '../grid'
 import { twobingoApi } from '../../services/api'
 
 vi.mock('../../services/api', () => ({
@@ -350,6 +350,81 @@ describe('grid store', () => {
       // once nothing is in flight, remote changes are applied again
       expect(store.applyCellChange({ gridId: 1, cellId: 10, isChecked: true })).toBe(true)
     })
+
+    // TBBUG-012
+    it('applies a change of another player received during a local toggle', async () => {
+      const request = deferred()
+      twobingoApi.updateCell.mockReturnValue(request.promise)
+
+      // A checks the cell; the server handles A, then B un-checks it; both events arrive before A's answer
+      const done = store.toggleCell(10, true)
+      store.applyCellChange({ gridId: 1, cellId: 10, isChecked: true })
+      store.applyCellChange({ gridId: 1, cellId: 10, isChecked: false })
+      expect(cell(store, 10).isChecked).toBe(true)
+
+      request.resolve({})
+      await done
+
+      expect(cell(store, 10).isChecked).toBe(false)
+    })
+
+    it('keeps the local toggle when the server handled it after the other player', async () => {
+      const request = deferred()
+      twobingoApi.updateCell.mockReturnValue(request.promise)
+
+      // B un-checks first, then the server handles A's check
+      const done = store.toggleCell(10, true)
+      store.applyCellChange({ gridId: 1, cellId: 10, isChecked: false })
+      store.applyCellChange({ gridId: 1, cellId: 10, isChecked: true })
+      request.resolve({})
+      await done
+
+      expect(cell(store, 10).isChecked).toBe(true)
+    })
+
+    it('ends with the server state when our echo arrives after the answer', async () => {
+      const request = deferred()
+      twobingoApi.updateCell.mockReturnValue(request.promise)
+
+      // B un-checks first; A's echo arrives after A's answer
+      const done = store.toggleCell(10, true)
+      store.applyCellChange({ gridId: 1, cellId: 10, isChecked: false })
+      request.resolve({})
+      await done
+      store.applyCellChange({ gridId: 1, cellId: 10, isChecked: true })
+
+      expect(cell(store, 10).isChecked).toBe(true)
+    })
+
+    it('applies a change of another player after a failed toggle', async () => {
+      const request = deferred()
+      twobingoApi.updateCell.mockReturnValue(request.promise)
+      store.selectedGrid.cells[0].isChecked = true
+
+      // A un-checks, the request fails; meanwhile B un-checked the cell
+      const done = store.toggleCell(10, false)
+      store.applyCellChange({ gridId: 1, cellId: 10, isChecked: false })
+      request.reject(new Error('offline'))
+      await done
+
+      expect(cell(store, 10).isChecked).toBe(false)
+    })
+
+    it('does not apply a kept event when another grid is now selected', async () => {
+      const request = deferred()
+      twobingoApi.updateCell.mockReturnValue(request.promise)
+
+      const done = store.toggleCell(10, true)
+      store.applyCellChange({ gridId: 1, cellId: 10, isChecked: true })
+      store.applyCellChange({ gridId: 1, cellId: 10, isChecked: false })
+      const other = makeGrid(2)
+      store.selectedGrid = other
+      request.resolve({})
+      await done
+
+      expect(cell(store, 10).isChecked).toBe(false)
+      expect(store.selectedGrid.id).toBe(2)
+    })
   })
 
   describe('refreshGrid (grid:updated / reconnection)', () => {
@@ -384,5 +459,56 @@ describe('grid store', () => {
       expect(store.selectedGrid.id).toBe(1)
       expect(store.error).toBe('offline')
     })
+  })
+})
+
+describe('grid completion (TB-21)', () => {
+  const grid = (size, checked, total = size * size) => ({
+    id: 1,
+    size,
+    cells: Array.from({ length: total }, (_, i) => ({ id: i, position: i + 1, isChecked: i < checked })),
+  })
+
+  it('needs size x size checked cells', () => {
+    expect(isGridComplete(grid(3, 8))).toBe(false)
+    expect(isGridComplete(grid(3, 9))).toBe(true)
+    expect(isGridComplete(grid(4, 16))).toBe(true)
+    expect(isGridComplete(grid(5, 24))).toBe(false)
+    expect(isGridComplete(grid(5, 25))).toBe(true)
+  })
+
+  it('is false when the grid has less cells than size x size', () => {
+    expect(isGridComplete(grid(3, 8, 8))).toBe(false)
+  })
+
+  it('is false for a missing grid, size or cell list', () => {
+    expect(isGridComplete(null)).toBe(false)
+    expect(isGridComplete({ size: 3 })).toBe(false)
+    expect(isGridComplete({ cells: [] })).toBe(false)
+  })
+
+  it('selectedGridComplete follows the cell changes of the selected grid', () => {
+    setActivePinia(createPinia())
+    const store = useGridStore()
+    store.selectedGrid = { ...grid(2, 3), id: 1 }
+    expect(store.selectedGridComplete).toBe(false)
+
+    store.applyCellChange({ gridId: 1, cellId: 3, isChecked: true })
+    expect(store.selectedGridComplete).toBe(true)
+
+    store.applyCellChange({ gridId: 1, cellId: 0, isChecked: false })
+    expect(store.selectedGridComplete).toBe(false)
+  })
+})
+
+describe('grid with empty cells (decision 2026-12-19 #2)', () => {
+  const grid = (size, contents) => ({ size, cells: contents.map((content, i) => ({ id: i, position: i + 1, content })) })
+
+  it('is full only when size x size cells have a content', () => {
+    expect(isGridFull(grid(2, ['a', 'b', 'c', 'd']))).toBe(true)
+    expect(isGridFull(grid(2, ['a', 'b', 'c']))).toBe(false)
+    expect(isGridFull(grid(2, ['a', 'b', 'c', '  ']))).toBe(false)
+    expect(isGridFull(grid(2, ['a', 'b', 'c', null]))).toBe(false)
+    expect(isGridFull(null)).toBe(false)
   })
 })

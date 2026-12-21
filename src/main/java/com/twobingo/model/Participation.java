@@ -3,6 +3,7 @@ package com.twobingo.model;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 @Entity
@@ -23,6 +24,14 @@ public class Participation {
 
     @Column(length = 100)
     private String pseudo;
+
+    /**
+     * The pseudo in lower case, without spaces at the start and the end. The database has a unique constraint on
+     * (grid_id, pseudo_key): two players cannot use the same pseudo in a grid, even at the same moment (TBBUG-013).
+     * It is set from {@link #pseudo} before each insert and update.
+     */
+    @Column(name = "pseudo_key", length = 130)
+    private String pseudoKey;
 
     @Column(length = 50)
     private String color;
@@ -90,6 +99,15 @@ public class Participation {
         this.pseudo = pseudo;
     }
 
+    public String getPseudoKey() {
+        return pseudoKey;
+    }
+
+    /** The value saved in the pseudo_key column for this pseudo; null for a null pseudo. */
+    public static String toPseudoKey(String pseudo) {
+        return pseudo == null ? null : pseudo.trim().toLowerCase(Locale.ROOT);
+    }
+
     public String getColor() {
         return color;
     }
@@ -136,6 +154,12 @@ public class Participation {
         if (status == null) {
             status = ParticipationStatus.PENDING;
         }
+        pseudoKey = toPseudoKey(pseudo);
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        pseudoKey = toPseudoKey(pseudo);
     }
 
     public Map<String, Object> toResponseMap() {

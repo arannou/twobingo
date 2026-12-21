@@ -69,6 +69,7 @@ All errors of the REST API have the same JSON body:
 | `E030-participation-not-approved` | 409 | Kick a participation that is not approved: a pending request (reject it instead), a player already kicked, or a banned player (TB-22). |
 | `E031-kick-needs-approval-mode` | 409 | Kick a player when the grid is in `OPEN` mode: ban the player instead, or switch to `APPROVAL` mode (TB-22). |
 | `E032-participation-already-banned` | 409 | Ban a player who is already banned (TB-22). |
+| `E033-grid-not-full` | 409 | Check a cell of a grid with empty cells: less than size × size cells with a content (decision 2026-12-19 #2). The grid can still be saved; it can be played once the creator fills all the cells. |
 
 The Socket.io connection is not concerned: a refused socket still receives `connect_error` with the message
 `Unauthorized` (see `NOTIFICATIONCENTER.md`).

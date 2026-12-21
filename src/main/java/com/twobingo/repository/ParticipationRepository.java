@@ -33,6 +33,7 @@ public interface ParticipationRepository extends JpaRepository<Participation, Lo
 
     Optional<Participation> findFirstByGridAndGuestToken(Grid grid, String guestToken);
 
-    boolean existsByGridAndPseudoIgnoreCase(Grid grid, String pseudo);
+    /** The pseudo key is the pseudo in lower case, see {@link Participation#toPseudoKey(String)} (TBBUG-013). */
+    boolean existsByGridAndPseudoKey(Grid grid, String pseudoKey);
 
 }
