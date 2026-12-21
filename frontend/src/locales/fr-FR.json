@@ -82,6 +82,8 @@
         "pendingParticipants": "Demandes en attente",
         "noPendingParticipants": "Aucune demande en attente",
         "archivedReadonly": "Cette grille est archivée et en lecture seule.",
+        "completed": "Grille terminée ! Toutes les cases sont cochées : vous avez gagné ensemble.",
+        "emptyCells": "Cette grille a des cases vides. On ne peut pas y jouer tant que le créateur n'a pas rempli toutes les cases.",
         "gridDeleted": "La grille « {name} » a été supprimée par son créateur.",
         "notAllowed": "Vous ne pouvez pas ouvrir cette grille : votre demande est en attente, ou vous en avez été retiré ou banni.",
         "creator": "créateur",
@@ -132,6 +134,7 @@
         "E029-creator-not-kickable": "Le créateur de la grille ne peut pas en être retiré.",
         "E030-participation-not-approved": "Seul un joueur accepté peut être retiré.",
         "E031-kick-needs-approval-mode": "Vous pouvez retirer un joueur seulement si la grille est en mode « Sur validation ». Bannissez plutôt ce joueur.",
-        "E032-participation-already-banned": "Ce joueur est déjà banni."
+        "E032-participation-already-banned": "Ce joueur est déjà banni.",
+        "E033-grid-not-full": "Cette grille a des cases vides. On ne peut pas y jouer tant que le créateur n'a pas rempli toutes les cases."
     }
 }

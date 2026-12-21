@@ -114,6 +114,16 @@ class GridSyncServiceTest {
     }
 
     @Test
+    void notifyGridCompleted_emitsMinimalPayloadToGridRoom() {
+        when(socketIOServer.getRoomOperations("grid:7")).thenReturn(roomOperations);
+
+        gridSyncService.notifyGridCompleted(7L);
+        gridSyncService.notifyGridCompleted(null);
+
+        verify(roomOperations).sendEvent("grid:completed", Map.of("gridId", 7L));
+    }
+
+    @Test
     void notifyGridUpdated_withNullId_emitsNothing() {
         gridSyncService.notifyGridUpdated(null);
 

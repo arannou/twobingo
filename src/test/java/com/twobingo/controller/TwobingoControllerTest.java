@@ -33,6 +33,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -94,9 +95,14 @@ class TwobingoControllerTest {
     }
 
     private static String gridBody(String name) {
-        return "{\"name\":\"" + name + "\",\"size\":3,\"theme\":\"t\",\"color\":\"blue\","
-                + "\"cells\":[{\"content\":\"a\",\"checked\":false,\"position\":0},"
-                + "{\"content\":\"b\",\"checked\":false,\"position\":1}]}";
+        // a full 3x3 grid: a grid with empty cells cannot be played (decision 2026-12-19 #2)
+        StringBuilder cells = new StringBuilder();
+        for (int position = 1; position <= 9; position++) {
+            cells.append(position > 1 ? "," : "")
+                    .append("{\"content\":\"c").append(position).append("\",\"checked\":false,\"position\":")
+                    .append(position).append("}");
+        }
+        return "{\"name\":\"" + name + "\",\"size\":3,\"theme\":\"t\",\"color\":\"blue\",\"cells\":[" + cells + "]}";
     }
 
     /** Creates a grid and returns its JSON response. */
@@ -225,7 +231,7 @@ class TwobingoControllerTest {
                 .andExpect(jsonPath("$.name").value("My grid"))
                 .andExpect(jsonPath("$.joinMode").value("OPEN"))
                 .andExpect(jsonPath("$.shareURL").isNotEmpty())
-                .andExpect(jsonPath("$.cells", hasSize(2)));
+                .andExpect(jsonPath("$.cells", hasSize(9)));
 
         mockMvc.perform(get(API + "/grids/user").header("Authorization", token))
                 .andExpect(status().isOk())
@@ -298,6 +304,50 @@ class TwobingoControllerTest {
 
         verify(roomOperations).sendEvent("cell:changed",
                 Map.of("gridId", gridId, "cellId", cellId, "isChecked", true));
+    }
+
+    @Test
+    void checkCell_lastCell_emitsGridCompletedOnce() throws Exception {
+        String token = newUser();
+        // a full 2x2 grid: 4 cells
+        String grid = mockMvc.perform(json(post(API + "/grids"), "{\"name\":\"Full\",\"size\":2,\"theme\":\"t\","
+                        + "\"color\":\"blue\",\"cells\":[{\"content\":\"a\",\"position\":1},{\"content\":\"b\",\"position\":2},"
+                        + "{\"content\":\"c\",\"position\":3},{\"content\":\"d\",\"position\":4}]}")
+                        .header("Authorization", token))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long gridId = id(grid, "$.id");
+        Map<String, Object> completed = Map.of("gridId", gridId);
+
+        for (int i = 0; i < 3; i++) {
+            mockMvc.perform(json(put(API + "/cells/" + id(grid, "$.cells[" + i + "].id")), "{\"checked\":true}")
+                    .header("Authorization", token)).andExpect(status().isOk());
+        }
+        verify(roomOperations, never()).sendEvent("grid:completed", completed);
+
+        long lastCell = id(grid, "$.cells[3].id");
+        mockMvc.perform(json(put(API + "/cells/" + lastCell), "{\"checked\":true}").header("Authorization", token))
+                .andExpect(status().isOk());
+        // checking the same cell again does not send the event a second time
+        mockMvc.perform(json(put(API + "/cells/" + lastCell), "{\"checked\":true}").header("Authorization", token))
+                .andExpect(status().isOk());
+        verify(roomOperations, times(1)).sendEvent("grid:completed", completed);
+    }
+
+    @Test
+    void checkCell_gridWithEmptyCells_isConflict() throws Exception {
+        String token = newUser();
+        // a 3x3 grid with only 2 cells
+        String grid = mockMvc.perform(json(post(API + "/grids"), "{\"name\":\"Draft\",\"size\":3,\"theme\":\"t\","
+                        + "\"color\":\"blue\",\"cells\":[{\"content\":\"a\",\"position\":1},{\"content\":\"b\",\"position\":2}]}")
+                        .header("Authorization", token))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        mockMvc.perform(json(put(API + "/cells/" + id(grid, "$.cells[0].id")), "{\"checked\":true}")
+                        .header("Authorization", token))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("E033-grid-not-full"));
     }
 
     @Test
@@ -450,14 +500,14 @@ class TwobingoControllerTest {
         // the creator still sees everything
         mockMvc.perform(get(API + "/grids/user").header("Authorization", creator))
                 .andExpect(jsonPath("$.grids[0].participationStatus").value("APPROVED"))
-                .andExpect(jsonPath("$.grids[0].cells", hasSize(2)));
+                .andExpect(jsonPath("$.grids[0].cells", hasSize(9)));
 
         mockMvc.perform(put(API + "/grids/" + gridId + "/participations/" + pendingId + "/approve")
                 .header("Authorization", creator)).andExpect(status().isOk());
 
         mockMvc.perform(get(API + "/grids/user").header("Authorization", player))
                 .andExpect(jsonPath("$.grids[0].participationStatus").value("APPROVED"))
-                .andExpect(jsonPath("$.grids[0].cells", hasSize(2)));
+                .andExpect(jsonPath("$.grids[0].cells", hasSize(9)));
         mockMvc.perform(get(API + "/grids/" + gridId).header("Authorization", player))
                 .andExpect(status().isOk());
     }
@@ -584,7 +634,7 @@ class TwobingoControllerTest {
         mockMvc.perform(get(API + "/grids/" + gridId).header("Authorization", creator))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("My grid"))
-                .andExpect(jsonPath("$.cells", hasSize(2)));
+                .andExpect(jsonPath("$.cells", hasSize(9)));
     }
 
     @Test
