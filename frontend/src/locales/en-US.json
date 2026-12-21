@@ -68,6 +68,14 @@
             "APPROVAL": "On approval"
         }
     },
+    "toast": {
+        "dismiss": "Close",
+        "gridCreated": "The grid \"{name}\" was created.",
+        "gridUpdated": "The grid \"{name}\" was saved.",
+        "gridDeleted": "The grid \"{name}\" was deleted.",
+        "gridArchived": "The grid \"{name}\" was archived.",
+        "gridUnarchived": "The grid \"{name}\" was restored from the archive."
+    },
     "gridPlayer": {
         "participants": "Participants",
         "noParticipants": "No participants yet",

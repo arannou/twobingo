@@ -9,6 +9,7 @@
 * TB-22_kick-player.md : feature: kick a player
 * TB-14_password-encryption.md : passwords hashed with BCrypt, old plain text passwords migrated
 * TB-15_user-last-login.md : user last login date
+* TB-12_toast-notifications.md : toast popups for grid actions and API errors
 
 ## In progress
 
@@ -29,7 +30,6 @@
 * TB-10_handle-unregistered-users.md : handle un-registred users
 ### Priority low
 * TB-11_accessibility.md : add aria labels, titles and other accessibility features
-* TB-12_toast-notifications.md : add frontend toast notifications
 * TB-13_add-tests.md : add tests
 * TB-16_auto-cleanup-admin.md : add auto-clean up and management interface
 * TB-17_about-legal-contact.md : add about and legal and contact

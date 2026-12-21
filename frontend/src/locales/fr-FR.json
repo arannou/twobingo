@@ -68,6 +68,14 @@
             "APPROVAL": "Sur validation"
         }
     },
+    "toast": {
+        "dismiss": "Fermer",
+        "gridCreated": "La grille « {name} » a été créée.",
+        "gridUpdated": "La grille « {name} » a été enregistrée.",
+        "gridDeleted": "La grille « {name} » a été supprimée.",
+        "gridArchived": "La grille « {name} » a été archivée.",
+        "gridUnarchived": "La grille « {name} » a été sortie de l'archive."
+    },
     "gridPlayer": {
         "participants": "Participants",
         "noParticipants": "Aucun participant pour l'instant",

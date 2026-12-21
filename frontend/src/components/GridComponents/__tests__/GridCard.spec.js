@@ -1,10 +1,12 @@
 import { describe, it, expect, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, flushPromises } from '@vue/test-utils'
 import { createTestingPinia } from '@pinia/testing'
 import GridCard from '../GridCard.vue'
+import { useGridStore } from '../../../stores/grid'
+import { useToastStore } from '../../../stores/toasts'
 
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key) => key }) }))
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key, params) => (params ? `${key} ${params.name}` : key) }) }))
 
 const mountCard = (grid, currentUser = { username: 'ann' }) => {
   const pinia = createTestingPinia({ createSpy: vi.fn, initialState: { user: { currentUser } } })
@@ -64,5 +66,63 @@ describe('GridCard', () => {
 
     expect(wrapper.find('.play-button').exists()).toBe(true)
     expect(wrapper.find('.pending-badge').exists()).toBe(false)
+  })
+
+  describe('toasts (TB-12)', () => {
+    it('shows a success toast after archiving a grid', async () => {
+      const wrapper = mountCard(grid(false))
+      useGridStore().setArchived.mockResolvedValue({})
+
+      await wrapper.find('.icon-group button:last-child').trigger('click')
+      await flushPromises()
+
+      expect(useGridStore().setArchived).toHaveBeenCalledWith(1, true)
+      expect(useToastStore().success).toHaveBeenCalledWith('toast.gridArchived My grid')
+    })
+
+    it('shows a success toast after unarchiving a grid', async () => {
+      const wrapper = mountCard(grid(true))
+      useGridStore().setArchived.mockResolvedValue({})
+
+      await wrapper.find('.icon-group button:last-child').trigger('click')
+      await flushPromises()
+
+      expect(useToastStore().success).toHaveBeenCalledWith('toast.gridUnarchived My grid')
+    })
+
+    it('shows an error toast when archiving fails', async () => {
+      const wrapper = mountCard(grid(false))
+      useGridStore().setArchived.mockRejectedValue(new Error('Only the creator can do this.'))
+
+      await wrapper.find('.icon-group button:last-child').trigger('click')
+      await flushPromises()
+
+      expect(useToastStore().error).toHaveBeenCalledWith('Only the creator can do this.')
+      expect(wrapper.find('.error-message').exists()).toBe(false)
+    })
+
+    it('shows a success toast after deleting a grid', async () => {
+      const wrapper = mountCard(grid(false))
+      useGridStore().deleteGrid.mockResolvedValue(true)
+
+      await wrapper.find('button[title="verb.delete"]').trigger('click')
+      await wrapper.find('.confirm-delete button').trigger('click')
+      await flushPromises()
+
+      expect(useGridStore().deleteGrid).toHaveBeenCalledWith(1)
+      expect(useToastStore().success).toHaveBeenCalledWith('toast.gridDeleted My grid')
+    })
+
+    it('shows an error toast and closes the confirmation when deleting fails', async () => {
+      const wrapper = mountCard(grid(false))
+      useGridStore().deleteGrid.mockRejectedValue(new Error('Server error'))
+
+      await wrapper.find('button[title="verb.delete"]').trigger('click')
+      await wrapper.find('.confirm-delete button').trigger('click')
+      await flushPromises()
+
+      expect(useToastStore().error).toHaveBeenCalledWith('Server error')
+      expect(wrapper.find('.confirm-delete').exists()).toBe(false)
+    })
   })
 })

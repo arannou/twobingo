@@ -5,11 +5,13 @@ import { onMounted, ref, useTemplateRef, nextTick, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useGridStore } from '../../stores/grid'
 import { useUserStore } from '../../stores/user'
+import { useToastStore } from '../../stores/toasts'
 
 
 const router = useRouter()
 const gridStore = useGridStore()
 const userStore = useUserStore()
+const toastStore = useToastStore()
 const { t } = useI18n()
 
 const props = defineProps({
@@ -29,13 +31,15 @@ const canPlay = computed(() => !isPending.value && !isKicked.value && !isBanned.
 
 const canEdit = computed(() => !!userStore.currentUser.username && !props.grid.isArchived && canPlay.value)
 
-const archiveError = ref(null)
+// success and errors are shown as toasts (TB-12)
 const onToggleArchive = async () => {
-  archiveError.value = null
+  const name = props.grid.name
+  const archived = !props.grid.isArchived
   try {
-    await gridStore.setArchived(props.grid.id, !props.grid.isArchived)
+    await gridStore.setArchived(props.grid.id, archived)
+    toastStore.success(t(archived ? 'toast.gridArchived' : 'toast.gridUnarchived', { name }))
   } catch (err) {
-    archiveError.value = err.message
+    toastStore.error(err.message)
   }
 }
 
@@ -65,14 +69,14 @@ const onDeleteClick = () => {
     confirmationVisible.value = true
 }
 
-const deleteError = ref(null)
 const onConfirmDelete = async () => {
-  deleteError.value = null
+  const name = props.grid.name
   try {
     await gridStore.deleteGrid(props.grid.id)
+    toastStore.success(t('toast.gridDeleted', { name }))
   } catch (err) {
     confirmationVisible.value = false
-    deleteError.value = err.message
+    toastStore.error(err.message)
   }
 }
 
@@ -119,8 +123,6 @@ const onClickPlay = () => {
         </button>
     </div>
     <p v-if="isPending" class="pending-message">{{ t('gridCard.pendingMessage') }}</p>
-    <p v-if="archiveError" class="banner error-message">{{ archiveError }}</p>
-    <p v-if="deleteError" class="banner error-message">{{ deleteError }}</p>
   </div>
 </template>
 

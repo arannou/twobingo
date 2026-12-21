@@ -4,6 +4,7 @@ import { computed, onBeforeMount, ref, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useUserStore } from '../../stores/user'
 import { useGridStore } from '../../stores/grid'
+import { useToastStore } from '../../stores/toasts'
 import CellComponent from './CellComponent.vue'
 
 import { THEMES, COLORS } from '../../variables'
@@ -12,6 +13,7 @@ const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
 const gridStore = useGridStore()
+const toastStore = useToastStore()
 const { t } = useI18n()
 const mode = ref('create')
 
@@ -130,21 +132,27 @@ const submit = () => {
   if (!editedGrid.value.gridColor) {
     editedGrid.value.gridColor = COLORS[0]
   }
+  // success and API errors are shown as toasts (TB-12); validation errors stay in the form
+  const name = editedGrid.value.name
   if (mode.value === 'create') {
-    gridStore.createGrid(editedGrid.value).then(() => {
+    return gridStore.createGrid(editedGrid.value).then(() => {
+      toastStore.success(t('toast.gridCreated', { name }))
       router.push('/')
+    }).catch(e => {
+      toastStore.error(e?.message ?? e)
     })
   } else if (mode.value === 'edit') {
     const gridId = gridStore.selectedGrid.id
     const joinModeChanged = canEditJoinMode.value && editedGrid.value.joinMode !== savedJoinMode.value
-    gridStore.updateGrid(gridId, editedGrid.value).then(() => {
+    return gridStore.updateGrid(gridId, editedGrid.value).then(() => {
       if (joinModeChanged) {
         return gridStore.setJoinMode(gridId, editedGrid.value.joinMode)
       }
     }).then(() => {
+      toastStore.success(t('toast.gridUpdated', { name }))
       router.push('/')
     }).catch(e => {
-    error.value = e?.message ?? e
+      toastStore.error(e?.message ?? e)
     })
   }
 }

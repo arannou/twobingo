@@ -6,6 +6,7 @@ import { useNotificationStore } from "./stores/notifications";
 import { useUserStore } from "./stores/user";
 
 import UserThumbnail from "./components/UserComponents/UserThumbnail.vue";
+import NotificationDisplay from "./components/NotificationDisplay.vue";
 
 const notificationStore = useNotificationStore();
 const userStore = useUserStore();
@@ -93,6 +94,7 @@ onUnmounted(() => {
     <main>
       <router-view />
     </main>
+    <NotificationDisplay />
   </div>
 </template>
 
