@@ -75,10 +75,15 @@ jar.
 
 ### Checked
 
-On 2026-12-21, on an empty PostgreSQL 17 database: the 15 Liquibase changesets ran, the 3 services became healthy,
+On 2026-12-21 (again after merging `main` with TB-21 and TB-12), on an empty PostgreSQL 17 database: the 16 Liquibase
+changesets ran, the 3 services became healthy,
 register, login, grid creation and list worked through the API, the CORS preflight answered
 `Access-Control-Allow-Origin: http://localhost`, the Socket.io handshake answered, a deep link such as `/grids/12` answered `index.html`, and in a browser
 the login page and the dashboard (with the new grid) worked.
+
+## Hosting online
+
+Options and costs to put the application online: [hosting-study.md](./hosting-study.md).
 
 ## Out of scope
 
