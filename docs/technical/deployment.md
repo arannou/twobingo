@@ -14,6 +14,19 @@ This document centralizes deployment-related decisions, referenced by `TB-18_doc
   [NOTIFICATIONCENTER.md](../../NOTIFICATIONCENTER.md)) must be externalized as environment variables,
   never hardcoded in `application.properties` or frontend `.env` files committed to the repository.
 
+Environment variables already read by the backend:
+
+| Variable | Property | Default (local development) |
+|----------|----------|-----------------------------|
+| `DB_URL` | `spring.datasource.url` | `jdbc:postgresql://localhost:5432/twobingo` |
+| `DB_USERNAME` | `spring.datasource.username` | `postgres` |
+| `DB_PASSWORD` | `spring.datasource.password` | `1234` (local only, always set it outside of local development) |
+| `TWOBINGO_CORS_ALLOWED_ORIGINS` | `twobingo.cors.allowed-origins` | `http://localhost:5173,http://localhost,http://localhost:80` |
+
+`TWOBINGO_CORS_ALLOWED_ORIGINS` is the comma separated list of the frontend origins (scheme, host and port, for
+example `https://twobingo.example.com`). It is used for the REST API and for the Socket.io handshake, see
+[security.md](./security.md#transport--configuration).
+
 ## Target setup
 
 - A `docker-compose.yml` at the repository root should orchestrate: `backend`, `frontend`, `postgres`.

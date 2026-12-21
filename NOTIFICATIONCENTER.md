@@ -17,6 +17,9 @@ read the new state with the REST API.
 
 - Port **9092**, host `0.0.0.0`: `socketio.port` and `socketio.host` in `application.properties`.
 - `SocketIOConfig` (`src/main/java/com/twobingo/config/SocketIOConfig.java`) creates and starts the server.
+- Allowed origins (TB-19): the handshake is refused when its `Origin` header is not in
+  `twobingo.cors.allowed-origins` (same list as the REST API, see
+  [security.md](docs/technical/security.md#transport--configuration)). There is no `*` origin any more.
 
 ### Components
 
