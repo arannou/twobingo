@@ -18,6 +18,7 @@ const { t } = useI18n()
 const mode = ref('create')
 
 
+// key of the validation error in the locale files (translated in the template, so it follows the language)
 const error = ref(null)
 
 
@@ -112,15 +113,15 @@ const handleCellUpdate = (cellIndex, cellData) => {
 const validateGrid = () => {
   error.value = null
   if (!editedGrid.value.name) {
-    error.value = 'Please enter a grid name'
+    error.value = 'gridEditor.errors.nameRequired'
     return false
   }
   if (editedGrid.value.size < 3 || editedGrid.value.size > 5) {
-    error.value = 'Grid size must be between 3 and 5'
+    error.value = 'gridEditor.errors.sizeRange'
     return false
   }
   if (!editedGrid.value.cells) {
-    error.value = 'Grid must have at least one cell'
+    error.value = 'gridEditor.errors.cellsRequired'
     return false
   }
   return true
@@ -166,15 +167,15 @@ onBeforeUnmount(() => {
   <div class="grid-editor">
     <div class="form">
       <div class="name-input">
-        <label for="grid-name">Grid Name</label>
-        <input type="text" name="grid-name" id="grid-name" v-model="editedGrid.name" placeholder="Grid Name" autocomplete="off">
+        <label for="grid-name">{{ t('gridEditor.name') }}</label>
+        <input type="text" name="grid-name" id="grid-name" v-model="editedGrid.name" :placeholder="t('gridEditor.name')" autocomplete="off">
       </div>
       <div class="description-input">
-        <label for="grid-description">Description</label>
-        <textarea name="grid-description" id="grid-description" v-model="editedGrid.description" placeholder="Grid Description"></textarea>
+        <label for="grid-description">{{ t('gridEditor.description') }}</label>
+        <textarea name="grid-description" id="grid-description" v-model="editedGrid.description" :placeholder="t('gridEditor.descriptionPlaceholder')"></textarea>
       </div>
       <div class="size-selection">
-        <label for="grid-size">Size</label>
+        <label for="grid-size">{{ t('gridEditor.size') }}</label>
         <select name="grid-size" id="grid-size" v-model="editedGrid.size">
           <option value="3">3x3</option>
           <option value="4">4x4</option>
@@ -182,7 +183,7 @@ onBeforeUnmount(() => {
         </select>
       </div>
       <div class="theme-selection">
-        <label for="grid-theme">Theme</label>
+        <label for="grid-theme">{{ t('gridEditor.theme') }}</label>
         <select name="grid-theme" id="grid-theme" v-model="editedGrid.theme">
           <option v-for="theme in THEMES" :value="theme">
             {{ theme }}
@@ -190,7 +191,7 @@ onBeforeUnmount(() => {
         </select>
       </div>
       <div class="color-selection">
-        <label for="grid-color">Color</label>
+        <label for="grid-color">{{ t('gridEditor.color') }}</label>
         <select name="grid-color" id="grid-color" v-model="editedGrid.gridColor">
           <option v-for="color in COLORS" :value="color">
             {{ color.name }}
@@ -208,15 +209,15 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="button-group">
-        <button type="submit" class="primary" @click="submit()">Save</button>
-        <button type="submit" @click="router.push('/')">Cancel</button>
+        <button type="submit" class="primary" @click="submit()">{{ t('gridEditor.save') }}</button>
+        <button type="submit" @click="router.push('/')">{{ t('gridEditor.cancel') }}</button>
       </div>
-      <div v-if="error" class="banner error-message">{{ error }}</div>
+      <div v-if="error" class="banner error-message">{{ t(error) }}</div>
 
     </div>
 
     <div class="preview">
-      <h3>Preview</h3>
+      <h3>{{ t('gridEditor.preview') }}</h3>
       <div class="grid-preview" :class="'theme-' +editedGrid.theme" >
         <div class="grid-container" :class="'size-' +editedGrid.size + ' color-' + editedGrid.gridColor.name.toLowerCase().replace(/\s/g, '-')">
         <div v-for="n in parseInt(editedGrid.size)*parseInt(editedGrid.size)" :key="'row-' + n" class="grid-cell">

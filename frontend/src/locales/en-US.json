@@ -66,6 +66,20 @@
         "joinModes": {
             "OPEN": "Open (anyone with the link)",
             "APPROVAL": "On approval"
+        },
+        "name": "Grid name",
+        "description": "Description",
+        "descriptionPlaceholder": "Grid description",
+        "size": "Size",
+        "theme": "Theme",
+        "color": "Color",
+        "save": "Save",
+        "cancel": "Cancel",
+        "preview": "Preview",
+        "errors": {
+            "nameRequired": "Please enter a grid name.",
+            "sizeRange": "The grid size must be between 3 and 5.",
+            "cellsRequired": "The grid must have at least one cell."
         }
     },
     "toast": {

@@ -40,6 +40,8 @@ events to also cover local frontend actions: API call success (grid created/upda
   [error-codes.md](../../../technical/error-codes.md)). Before, a failed grid creation showed nothing at all.
 - The inline error banners of `GridCard.vue` (archive, delete) are replaced by toasts. The validation errors of
   `GridEditor.vue` stay in the form.
+- The validation errors and the labels of `GridEditor.vue` are translated (`gridEditor.*` keys); the error is kept
+  as a locale key, so it changes with the language.
 - Technical documentation: [ARCHITECTURE.md](../../../technical/ARCHITECTURE.md#toast-notifications-tb-12).
 - Tests: `stores/__tests__/toasts.spec.js`, `components/__tests__/NotificationDisplay.spec.js`,
   `GridCard.spec.js` (toasts section), `GridEditor.spec.js`.

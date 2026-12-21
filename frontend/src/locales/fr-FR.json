@@ -66,6 +66,20 @@
         "joinModes": {
             "OPEN": "Ouvert (toute personne ayant le lien)",
             "APPROVAL": "Sur validation"
+        },
+        "name": "Nom de la grille",
+        "description": "Description",
+        "descriptionPlaceholder": "Description de la grille",
+        "size": "Taille",
+        "theme": "Thème",
+        "color": "Couleur",
+        "save": "Enregistrer",
+        "cancel": "Annuler",
+        "preview": "Aperçu",
+        "errors": {
+            "nameRequired": "Veuillez saisir un nom de grille.",
+            "sizeRange": "La taille de la grille doit être entre 3 et 5.",
+            "cellsRequired": "La grille doit avoir au moins une case."
         }
     },
     "toast": {

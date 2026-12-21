@@ -4,6 +4,8 @@ import { createTestingPinia } from '@pinia/testing'
 import GridEditor from '../GridEditor.vue'
 import { useGridStore } from '../../../stores/grid'
 import { useToastStore } from '../../../stores/toasts'
+import enUS from '../../../locales/en-US.json'
+import frFR from '../../../locales/fr-FR.json'
 
 const router = { push: vi.fn() }
 
@@ -88,8 +90,35 @@ describe('GridEditor toasts (TB-12)', () => {
     await wrapper.find('button.primary').trigger('click')
     await flushPromises()
 
-    expect(wrapper.find('.error-message').exists()).toBe(true)
+    expect(wrapper.find('.error-message').text()).toBe('gridEditor.errors.nameRequired')
     expect(gridStore.createGrid).not.toHaveBeenCalled()
     expect(toastStore.error).not.toHaveBeenCalled()
+  })
+
+  it('asks for at least one cell, with a translated message', async () => {
+    const { wrapper, gridStore } = mountEditor()
+    await wrapper.find('#grid-name').setValue('My grid')
+
+    await wrapper.find('button.primary').trigger('click')
+
+    expect(wrapper.find('.error-message').text()).toBe('gridEditor.errors.cellsRequired')
+    expect(gridStore.createGrid).not.toHaveBeenCalled()
+  })
+})
+
+describe('GridEditor translations', () => {
+  const keys = (obj, prefix = '') => Object.entries(obj).flatMap(([key, value]) =>
+    typeof value === 'object' ? keys(value, `${prefix}${key}.`) : [`${prefix}${key}`])
+
+  it('has the same gridEditor texts in English and French', () => {
+    expect(keys(frFR.gridEditor).sort()).toEqual(keys(enUS.gridEditor).sort())
+  })
+
+  it('has a text for every validation error', () => {
+    for (const locale of [enUS, frFR]) {
+      for (const key of ['nameRequired', 'sizeRange', 'cellsRequired']) {
+        expect(locale.gridEditor.errors[key]).toBeTruthy()
+      }
+    }
   })
 })
