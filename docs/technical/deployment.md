@@ -16,8 +16,69 @@ This document centralizes deployment-related decisions, referenced by `TB-18_doc
 
 ## Target setup
 
-- A `docker-compose.yml` at the repository root should orchestrate: `backend`, `frontend`, `postgres`.
-- Document required environment variables in a `.env.example` file.
+Implemented by [TB-18](../specifications/features/done/TB-18_docker-deployment.md).
+
+```bash
+cp .env.example .env        # then set POSTGRES_PASSWORD (required)
+docker compose up --build   # or -d to run in the background
+```
+
+Then open `http://localhost` (or `http://localhost:<FRONTEND_PORT>`). Stop with `docker compose down`. The database
+is kept in the `postgres-data` volume; `docker compose down -v` deletes it.
+
+### Files
+
+| File | Role |
+|------|------|
+| `docker-compose.yml` | Starts the 3 services: `postgres`, `backend`, `frontend`. |
+| `.env.example` | The variables of `docker-compose.yml`, with their default values. Copy it to `.env` (ignored by git). |
+| `Dockerfile` (root) | Backend image. Stage 1 builds the jar with Maven and Java 25 (tests are skipped: they run in development). Stage 2 runs the jar with a Java 25 JRE, as a non-root user. |
+| `.dockerignore` (root) | Only `pom.xml` and `src/` go to the backend build. |
+| `frontend/Dockerfile` | Frontend image. Stage 1 runs `npm ci` and `npm run build`. Stage 2 serves `dist/` with nginx. |
+| `frontend/nginx.conf` | Sends unknown paths to `index.html` (Vue router history mode), caches `/assets/` for one year, never caches `index.html`. |
+
+### Services
+
+| Service | Image | Port on the host | Notes |
+|---------|-------|------------------|-------|
+| `postgres` | `postgres:17-alpine` | none | Data in the `postgres-data` volume. Health check with `pg_isready`. |
+| `backend` | built from `Dockerfile` | `BACKEND_PORT` (8081) and `SOCKET_PORT` (9092) | Starts when the database is healthy. Liquibase creates or updates the tables at start. Health check: `GET /api/twobingo/health`. |
+| `frontend` | built from `frontend/Dockerfile` | `FRONTEND_PORT` (80) | Starts when the backend is healthy. |
+
+The browser calls the backend directly: the frontend code has `http://localhost:8081` (API) and
+`http://localhost:9092` (Socket.io) in `services/api.js` and `services/notificationCenter.js`. So the backend ports
+are published on the host, and the setup only works when the browser runs on the same machine. Keep
+`BACKEND_PORT=8081` and `SOCKET_PORT=9092` until these URLs are configurable.
+
+### Environment variables
+
+Set in `.env` (see `.env.example`):
+
+| Variable | Default | Used for |
+|----------|---------|----------|
+| `POSTGRES_PASSWORD` | none, required | Password of the database user. `docker compose` stops with an error if it is missing. |
+| `POSTGRES_DB` | `twobingo` | Database name. |
+| `POSTGRES_USER` | `twobingo` | Database user. |
+| `FRONTEND_PORT` | `80` | Port of the web site on the host. |
+| `BACKEND_PORT` | `8081` | Port of the REST API on the host. |
+| `SOCKET_PORT` | `9092` | Port of the Socket.io server on the host. |
+| `TWOBINGO_CORS_ALLOWED_ORIGINS` | `http://localhost` | Frontend origins allowed to call the API (TB-19). It must match the URL opened in the browser. |
+
+`docker-compose.yml` gives the database settings to the backend with the standard Spring Boot variables
+`SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD`. Spring Boot reads them
+before `application.properties`, so no property file changes.
+
+`application.properties` has development settings. `docker-compose.yml` turns them off with environment variables:
+H2 console off, request details not logged, `INFO` logs instead of `DEBUG`/`TRACE` (the SQL parameters, which can
+hold tokens, are not logged), no stack trace in the error answers. Spring Boot DevTools is not in the packaged
+jar.
+
+### Checked
+
+On 2026-12-21, on an empty PostgreSQL 17 database: the 15 Liquibase changesets ran, the 3 services became healthy,
+register, login, grid creation and list worked through the API, the CORS preflight answered
+`Access-Control-Allow-Origin: http://localhost`, the Socket.io handshake answered, a deep link such as `/grids/12` answered `index.html`, and in a browser
+the login page and the dashboard (with the new grid) worked.
 
 ## Out of scope
 
