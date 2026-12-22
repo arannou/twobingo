@@ -15,6 +15,9 @@ public class SocketIOConfig {
 
     private static final Logger logger = LoggerFactory.getLogger(SocketIOConfig.class);
 
+    /** Maximum size of a message sent by a client (TB-19). */
+    static final int MAX_PAYLOAD_BYTES = 64 * 1024;
+
     @Value("${socketio.port:9092}")
     private int port;
 
@@ -32,8 +35,13 @@ public class SocketIOConfig {
         // and the handshake below refuses the origins that are not in twobingo.cors.allowed-origins.
         config.setOrigin(null);
         config.setAuthorizationListener(originCheck(allowedOrigins));
-        config.setMaxHttpContentLength(1024 * 1024 * 100); // 100MB
-        config.setMaxFramePayloadLength(1024 * 1024 * 100); // 100MB
+        // TB-19: the clients only send a token and small events ({ gridId }). A bigger limit would let
+        // anybody fill the memory of the server, because the limit applies before the token is checked.
+        config.setMaxHttpContentLength(MAX_PAYLOAD_BYTES);
+        config.setMaxFramePayloadLength(MAX_PAYLOAD_BYTES);
+        // the limits above count the compressed bytes: without compression, a small message cannot become a huge one
+        config.setWebsocketCompression(false);
+        config.setHttpCompression(false);
 
         socketIOServer = new SocketIOServer(config);
 

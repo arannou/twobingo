@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createTestingPinia } from '@pinia/testing'
 import GridEditor from '../GridEditor.vue'
+import CellComponent from '../CellComponent.vue'
 import { useGridStore } from '../../../stores/grid'
 import { useToastStore } from '../../../stores/toasts'
 import enUS from '../../../locales/en-US.json'
@@ -103,6 +104,24 @@ describe('GridEditor toasts (TB-12)', () => {
 
     expect(wrapper.find('.error-message').text()).toBe('gridEditor.errors.cellsRequired')
     expect(gridStore.createGrid).not.toHaveBeenCalled()
+  })
+})
+
+describe('Text limits (TB-19)', () => {
+  it('limits the grid name and description like the backend', () => {
+    const { wrapper } = mountEditor()
+
+    expect(wrapper.find('#grid-name').attributes('maxlength')).toBe('255')
+    expect(wrapper.find('#grid-description').attributes('maxlength')).toBe('1000')
+  })
+
+  it('limits the cell content like the backend', () => {
+    const wrapper = mount(CellComponent, {
+      props: { data: { content: 'a', position: 1 } },
+      global: { plugins: [createTestingPinia({ createSpy: vi.fn })] },
+    })
+
+    expect(wrapper.find('.content-input').attributes('maxlength')).toBe('1000')
   })
 })
 

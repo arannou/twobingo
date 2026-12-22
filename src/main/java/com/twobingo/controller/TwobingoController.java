@@ -177,6 +177,9 @@ public class TwobingoController {
         List<Cell> cells = new ArrayList<>();
         if (gridDto.getCells() != null) {
             for (CellDto cellDto : gridDto.getCells()) {
+                if (cellDto == null) {
+                    continue;
+                }
                 Cell cell = new Cell();
                 cell.setContent(cellDto.getContent());
                 cell.setIsChecked(cellDto.getChecked());
@@ -207,11 +210,10 @@ public class TwobingoController {
             throw new ValidationException(ErrorCode.INVALID_ID);
         }
 
-        // ensure user is participating in the grid before allowing update
+        // only the creator can edit the grid (decision 2026-12-22 #2)
         Grid grid = gridService.getGridById(id).orElseThrow(() -> new NotFoundException(ErrorCode.GRID_NOT_FOUND));
-        Participation participation = participationService.getParticipationByGridAndUser(user, grid);
-        if (participation == null || !participation.isApproved()) {
-            throw new ForbiddenException(ErrorCode.APPROVED_PARTICIPANT_ONLY);
+        if (!grid.isCreatedBy(user)) {
+            throw new ForbiddenException(ErrorCode.CREATOR_ONLY);
         }
         Grid updatedGrid = gridService.updateGrid(id, gridDetails);
         return ResponseEntity.ok(updatedGrid.toResponseMap());

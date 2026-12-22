@@ -81,7 +81,7 @@ watch(() => props.data, (newdata) => {
 <template>
   <div :class="'cell-component ' + (isChecked ? 'checked' : '')" @click="clickCell()" @focusout="evt => closeEdition(evt)" >
     <span v-if="mode === 'read'">{{ editedCell.content  ?? index }}</span>
-    <input class="content-input" ref="editInput" :name="'cell-content-' + index" v-show="mode === 'edit'" type="text" v-model="editedCell.content"/>
+    <input class="content-input" ref="editInput" :name="'cell-content-' + index" v-show="mode === 'edit'" type="text" maxlength="1000" v-model="editedCell.content"/>
     <input class="check-input" v-show="mode !== 'edit'" type="checkbox" :disabled="readonly"
     :checked="isChecked" v-model="editedCell.isChecked" @change="$emit('check', editedCell.isChecked)"/>
   </div>

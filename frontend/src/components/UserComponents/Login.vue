@@ -74,8 +74,10 @@ onMounted(() => {
         </template>
         <template v-else>
             <a href="#" @click="router.push('/login')">{{ t('login.haveAccount') }}</a>
-            <input v-model="username" name="username" type="text" :placeholder="t('login.username')" />
-            <input v-model="password" name="password" type="password" :placeholder="t('login.password')" @keydown.enter="register()"/>
+            <input v-model="username" name="username" type="text" maxlength="255" :placeholder="t('login.username')" />
+            <input v-model="password" name="password" type="password" :placeholder="t('login.password')"
+                aria-describedby="password-hint" @keydown.enter="register()"/>
+            <small id="password-hint">{{ t('login.passwordHint') }}</small>
             <input v-model="repeatedPassword" name="repeatedPassword" type="password" :placeholder="t('login.repeatPassword')" />
 
             <div v-if="hasGuestGames" class="link-games">

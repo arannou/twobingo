@@ -20,6 +20,7 @@
         "cancel": "Cancel",
         "haveAccount": "Already have an account? Login here",
         "repeatPassword": "Repeat Password",
+        "passwordHint": "Use at least 8 characters.",
         "register": "Register",
         "linkGames": "Link the games I played without an account, with this pseudo:",
         "linkPseudo": "Pseudo used in your games"
@@ -138,7 +139,7 @@
         "E019-grid-read-only": "This grid is archived and read-only.",
         "E020-participation-not-pending": "This request was already handled.",
         "E021-grid-name-required": "Please enter a grid name.",
-        "E022-grid-size-invalid": "The grid size is not valid.",
+        "E022-grid-size-invalid": "The grid size must be between 3 and 5.",
         "E023-cells-required": "The grid needs at least one cell.",
         "E024-too-many-cells": "The grid has more cells than its size allows.",
         "E025-cell-content-required": "Please write something in at least one cell.",
@@ -149,6 +150,9 @@
         "E030-participation-not-approved": "Only an approved player can be removed.",
         "E031-kick-needs-approval-mode": "You can only remove a player when the grid is in \"On approval\" mode. Ban the player instead.",
         "E032-participation-already-banned": "This player is already banned.",
-        "E033-grid-not-full": "This grid has empty cells. It cannot be played until the creator fills all the cells."
+        "E033-grid-not-full": "This grid has empty cells. It cannot be played until the creator fills all the cells.",
+        "E034-text-too-long": "This text is too long. Please make it shorter.",
+        "E035-password-too-weak": "This password is too weak. Use at least 8 characters, and avoid common passwords and your username.",
+        "E036-password-too-long": "This password is too long. Please choose a shorter one."
     }
 }

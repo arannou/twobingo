@@ -21,7 +21,9 @@ import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -56,11 +58,29 @@ public class GridService {
         return gridRepository.findByCreator(creator);
     }
 
+    /** Biggest grid that the editor can create (5x5). */
+    static final int MAX_GRID_SIZE = 5;
+
+    // same as the length of the columns
+    static final int MAX_NAME_LENGTH = 255;
+    static final int MAX_DESCRIPTION_LENGTH = 1000;
+    static final int MAX_THEME_LENGTH = 100;
+    static final int MAX_COLOR_LENGTH = 50;
+    static final int MAX_CONTENT_LENGTH = 1000;
+
+    /** TB-19: refuse a text that does not fit in its column (it was an error 500). */
+    private static void checkLength(String field, String text, int max) throws ValidationException {
+        if (text != null && text.length() > max) {
+            throw new ValidationException(ErrorCode.TEXT_TOO_LONG,
+                    field + " cannot be longer than " + max + " characters");
+        }
+    }
+
     private Boolean isValidGrid(Grid grid) throws ValidationException {
         if (grid.getName() == null || grid.getName().isEmpty()) {
             throw new ValidationException(ErrorCode.GRID_NAME_REQUIRED);
         }
-        if (grid.getSize() == null || grid.getSize() <= 0) {
+        if (grid.getSize() == null || grid.getSize() <= 0 || grid.getSize() > MAX_GRID_SIZE) {
             throw new ValidationException(ErrorCode.GRID_SIZE_INVALID);
         }
         // TBBUG-001: a grid without a cell list is invalid (it was a NullPointerException)
@@ -76,9 +96,48 @@ public class GridService {
         if (!hasContent) {
             throw new ValidationException(ErrorCode.CELL_CONTENT_REQUIRED);
         }
+        checkLength("Name", grid.getName(), MAX_NAME_LENGTH);
+        checkLength("Description", grid.getDescription(), MAX_DESCRIPTION_LENGTH);
+        checkLength("Theme", grid.getTheme(), MAX_THEME_LENGTH);
+        checkLength("Color", grid.getColor(), MAX_COLOR_LENGTH);
+        for (Cell cell : grid.getCells()) {
+            if (cell != null) {
+                checkLength("Cell content", cell.getContent(), MAX_CONTENT_LENGTH);
+            }
+        }
 
         return true;
     }
+
+    /**
+     * The existing cells of a grid by id, after checking that the update only touches this grid (TBBUG-014):
+     * a cell id of another grid is refused like an unknown id, and new cells cannot make the grid bigger than
+     * its size. Nothing is saved before this check.
+     */
+    private Map<Long, Cell> checkCellsOfGrid(Long gridId, Grid gridDetails)
+            throws ValidationException, NotFoundException {
+        Map<Long, Cell> existingCells = new HashMap<>();
+        for (Cell cell : cellRepository.findByGrid_Id(gridId)) {
+            existingCells.put(cell.getId(), cell);
+        }
+        long newCells = 0;
+        for (Cell cell : gridDetails.getCells()) {
+            if (cell == null) {
+                continue;
+            }
+            if (cell.getId() == null) {
+                newCells++;
+            } else if (!existingCells.containsKey(cell.getId())) {
+                logger.warn("Update refused: cell {} is not in grid {}", cell.getId(), gridId);
+                throw new NotFoundException(ErrorCode.CELL_NOT_FOUND);
+            }
+        }
+        if (newCells > 0 && existingCells.size() + newCells > (long) gridDetails.getSize() * gridDetails.getSize()) {
+            throw new ValidationException(ErrorCode.TOO_MANY_CELLS);
+        }
+        return existingCells;
+    }
+
     public Grid createGrid(Grid grid) throws ValidationException {
         isValidGrid(grid);
         // for each cell in grid.cells, create a new Cell object and set its grid
@@ -88,6 +147,7 @@ public class GridService {
             for (Cell cell : grid.getCells()) {
                 if (cell == null)
                     continue;
+                cell.setIsChecked(Boolean.TRUE.equals(cell.getIsChecked()));
                 createdCells.add(cellRepository.save(cell));
             }
         }
@@ -105,6 +165,8 @@ public class GridService {
      * @throws ValidationException   if the new grid data is not valid
      * @throws ConflictException     if the grid is archived (GRID_READ_ONLY):
      *                               archived grids are read-only (TBBUG-010)
+     * @throws NotFoundException     if the grid does not exist, or if a cell id is not a cell of this grid
+     *                               (TBBUG-014)
      */
     public Grid updateGrid(@NonNull Long id, Grid gridDetails) throws ValidationException, NotFoundException, ConflictException {
         isValidGrid(gridDetails);
@@ -115,6 +177,7 @@ public class GridService {
                 logger.warn("Update refused: grid {} is archived", id);
                 throw new ConflictException(ErrorCode.GRID_READ_ONLY);
             }
+            Map<Long, Cell> existingCells = checkCellsOfGrid(id, gridDetails);
             grid.setName(gridDetails.getName());
             grid.setDescription(gridDetails.getDescription());
             grid.setSize(gridDetails.getSize());
@@ -124,16 +187,12 @@ public class GridService {
             // have dedicated creator-only operations, the creator never changes.
             Grid updatedGrid = gridRepository.save(grid);
             for (Cell cellDetails : gridDetails.getCells()) {
-                Long cellId = cellDetails.getId();
-                Cell cell = new Cell();
-                if (cellId != null) {
-                    Optional<Cell> cellOpt = cellRepository.findById(cellId);
-                    if (cellOpt.isPresent()) {
-                        cell = cellOpt.get();
-                    }
+                if (cellDetails == null) {
+                    continue;
                 }
+                Cell cell = cellDetails.getId() != null ? existingCells.get(cellDetails.getId()) : new Cell();
                 cell.setContent(cellDetails.getContent());
-                cell.setIsChecked(cellDetails.getIsChecked());
+                cell.setIsChecked(Boolean.TRUE.equals(cellDetails.getIsChecked()));
                 cell.setPosition(cellDetails.getPosition());
                 cell.setGrid(updatedGrid);
 

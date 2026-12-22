@@ -1,5 +1,6 @@
 package com.twobingo.service;
 
+import com.twobingo.exceptions.ErrorCode;
 import com.twobingo.exceptions.ForbiddenException;
 import com.twobingo.exceptions.NotFoundException;
 import com.twobingo.exceptions.ConflictException;
@@ -305,7 +306,7 @@ class GridServiceTest {
 
         assertThatThrownBy(() -> gridService.createGrid(grid))
                 .isInstanceOf(ValidationException.class)
-                .hasMessage("Grid size must be a positive integer");
+                .hasMessage("Grid size must be between 1 and 5");
     }
 
     @Test
@@ -547,5 +548,104 @@ class GridServiceTest {
         assertThatThrownBy(() -> gridService.createGrid(grid))
                 .isInstanceOf(ValidationException.class)
                 .hasMessageContaining("content length");
+    }
+
+    @Test
+    void updateGrid_withCellOfAnotherGrid_isRejectedBeforeAnySave() {
+        // TBBUG-014
+        Grid grid = validGrid("a");
+        grid.setId(1L);
+        Cell own = new Cell("mine");
+        own.setId(5L);
+        when(gridRepository.findById(1L)).thenReturn(Optional.of(grid));
+        when(cellRepository.findByGrid_Id(1L)).thenReturn(List.of(own));
+        Cell ownUpdate = new Cell("changed");
+        ownUpdate.setId(5L);
+        Cell foreign = new Cell("hacked");
+        foreign.setId(77L);
+        Grid details = validGrid("a");
+        details.setCells(List.of(ownUpdate, foreign));
+
+        assertThatThrownBy(() -> gridService.updateGrid(1L, details))
+                .isInstanceOfSatisfying(NotFoundException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.CELL_NOT_FOUND));
+
+        assertThat(own.getContent()).isEqualTo("mine");
+        verify(gridRepository, never()).save(any(Grid.class));
+        verify(cellRepository, never()).save(any(Cell.class));
+        verifyNoInteractions(gridSyncService);
+    }
+
+    @Test
+    void updateGrid_updatesOwnCellAndAddsNewOne() throws Exception {
+        Grid grid = validGrid("a");
+        grid.setId(1L);
+        Cell own = new Cell("old");
+        own.setId(5L);
+        when(gridRepository.findById(1L)).thenReturn(Optional.of(grid));
+        when(gridRepository.save(any(Grid.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(cellRepository.findByGrid_Id(1L)).thenReturn(List.of(own));
+        Cell ownUpdate = new Cell("changed");
+        ownUpdate.setId(5L);
+        ownUpdate.setIsChecked(null);
+        Grid details = validGrid("a");
+        details.setSize(2);
+        details.setCells(new ArrayList<>(java.util.Arrays.asList(ownUpdate, null, new Cell("new"))));
+
+        gridService.updateGrid(1L, details);
+
+        assertThat(own.getContent()).isEqualTo("changed");
+        assertThat(own.getIsChecked()).isFalse();
+        verify(cellRepository, times(2)).save(any(Cell.class));
+    }
+
+    @Test
+    void updateGrid_newCellsOverTheGridSize_isRejected() {
+        Grid grid = validGrid("a");
+        grid.setId(1L);
+        Cell own = new Cell("only one");
+        own.setId(5L);
+        when(gridRepository.findById(1L)).thenReturn(Optional.of(grid));
+        when(cellRepository.findByGrid_Id(1L)).thenReturn(List.of(own));
+        Grid details = validGrid("a");
+        details.setSize(1);
+        details.setCells(List.of(new Cell("one more")));
+
+        assertThatThrownBy(() -> gridService.updateGrid(1L, details))
+                .isInstanceOfSatisfying(ValidationException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.TOO_MANY_CELLS));
+        verify(cellRepository, never()).save(any(Cell.class));
+    }
+
+    @Test
+    void createGrid_withTooLongTexts_isRejected() {
+        Grid name = validGrid("a");
+        name.setName("n".repeat(256));
+        Grid description = validGrid("a");
+        description.setDescription("d".repeat(1001));
+        Grid theme = validGrid("a");
+        theme.setTheme("t".repeat(101));
+        Grid color = validGrid("a");
+        color.setColor("c".repeat(51));
+        Grid content = validGrid("c".repeat(1001));
+
+        for (Grid grid : List.of(name, description, theme, color, content)) {
+            assertThatThrownBy(() -> gridService.createGrid(grid))
+                    .isInstanceOfSatisfying(ValidationException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.TEXT_TOO_LONG));
+        }
+        verifyNoInteractions(gridRepository, cellRepository);
+    }
+
+    @Test
+    void createGrid_withSizeOverTheMaximum_isRejected() {
+        // 65536 x 65536 is 0 with an int: the old check was not reliable for big sizes
+        for (int size : new int[] { 6, 65536 }) {
+            Grid grid = validGrid("a");
+            grid.setSize(size);
+            assertThatThrownBy(() -> gridService.createGrid(grid))
+                    .isInstanceOfSatisfying(ValidationException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.GRID_SIZE_INVALID));
+        }
     }
 }

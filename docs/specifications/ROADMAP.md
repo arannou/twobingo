@@ -13,6 +13,7 @@
 * TB-21_completion-detection.md : collective win when all the cells are checked (`grid:completed`)
 * TB-12_toast-notifications.md : toast popups for grid actions and API errors
 * TB-18_docker-deployment.md : docker compose with PostgreSQL, backend and frontend
+* TB-19_app-security-hardening.md : CORS, OWASP Top 10 review and fixes
 
 ## In progress
 
@@ -24,6 +25,7 @@
 ## Todo
 
 ### Priority high
+* TB-24_login-and-token-protection.md : limit login attempts, token expiry, hashed tokens (before going online)
 * fix creator issue ? is it done ?
 * TB-06_archive-grid.md : archive a grid without deleting it
 * TB-07_grid-join-settings.md : grid settings, join with link or with approval
@@ -36,7 +38,7 @@
 * TB-13_add-tests.md : add tests
 * TB-16_auto-cleanup-admin.md : add auto-clean up and management interface
 * TB-17_about-legal-contact.md : add about and legal and contact
-* TB-19_app-security-hardening.md : ensure app is secure
+* TB-25_production-settings-and-dependencies.md : safe default settings, vue-i18n 11
 * TB-20_cell-order-mode.md : feature: ordered cells or random
 
 ## Future Enhancements (AI generated, not priorized)

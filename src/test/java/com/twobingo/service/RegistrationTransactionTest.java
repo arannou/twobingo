@@ -49,7 +49,7 @@ class RegistrationTransactionTest {
 
         User user = new User();
         user.setUsername(username);
-        user.setPassword("pwd");
+        user.setPassword("grid-secret-1");
         assertThatThrownBy(() -> userService.registerUser(user, "guest-token", "Toto"))
                 .isInstanceOf(IllegalStateException.class);
 

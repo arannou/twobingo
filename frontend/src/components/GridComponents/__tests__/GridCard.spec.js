@@ -65,6 +65,8 @@ describe('GridCard', () => {
     const wrapper = mountCard({ ...grid(false), creatorUsername: 'bob', participationStatus: 'APPROVED' })
 
     expect(wrapper.find('.play-button').exists()).toBe(true)
+    // only the creator can edit the grid (decision 2026-12-22 #2)
+    expect(wrapper.find('.edit-button').exists()).toBe(false)
     expect(wrapper.find('.pending-badge').exists()).toBe(false)
   })
 

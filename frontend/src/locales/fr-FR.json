@@ -20,6 +20,7 @@
         "cancel": "Annuler",
         "haveAccount": "Déjà un compte ? Se connecter ici",
         "repeatPassword": "Répéter le mot de passe",
+        "passwordHint": "Utilisez au moins 8 caractères.",
         "register": "S'inscrire",
         "linkGames": "Lier les parties jouées sans compte, avec ce pseudo :",
         "linkPseudo": "Pseudo utilisé dans vos parties"
@@ -138,7 +139,7 @@
         "E019-grid-read-only": "Cette grille est archivée et en lecture seule.",
         "E020-participation-not-pending": "Cette demande a déjà été traitée.",
         "E021-grid-name-required": "Veuillez saisir un nom de grille.",
-        "E022-grid-size-invalid": "La taille de la grille n'est pas valide.",
+        "E022-grid-size-invalid": "La taille de la grille doit être comprise entre 3 et 5.",
         "E023-cells-required": "La grille doit avoir au moins une case.",
         "E024-too-many-cells": "La grille a plus de cases que sa taille ne le permet.",
         "E025-cell-content-required": "Veuillez écrire quelque chose dans au moins une case.",
@@ -149,6 +150,9 @@
         "E030-participation-not-approved": "Seul un joueur accepté peut être retiré.",
         "E031-kick-needs-approval-mode": "Vous pouvez retirer un joueur seulement si la grille est en mode « Sur validation ». Bannissez plutôt ce joueur.",
         "E032-participation-already-banned": "Ce joueur est déjà banni.",
-        "E033-grid-not-full": "Cette grille a des cases vides. On ne peut pas y jouer tant que le créateur n'a pas rempli toutes les cases."
+        "E033-grid-not-full": "Cette grille a des cases vides. On ne peut pas y jouer tant que le créateur n'a pas rempli toutes les cases.",
+        "E034-text-too-long": "Ce texte est trop long. Veuillez le raccourcir.",
+        "E035-password-too-weak": "Ce mot de passe est trop faible. Utilisez au moins 8 caractères et évitez les mots de passe courants et votre nom d'utilisateur.",
+        "E036-password-too-long": "Ce mot de passe est trop long. Veuillez en choisir un plus court."
     }
 }

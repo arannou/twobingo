@@ -10,7 +10,9 @@ agentic coding assistant.
 ## Authentication & credentials
 
 - Passwords must never be stored in plain text. Use a strong, salted hashing algorithm (e.g. BCrypt).
-- Reject weak passwords at registration (minimum length, no common passwords).
+- Reject weak passwords at registration (minimum length, no common passwords). `UserService.checkNewPassword`:
+  8 characters or more, 72 bytes or less (BCrypt limit), not a very common password, not the username.
+  Passwords of existing accounts still work.
 - Session/token handling must avoid leaking identifiers in URLs or logs.
 
 ## Access control
@@ -20,6 +22,9 @@ agentic coding assistant.
 - Reading a grid (`GET /grids/{id}`) is limited to the grid creator and the approved participants (not pending,
   kicked or banned, `ParticipationService.canViewGrid`), otherwise 403 (TBBUG-007, TB-22). The grid answer has the invitation link
   (`shareURL`).
+- Only the creator can edit a grid (`PUT /grids/{id}`, 403 `E014-creator-only`, decision 2026-12-22 #2).
+- `PUT /grids/{id}` only accepts the ids of the cells of this grid (TBBUG-014). Never load an entity with an id of
+  the request body without checking its parent.
 - An archived grid is read-only: `PUT /grids/{id}` and `PUT /cells/{id}` answer 409 (TBBUG-010).
 - Never return JPA entities: `User` has the password hash and the connection token. Use a DTO or a response
   map (the endpoint `GET /grids/{gridId}/users` was removed for this reason, TBBUG-009).
@@ -32,6 +37,9 @@ agentic coding assistant.
 ## Input validation & injection prevention
 
 - Validate and sanitize all user inputs server-side (grid names, cell content, pseudos).
+- Texts are limited to the length of their column, and the grid size to 5 (`GridService`, `UserService`).
+- A socket message is limited to 64 KB (`SocketIOConfig.MAX_PAYLOAD_BYTES`), and compression is
+  off because the limit counts the compressed bytes.
 - Use parameterized queries / JPA repositories (already the case) to avoid SQL injection.
 - Escape user-provided content before rendering to avoid XSS in the frontend.
 
@@ -55,6 +63,25 @@ Risks that are accepted for now. Check them again in later security reviews (TB-
 | Priority | Risk | Decision |
 |----------|------|----------|
 | Low | A socket opened with a guest token keeps the guest identity after the guest's games are linked to an account (`POST /users/register` with `guestToken`). A kick or ban of this player searches the sockets by user id, so it does not find this socket: the socket stays in the grid room and still receives the grid events until it reconnects (the REST API already refuses the player). | Accepted, rare case (decision 2026-12-18 #2). Possible fix: update or close the sockets of the guest token when the games are linked. |
+
+## OWASP Top 10 review (2026-12-22, TB-19)
+
+Method: reading of the backend and frontend code, `npm audit`. No penetration test. The advisories of the Java
+dependencies could not be scanned (advisory databases not reachable from the session), only the Spring Boot
+release notes were searched.
+
+| Category | Result | Findings |
+|----------|--------|----------|
+| Broken Access Control | Fixed | `PUT /grids/{id}` could take the cells of any grid ([TBBUG-014](../bugs/done/TBBUG-014_update-grid-takes-cells-of-other-grids.md)). The other endpoints check the creator or the participation. |
+| Cryptographic Failures | Tracked | Passwords use BCrypt. The connection and guest tokens are stored in plain text in the database (TB-24). HTTPS is not set up yet (hosting decision). |
+| Injection | OK | JPA queries only. Vue escapes the texts, no `v-html`. |
+| Insecure Design | Fixed, tracked | Input limits added (texts, grid size, number of cells, null values that made a grid unreadable). No limit on login, register and join attempts (TB-24). |
+| Security Misconfiguration | Fixed, tracked | Socket messages of 100 MB were accepted before the token check: now 64 KB. The default settings are for development: H2 console, SQL parameters in the logs, stack traces (TB-25). `docker-compose.yml` turns them off. |
+| Vulnerable Components | Fixed, tracked | Spring Boot 3.5.13 to 3.5.16, `ws` and `engine.io-client` updated. `vue-i18n` 10 needs a major upgrade; its advisories concern `escapeParameter`, which the app does not use (TB-25). |
+| Authentication Failures | Fixed, tracked | Weak passwords refused. Login without a password was an error 500, now 401. The tokens never expire, no login limit (TB-24). Register tells if a username exists (accepted: the user must choose another one). |
+| Data Integrity Failures | OK | Lockfile used by `npm ci`, no deserialization of untrusted types. |
+| Logging/Monitoring Failures | Fixed, tracked | Cell contents were printed with `System.out`: removed. Failed logins are only logged as an error code, without the source (TB-24). |
+| Server-Side Request Forgery | OK | The backend sends no request to a URL given by a user. |
 
 ## Audit checklist (used by TB-19)
 

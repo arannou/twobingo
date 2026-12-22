@@ -168,11 +168,11 @@ onBeforeUnmount(() => {
     <div class="form">
       <div class="name-input">
         <label for="grid-name">{{ t('gridEditor.name') }}</label>
-        <input type="text" name="grid-name" id="grid-name" v-model="editedGrid.name" :placeholder="t('gridEditor.name')" autocomplete="off">
+        <input type="text" name="grid-name" id="grid-name" maxlength="255" v-model="editedGrid.name" :placeholder="t('gridEditor.name')" autocomplete="off">
       </div>
       <div class="description-input">
         <label for="grid-description">{{ t('gridEditor.description') }}</label>
-        <textarea name="grid-description" id="grid-description" v-model="editedGrid.description" :placeholder="t('gridEditor.descriptionPlaceholder')"></textarea>
+        <textarea name="grid-description" id="grid-description" maxlength="1000" v-model="editedGrid.description" :placeholder="t('gridEditor.descriptionPlaceholder')"></textarea>
       </div>
       <div class="size-selection">
         <label for="grid-size">{{ t('gridEditor.size') }}</label>

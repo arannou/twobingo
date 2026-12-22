@@ -30,3 +30,4 @@ None.
 | [TBBUG-011](./done/TBBUG-011_register-and-link-not-one-transaction.md) | Creating the account and linking the guest games are not one transaction |
 | [TBBUG-012](./done/TBBUG-012_cell-change-lost-during-toggle.md) | A change from another player can be lost during an optimistic toggle |
 | [TBBUG-013](./done/TBBUG-013_pseudo-unique-no-db-constraint.md) | Pseudo uniqueness has no database constraint |
+| [TBBUG-014](./done/TBBUG-014_update-grid-takes-cells-of-other-grids.md) | Updating a grid can change the cells of another grid |

@@ -23,13 +23,14 @@ const isCreator = computed(() =>
   !!userStore.currentUser.username && props.grid.creatorUsername === userStore.currentUser.username
 )
 
-// a pending, kicked or banned player cannot open nor edit the grid (TBBUG-008, TB-22)
+// a pending, kicked or banned player cannot open the grid (TBBUG-008, TB-22)
 const isPending = computed(() => props.grid.participationStatus === 'PENDING')
 const isKicked = computed(() => props.grid.participationStatus === 'KICKED')
 const isBanned = computed(() => props.grid.participationStatus === 'BANNED')
 const canPlay = computed(() => !isPending.value && !isKicked.value && !isBanned.value)
 
-const canEdit = computed(() => !!userStore.currentUser.username && !props.grid.isArchived && canPlay.value)
+// only the creator can edit the grid (decision 2026-12-22 #2)
+const canEdit = computed(() => isCreator.value && !props.grid.isArchived)
 
 // success and errors are shown as toasts (TB-12)
 const onToggleArchive = async () => {
