@@ -28,7 +28,11 @@ gaps have their own dedicated specs (e.g. `TB-14_password-encryption.md`).
   refused, `@CrossOrigin("*")` removed from the controllers. The datasource credentials are read from
   `DB_URL` / `DB_USERNAME` / `DB_PASSWORD`. Tests: `AllowedOriginsTest`, `CorsConfigTest`.
   See [security.md](../../../technical/security.md#transport--configuration).
-- Still to do: review of each OWASP Top 10 category (first and second acceptance criteria).
+- 2026-12-22: review of each OWASP Top 10 category, see
+  [security.md](../../../technical/security.md#owasp-top-10-review-2026-12-22-tb-19). Fixed: cells of other grids
+  (TBBUG-014), input limits, password rules, socket message size, dependencies. Other findings are tracked in
+  [TB-24](../backlog/TB-24_login-and-token-protection.md) and
+  [TB-25](../backlog/TB-25_production-settings-and-dependencies.md).
 
 # Acceptance criterias
 

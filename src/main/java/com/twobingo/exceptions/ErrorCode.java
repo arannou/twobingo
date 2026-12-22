@@ -31,7 +31,7 @@ public enum ErrorCode {
     GRID_READ_ONLY("E019-grid-read-only", HttpStatus.CONFLICT, "Grid is archived and read-only"),
     PARTICIPATION_NOT_PENDING("E020-participation-not-pending", HttpStatus.CONFLICT, "Participation is not pending"),
     GRID_NAME_REQUIRED("E021-grid-name-required", HttpStatus.BAD_REQUEST, "Grid name cannot be empty"),
-    GRID_SIZE_INVALID("E022-grid-size-invalid", HttpStatus.BAD_REQUEST, "Grid size must be a positive integer"),
+    GRID_SIZE_INVALID("E022-grid-size-invalid", HttpStatus.BAD_REQUEST, "Grid size must be between 1 and 5"),
     CELLS_REQUIRED("E023-cells-required", HttpStatus.BAD_REQUEST, "Number of cells cannot be less than 1"),
     TOO_MANY_CELLS("E024-too-many-cells", HttpStatus.BAD_REQUEST, "Number of cells cannot exceed grid size squared"),
     CELL_CONTENT_REQUIRED("E025-cell-content-required", HttpStatus.BAD_REQUEST,
@@ -49,7 +49,12 @@ public enum ErrorCode {
     PARTICIPATION_ALREADY_BANNED("E032-participation-already-banned", HttpStatus.CONFLICT,
             "This player is already banned"),
     GRID_NOT_FULL("E033-grid-not-full", HttpStatus.CONFLICT,
-            "This grid has empty cells and cannot be played until the creator fills them");
+            "This grid has empty cells and cannot be played until the creator fills them"),
+    // TB-19: input limits
+    TEXT_TOO_LONG("E034-text-too-long", HttpStatus.BAD_REQUEST, "A text is too long"),
+    PASSWORD_TOO_WEAK("E035-password-too-weak", HttpStatus.BAD_REQUEST,
+            "Password must have at least 8 characters, and cannot be a common password or the username"),
+    PASSWORD_TOO_LONG("E036-password-too-long", HttpStatus.BAD_REQUEST, "Password is too long");
 
     private final String code;
     private final HttpStatus status;

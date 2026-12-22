@@ -47,7 +47,7 @@ All errors of the REST API have the same JSON body:
 | `E008-password-required` | 400 | Register without a password. |
 | `E009-username-used` | 400 | Register with a username that already exists. |
 | `E010-grid-not-found` | 404 | No grid with this id. |
-| `E011-cell-not-found` | 404 | No cell with this id. |
+| `E011-cell-not-found` | 404 | No cell with this id, or the cell is not in the updated grid (TBBUG-014). |
 | `E012-participation-not-found` | 404 | No participation with this id in this grid. |
 | `E013-invitation-not-found` | 404 | No grid for this invitation link. |
 | `E014-creator-only` | 403 | Only the grid creator can do this (archive, join mode, delete, approve, reject, kick, ban). |
@@ -58,7 +58,7 @@ All errors of the REST API have the same JSON body:
 | `E019-grid-read-only` | 409 | Check a cell of an archived grid. |
 | `E020-participation-not-pending` | 409 | Approve or reject a participation that is not pending. |
 | `E021-grid-name-required` | 400 | Grid without a name. |
-| `E022-grid-size-invalid` | 400 | Grid size is missing or not positive. |
+| `E022-grid-size-invalid` | 400 | Grid size is missing, not positive, or more than 5 (TB-19). |
 | `E023-cells-required` | 400 | Grid without cells. |
 | `E024-too-many-cells` | 400 | More cells than size × size. |
 | `E025-cell-content-required` | 400 | All cells are empty. |
@@ -70,6 +70,9 @@ All errors of the REST API have the same JSON body:
 | `E031-kick-needs-approval-mode` | 409 | Kick a player when the grid is in `OPEN` mode: ban the player instead, or switch to `APPROVAL` mode (TB-22). |
 | `E032-participation-already-banned` | 409 | Ban a player who is already banned (TB-22). |
 | `E033-grid-not-full` | 409 | Check a cell of a grid with empty cells: less than size × size cells with a content (decision 2026-12-19 #2). The grid can still be saved; it can be played once the creator fills all the cells. |
+| `E034-text-too-long` | 400 | A text does not fit in its column: username (255), grid name (255), description (1000), theme (100), color (50) or cell content (1000) (TB-19). |
+| `E035-password-too-weak` | 400 | Register with a password of less than 8 characters, a very common password, or the username (TB-19). |
+| `E036-password-too-long` | 400 | Register with a password of more than 72 bytes in UTF-8 (the BCrypt limit) (TB-19). |
 
 The Socket.io connection is not concerned: a refused socket still receives `connect_error` with the message
 `Unauthorized` (see `NOTIFICATIONCENTER.md`).

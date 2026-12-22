@@ -196,9 +196,9 @@ class UserServiceTest {
 
     @Test
     void createUser_encodesPasswordAndAssignsTokenAndAvatar() throws Exception {
-        User user = new User("newuser", null, "secret");
+        User user = new User("newuser", null, "grid-secret-1");
         when(userRepository.findByUsername("newuser")).thenReturn(Optional.empty());
-        when(passwordEncoder.encode("secret")).thenReturn("hashed");
+        when(passwordEncoder.encode("grid-secret-1")).thenReturn("hashed");
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         User created = userService.createUser(user);
@@ -210,7 +210,7 @@ class UserServiceTest {
 
     @Test
     void createUser_withBlankUsername_isRejected() {
-        assertThatThrownBy(() -> userService.createUser(new User(" ", null, "secret")))
+        assertThatThrownBy(() -> userService.createUser(new User(" ", null, "grid-secret-1")))
                 .isInstanceOf(ValidationException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.USERNAME_REQUIRED);
         verify(userRepository, never()).save(any(User.class));
@@ -228,7 +228,7 @@ class UserServiceTest {
     void createUser_withExistingUsername_isRejected() {
         when(userRepository.findByUsername("taken")).thenReturn(Optional.of(new User()));
 
-        assertThatThrownBy(() -> userService.createUser(new User("taken", null, "secret")))
+        assertThatThrownBy(() -> userService.createUser(new User("taken", null, "grid-secret-1")))
                 .isInstanceOf(ValidationException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.USERNAME_USED);
         verify(userRepository, never()).save(any(User.class));
@@ -278,9 +278,9 @@ class UserServiceTest {
     void registerUser_createsAccountAndLinksGuestGames() throws ValidationException {
         User user = new User();
         user.setUsername("newPlayer");
-        user.setPassword("pwd");
+        user.setPassword("grid-secret-1");
         when(userRepository.findByUsername("newPlayer")).thenReturn(Optional.empty());
-        when(passwordEncoder.encode("pwd")).thenReturn("hashed");
+        when(passwordEncoder.encode("grid-secret-1")).thenReturn("hashed");
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(participationService.linkGuestParticipations(user, "guest-token", "Toto")).thenReturn(2);
 
@@ -293,10 +293,45 @@ class UserServiceTest {
     @Test
     void registerUser_withInvalidUser_linksNothing() {
         User user = new User();
-        user.setPassword("pwd");
+        user.setPassword("grid-secret-1");
 
         assertThatThrownBy(() -> userService.registerUser(user, "guest-token", "Toto"))
                 .isInstanceOf(ValidationException.class);
         verify(participationService, never()).linkGuestParticipations(any(), anyString(), anyString());
+    }
+
+    @Test
+    void createUser_withWeakPassword_isRejected() {
+        // too short, common (any case), same as the username
+        for (String weak : List.of("1234567", "PassWord", "azertyuiop", "NewUser-2026")) {
+            assertThatThrownBy(() -> userService.createUser(new User("newuser-2026", null, weak)))
+                    .isInstanceOfSatisfying(ValidationException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PASSWORD_TOO_WEAK));
+        }
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void createUser_withPasswordOver72Bytes_isRejected() {
+        // "é" is 2 bytes: 37 characters, 74 bytes
+        assertThatThrownBy(() -> userService.createUser(new User("newuser", null, "é".repeat(37))))
+                .isInstanceOfSatisfying(ValidationException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PASSWORD_TOO_LONG));
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void createUser_withTooLongUsername_isRejected() {
+        assertThatThrownBy(() -> userService.createUser(new User("u".repeat(256), null, "grid-secret-1")))
+                .isInstanceOfSatisfying(ValidationException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.TEXT_TOO_LONG));
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void login_withoutUsernameOrPassword_isEmpty() {
+        assertThat(userService.login("testuser", null)).isEmpty();
+        assertThat(userService.login(null, "grid-secret-1")).isEmpty();
+        verify(userRepository, never()).save(any(User.class));
     }
 }

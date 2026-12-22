@@ -196,7 +196,7 @@ public class ParticipationService {
         } catch (DataIntegrityViolationException e) {
             // another player took the same pseudo between the check above and the insert (TBBUG-013)
             if (isPseudoUniqueViolation(e)) {
-                logger.info("Pseudo '{}' was taken at the same moment in grid {}", finalPseudo, grid.getId());
+                logger.info("A pseudo was taken at the same moment in grid {}", grid.getId());
                 throw new ConflictException(ErrorCode.PSEUDO_USED);
             }
             throw e;

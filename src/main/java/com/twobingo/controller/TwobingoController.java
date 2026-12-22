@@ -177,6 +177,9 @@ public class TwobingoController {
         List<Cell> cells = new ArrayList<>();
         if (gridDto.getCells() != null) {
             for (CellDto cellDto : gridDto.getCells()) {
+                if (cellDto == null) {
+                    continue;
+                }
                 Cell cell = new Cell();
                 cell.setContent(cellDto.getContent());
                 cell.setIsChecked(cellDto.getChecked());

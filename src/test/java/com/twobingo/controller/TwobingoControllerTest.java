@@ -79,12 +79,14 @@ class TwobingoControllerTest {
         return builder.contentType(MediaType.APPLICATION_JSON).content(body);
     }
 
+    private static final String PASSWORD = "grid-secret-1";
+
     private static String credentials(String username, String password) {
         return "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}";
     }
 
     private String register(String username) throws Exception {
-        MvcResult result = mockMvc.perform(json(post(API + "/users/register"), credentials(username, "pwd")))
+        MvcResult result = mockMvc.perform(json(post(API + "/users/register"), credentials(username, PASSWORD)))
                 .andExpect(status().isCreated())
                 .andReturn();
         return "Bearer " + JsonPath.read(result.getResponse().getContentAsString(), "$.connectionToken");
@@ -145,7 +147,7 @@ class TwobingoControllerTest {
     @Test
     void register_returnsUserWithoutPassword() throws Exception {
         String username = uniqueName("reg");
-        mockMvc.perform(json(post(API + "/users/register"), credentials(username, "pwd")))
+        mockMvc.perform(json(post(API + "/users/register"), credentials(username, PASSWORD)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.username").value(username))
                 .andExpect(jsonPath("$.connectionToken").isNotEmpty())
@@ -154,7 +156,7 @@ class TwobingoControllerTest {
 
     @Test
     void register_withMissingFields_isBadRequest() throws Exception {
-        mockMvc.perform(json(post(API + "/users/register"), "{\"password\":\"pwd\"}"))
+        mockMvc.perform(json(post(API + "/users/register"), "{\"password\":\"" + PASSWORD + "\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("E007-username-required"))
                 .andExpect(jsonPath("$.message").value("Username is required"));
@@ -168,7 +170,7 @@ class TwobingoControllerTest {
         String username = uniqueName("dup");
         register(username);
 
-        mockMvc.perform(json(post(API + "/users/register"), credentials(username, "other")))
+        mockMvc.perform(json(post(API + "/users/register"), credentials(username, "other-secret-2")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("E009-username-used"));
     }
@@ -178,7 +180,7 @@ class TwobingoControllerTest {
         String username = uniqueName("login");
         register(username);
 
-        MvcResult login = mockMvc.perform(json(post(API + "/users/login"), credentials(username, "pwd")))
+        MvcResult login = mockMvc.perform(json(post(API + "/users/login"), credentials(username, PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.connectionToken").isNotEmpty())
                 .andReturn();
@@ -194,6 +196,23 @@ class TwobingoControllerTest {
         // the token is no longer accepted by the security layer
         mockMvc.perform(post(API + "/validate-token").header("Authorization", token))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void register_withWeakPassword_isBadRequest() throws Exception {
+        mockMvc.perform(json(post(API + "/users/register"), credentials(uniqueName("user"), "Password123")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("E035-password-too-weak"));
+    }
+
+    @Test
+    void login_withoutPassword_isUnauthorized() throws Exception {
+        String username = uniqueName("user");
+        register(username);
+
+        mockMvc.perform(json(post(API + "/users/login"), "{\"username\":\"" + username + "\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("E003-invalid-credentials"));
     }
 
     @Test
@@ -287,6 +306,53 @@ class TwobingoControllerTest {
 
         mockMvc.perform(json(put(API + "/grids/" + gridId), gridBody("Hijack")).header("Authorization", newUser()))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void updateGrid_withCellOfAnotherGrid_isNotFoundAndCellUnchanged() throws Exception {
+        // TBBUG-014: the cell id of the body was not checked, any user could take the cells of any grid
+        String owner = newUser();
+        String victim = createGrid(owner);
+        long victimId = id(victim, "$.id");
+        long victimCellId = id(victim, "$.cells[0].id");
+        String attacker = newUser();
+        long attackerGridId = id(createGrid(attacker), "$.id");
+
+        String body = "{\"name\":\"Stolen\",\"size\":3,\"cells\":[{\"id\":" + victimCellId
+                + ",\"content\":\"hacked\",\"isChecked\":true,\"position\":1}]}";
+        mockMvc.perform(json(put(API + "/grids/" + attackerGridId), body).header("Authorization", attacker))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("E011-cell-not-found"));
+
+        String after = mockMvc.perform(get(API + "/grids/" + victimId).header("Authorization", owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cells", hasSize(9)))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(after).contains("\"c1\"").doesNotContain("hacked");
+        mockMvc.perform(get(API + "/grids/" + attackerGridId).header("Authorization", attacker))
+                .andExpect(jsonPath("$.name").value("My grid"));
+    }
+
+    @Test
+    void createGrid_withNullIsChecked_canBeRead() throws Exception {
+        // TB-19: a null "checked" was saved, then every read of the grid was an error 500
+        String token = newUser();
+        String body = "{\"name\":\"n\",\"size\":2,\"cells\":[null,{\"content\":\"a\",\"checked\":null,\"position\":1}]}";
+        String grid = mockMvc.perform(json(post(API + "/grids"), body).header("Authorization", token))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        mockMvc.perform(get(API + "/grids/" + id(grid, "$.id")).header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cells", hasSize(1)))
+                .andExpect(jsonPath("$.cells[0].isChecked").value(false));
+    }
+
+    @Test
+    void createGrid_withTooLongName_isBadRequest() throws Exception {
+        mockMvc.perform(json(post(API + "/grids"), gridBody("n".repeat(256))).header("Authorization", newUser()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("E034-text-too-long"));
     }
 
     // --- cells ---
@@ -748,7 +814,7 @@ class TwobingoControllerTest {
         joinAsGuest(JsonPath.read(grid2, "$.shareURL"), "Titi", guestToken);
 
         String username = uniqueName("linked");
-        String body = "{\"username\":\"" + username + "\",\"password\":\"pwd\",\"guestToken\":\"" + guestToken
+        String body = "{\"username\":\"" + username + "\",\"password\":\"" + PASSWORD + "\",\"guestToken\":\"" + guestToken
                 + "\",\"pseudo\":\"Toto\"}";
         MvcResult result = mockMvc.perform(json(post(API + "/users/register"), body))
                 .andExpect(status().isCreated())

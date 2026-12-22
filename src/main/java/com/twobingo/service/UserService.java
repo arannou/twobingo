@@ -13,8 +13,11 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -64,6 +67,35 @@ public class UserService {
         return userRepository.findByConnectionToken(token);
     }
 
+    /** Same as the length of the useraccount.username column. */
+    static final int MAX_USERNAME_LENGTH = 255;
+
+    static final int MIN_PASSWORD_LENGTH = 8;
+
+    /** BCrypt only reads the first 72 bytes, and the encoder refuses a longer password. */
+    static final int MAX_PASSWORD_BYTES = 72;
+
+    /** Very common passwords with at least {@link #MIN_PASSWORD_LENGTH} characters, in lower case. */
+    static final Set<String> COMMON_PASSWORDS = Set.of(
+            "12345678", "123456789", "1234567890", "87654321", "11111111", "00000000", "88888888",
+            "password", "password1", "password12", "password123", "passw0rd", "p@ssw0rd", "p@ssword",
+            "qwertyui", "qwertyuiop", "qwerty12", "qwerty123", "azertyui", "azertyuiop", "azerty12", "azerty123",
+            "1q2w3e4r", "1qaz2wsx", "abcd1234", "abc12345", "iloveyou", "sunshine", "princess", "football",
+            "baseball", "superman", "trustno1", "welcome1", "letmein1", "admin123", "motdepasse", "motdepasse1",
+            "doudou12", "twobingo");
+
+    /** Rules for a new password (TB-19). The passwords of existing accounts are not checked. */
+    private static void checkNewPassword(String username, String password) throws ValidationException {
+        if (password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+            throw new ValidationException(ErrorCode.PASSWORD_TOO_LONG);
+        }
+        if (password.length() < MIN_PASSWORD_LENGTH
+                || COMMON_PASSWORDS.contains(password.toLowerCase(Locale.ROOT))
+                || password.equalsIgnoreCase(username)) {
+            throw new ValidationException(ErrorCode.PASSWORD_TOO_WEAK);
+        }
+    }
+
     public User createUser(User user) throws ValidationException {
         if (user.getUsername() == null || user.getUsername().trim().isEmpty()) {
             throw new ValidationException(ErrorCode.USERNAME_REQUIRED);
@@ -71,6 +103,11 @@ public class UserService {
         if (user.getPassword() == null || user.getPassword().trim().isEmpty()) {
             throw new ValidationException(ErrorCode.PASSWORD_REQUIRED);
         }
+        if (user.getUsername().length() > MAX_USERNAME_LENGTH) {
+            throw new ValidationException(ErrorCode.TEXT_TOO_LONG,
+                    "Username cannot be longer than " + MAX_USERNAME_LENGTH + " characters");
+        }
+        checkNewPassword(user.getUsername(), user.getPassword());
 
         Optional<User> existingUser = userRepository.findByUsername(user.getUsername());
         if (existingUser.isPresent()) {
@@ -146,6 +183,10 @@ public class UserService {
     }
 
     public Optional<User> login(String username, String password) {
+        // the password encoder throws on a null password: answer "wrong credentials", not an error 500
+        if (username == null || password == null) {
+            return Optional.empty();
+        }
         Optional<User> userOpt = getUserByUsername(username);
         if (userOpt.isPresent()) {
             User user = userOpt.get();
