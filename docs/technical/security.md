@@ -22,6 +22,7 @@ agentic coding assistant.
 - Reading a grid (`GET /grids/{id}`) is limited to the grid creator and the approved participants (not pending,
   kicked or banned, `ParticipationService.canViewGrid`), otherwise 403 (TBBUG-007, TB-22). The grid answer has the invitation link
   (`shareURL`).
+- Only the creator can edit a grid (`PUT /grids/{id}`, 403 `E014-creator-only`, decision 2026-12-22 #2).
 - `PUT /grids/{id}` only accepts the ids of the cells of this grid (TBBUG-014). Never load an entity with an id of
   the request body without checking its parent.
 - An archived grid is read-only: `PUT /grids/{id}` and `PUT /cells/{id}` answer 409 (TBBUG-010).

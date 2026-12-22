@@ -50,8 +50,8 @@ All errors of the REST API have the same JSON body:
 | `E011-cell-not-found` | 404 | No cell with this id, or the cell is not in the updated grid (TBBUG-014). |
 | `E012-participation-not-found` | 404 | No participation with this id in this grid. |
 | `E013-invitation-not-found` | 404 | No grid for this invitation link. |
-| `E014-creator-only` | 403 | Only the grid creator can do this (archive, join mode, delete, approve, reject, kick, ban). |
-| `E015-approved-participant-only` | 403 | Only approved participants can do this (edit the grid, check cells, see participants). |
+| `E014-creator-only` | 403 | Only the grid creator can do this (edit, archive, join mode, delete, approve, reject, kick, ban). |
+| `E015-approved-participant-only` | 403 | Only approved participants can do this (check cells, see participants). |
 | `E016-grid-not-visible` | 403 | A guest opens a grid that they did not join. |
 | `E017-grid-archived` | 403 | Join an archived grid. |
 | `E018-player-removed` | 403 | A banned player tries to join the grid again (TB-22, decision 2026-12-18 #1). A kicked player can join again. |

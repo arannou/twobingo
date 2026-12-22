@@ -284,7 +284,7 @@ class TwobingoControllerTest {
     }
 
     @Test
-    void updateGrid_byParticipant_updatesAndNotifiesRoom() throws Exception {
+    void updateGrid_byCreator_updatesAndNotifiesRoom() throws Exception {
         String token = newUser();
         String grid = createGrid(token);
         long gridId = id(grid, "$.id");
@@ -298,6 +298,24 @@ class TwobingoControllerTest {
                 .andExpect(jsonPath("$.name").value("Renamed"));
 
         verify(roomOperations).sendEvent("grid:updated", Map.of("gridId", gridId));
+    }
+
+    @Test
+    void updateGrid_byApprovedParticipant_isForbiddenAndGridUnchanged() throws Exception {
+        // decision 2026-12-22 #2: an approved player can play the grid, but not edit it
+        String creator = newUser();
+        String grid = createGrid(creator);
+        long gridId = id(grid, "$.id");
+        String player = newUser();
+        join(player, JsonPath.read(grid, "$.shareURL"));
+
+        mockMvc.perform(json(put(API + "/grids/" + gridId), gridBody("Hijack")).header("Authorization", player))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("E014-creator-only"));
+
+        mockMvc.perform(get(API + "/grids/" + gridId).header("Authorization", player))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("My grid"));
     }
 
     @Test
