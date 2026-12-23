@@ -50,4 +50,5 @@ Result of axe on 16 page states in both themes, with a simulated API: 78 critica
 
 - Test with a real screen reader, and in Firefox and Safari.
 - The names of the themes and colours, and some errors of `stores/user.js`, are only in English.
-- The axe audit is not part of the repository: it needs a new development dependency.
+- The axe audit of the tests (`frontend/src/__tests__/accessibility.spec.js`, decision 2026-12-23) runs in jsdom: it does
+  not check the colour contrast, which needs a real browser.
