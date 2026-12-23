@@ -34,7 +34,8 @@ current UI.
 The file `agents/instructions/a11y.instructions.md` does not exist in the repository. WCAG 2.1 AA is used instead.
 
 - **Cells**: when playing, each cell is a real checkbox and its label covers the cell. One action sends one request.
-  In the editor, each cell is a button that opens the text field. Enter, Escape or leaving the field keeps the text.
+  In the editor, each cell is a button that opens the text field. Enter or leaving the field keeps
+  the text, Escape restores the previous one (decision 2026-12-23).
 - **Header**: the title is a link, the language list has a name, `<html lang>` follows the language. The user menu
   closes with Escape. "Profile" and "Settings" have no page yet: they are disabled.
 - **Login and register**: real form with visible labels. A second Enter during the request is ignored.
