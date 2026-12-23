@@ -14,6 +14,16 @@ agentic coding assistant.
   8 characters or more, 72 bytes or less (BCrypt limit), not a very common password, not the username.
   Passwords of existing accounts still work.
 - Session/token handling must avoid leaking identifiers in URLs or logs.
+- Login limit (TB-24, `LoginAttemptService`): after 10 failed logins for the same username from the same IP address,
+  this pair gets 429 `E037-too-many-login-attempts` for 15 minutes, also with the right password. Other addresses can
+  still log in. A success, or 15 minutes without a failure, resets the counter. The counters are in memory: a restart
+  clears them, and several backend instances would each have their own.
+- The IP address is the one of the connection. `X-Forwarded-For` is ignored by default, because a client can write
+  anything in it. Behind a proxy, see [deployment.md](./deployment.md#reverse-proxy).
+- A connection token expires after 30 days without use (`AccessService`). The last use is saved at most once per
+  hour. Guest tokens do not expire: a guest has no password and would lose their games.
+- The database only has the SHA-256 hash of the connection and guest tokens (`TokenHasher`). Never save or log a token.
+- Failed and blocked logins are logged with the username and the address, never the password.
 
 ## Access control
 
@@ -73,14 +83,14 @@ release notes were searched.
 | Category | Result | Findings |
 |----------|--------|----------|
 | Broken Access Control | Fixed | `PUT /grids/{id}` could take the cells of any grid ([TBBUG-014](../bugs/done/TBBUG-014_update-grid-takes-cells-of-other-grids.md)). The other endpoints check the creator or the participation. |
-| Cryptographic Failures | Tracked | Passwords use BCrypt. The connection and guest tokens are stored in plain text in the database (TB-24). HTTPS is not set up yet (hosting decision). |
+| Cryptographic Failures | Tracked | Passwords use BCrypt. The connection and guest tokens are hashed in the database (fixed by TB-24). HTTPS is not set up yet (hosting decision). |
 | Injection | OK | JPA queries only. Vue escapes the texts, no `v-html`. |
-| Insecure Design | Fixed, tracked | Input limits added (texts, grid size, number of cells, null values that made a grid unreadable). No limit on login, register and join attempts (TB-24). |
+| Insecure Design | Fixed, tracked | Input limits added (texts, grid size, number of cells, null values that made a grid unreadable). Login attempts are limited (TB-24). No limit on register and join attempts. |
 | Security Misconfiguration | Fixed, tracked | Socket messages of 100 MB were accepted before the token check: now 64 KB. The default settings are for development: H2 console, SQL parameters in the logs, stack traces (TB-25). `docker-compose.yml` turns them off. |
 | Vulnerable Components | Fixed, tracked | Spring Boot 3.5.13 to 3.5.16, `ws` and `engine.io-client` updated. `vue-i18n` 10 needs a major upgrade; its advisories concern `escapeParameter`, which the app does not use (TB-25). |
-| Authentication Failures | Fixed, tracked | Weak passwords refused. Login without a password was an error 500, now 401. The tokens never expire, no login limit (TB-24). Register tells if a username exists (accepted: the user must choose another one). |
+| Authentication Failures | Fixed, tracked | Weak passwords refused. Login without a password was an error 500, now 401. Token expiry and login limit added (TB-24). Register tells if a username exists (accepted: the user must choose another one). |
 | Data Integrity Failures | OK | Lockfile used by `npm ci`, no deserialization of untrusted types. |
-| Logging/Monitoring Failures | Fixed, tracked | Cell contents were printed with `System.out`: removed. Failed logins are only logged as an error code, without the source (TB-24). |
+| Logging/Monitoring Failures | Fixed, tracked | Cell contents were printed with `System.out`: removed. Failed logins are logged with their source (TB-24). |
 | Server-Side Request Forgery | OK | The backend sends no request to a URL given by a user. |
 
 ## Audit checklist (used by TB-19)

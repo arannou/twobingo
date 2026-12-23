@@ -25,8 +25,16 @@ public class User {
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
-    @Column(name = "connection_token")
+    /** The token sent to the client. It is only known when it is created (login, register), never saved (TB-24). */
+    @Transient
     private String connectionToken;
+
+    @Column(name = "connection_token_hash")
+    private String connectionTokenHash;
+
+    /** Date of the last use of the connection token: it expires after 30 days without use (TB-24). */
+    @Column(name = "connection_token_used_at")
+    private LocalDateTime connectionTokenUsedAt;
 
     // date of the last successful login (TB-15), null if the user never logged in
     @Column(name = "last_login_at")
@@ -97,8 +105,23 @@ public class User {
         return connectionToken;
     }
 
+    /** Set a new token and its hash; null closes the session. */
     public void setConnectionToken(String connectionToken) {
         this.connectionToken = connectionToken;
+        this.connectionTokenHash = TokenHasher.hash(connectionToken);
+        this.connectionTokenUsedAt = connectionToken == null ? null : LocalDateTime.now();
+    }
+
+    public String getConnectionTokenHash() {
+        return connectionTokenHash;
+    }
+
+    public LocalDateTime getConnectionTokenUsedAt() {
+        return connectionTokenUsedAt;
+    }
+
+    public void setConnectionTokenUsedAt(LocalDateTime connectionTokenUsedAt) {
+        this.connectionTokenUsedAt = connectionTokenUsedAt;
     }
 
     public LocalDateTime getLastLoginAt() {

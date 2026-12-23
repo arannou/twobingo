@@ -1,5 +1,6 @@
 package com.twobingo.db;
 
+import com.twobingo.model.TokenHasher;
 import liquibase.Liquibase;
 import liquibase.database.Database;
 import liquibase.database.DatabaseFactory;
@@ -42,7 +43,8 @@ class LiquibaseLegacyDatabaseTest {
             sql.execute("CREATE TABLE participation (id BIGINT AUTO_INCREMENT PRIMARY KEY,"
                     + " grid_id BIGINT REFERENCES grid(id), user_id BIGINT REFERENCES useraccount(id),"
                     + " pseudo VARCHAR(100), created_at TIMESTAMP, is_approved BOOLEAN NOT NULL)");
-            sql.execute("INSERT INTO useraccount (id, username, password) VALUES (1, 'alice', 'x'), (2, 'bob', 'x')");
+            sql.execute("INSERT INTO useraccount (id, username, password, connection_token)"
+                    + " VALUES (1, 'alice', 'x', 'alice-token'), (2, 'bob', 'x', NULL)");
             sql.execute("INSERT INTO grid (id, name, size, user_id) VALUES (1, 'old grid', 3, 1)");
             sql.execute("INSERT INTO participation (id, grid_id, user_id, pseudo, is_approved)"
                     + " VALUES (1, 1, 1, 'Alice', TRUE), (2, 1, 2, 'Bob', FALSE)");
@@ -76,6 +78,18 @@ class LiquibaseLegacyDatabaseTest {
                 }
             }
             assertThat(keyById).containsEntry(1L, "alice").containsEntry(3L, "toto").containsEntry(4L, "toto#4");
+
+            // TB-24: an open session stays open, only the hash of its token is saved
+            try (Statement sql = check.createStatement();
+                    ResultSet rows = sql.executeQuery("SELECT connection_token_hash, connection_token_used_at"
+                            + " FROM useraccount ORDER BY id")) {
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getString(1)).isEqualTo(TokenHasher.hash("alice-token"));
+                assertThat(rows.getTimestamp(2)).isNotNull();
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getString(1)).isNull();
+                assertThat(rows.getTimestamp(2)).isNull();
+            }
 
             try (ResultSet columns = check.getMetaData().getColumns(null, null, "PARTICIPATION", "IS_APPROVED")) {
                 assertThat(columns.next()).as("is_approved column is dropped").isFalse();

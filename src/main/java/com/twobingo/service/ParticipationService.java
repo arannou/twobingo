@@ -16,6 +16,7 @@ import com.twobingo.model.Grid;
 import com.twobingo.model.JoinMode;
 import com.twobingo.model.Participation;
 import com.twobingo.model.ParticipationStatus;
+import com.twobingo.model.TokenHasher;
 import com.twobingo.model.User;
 import com.twobingo.repository.GridRepository;
 import com.twobingo.repository.ParticipationRepository;
@@ -70,7 +71,7 @@ public class ParticipationService {
 
     public Participation createParticipation(@NonNull Participation participation) {
         if (participation.getGrid() == null
-                || (participation.getUser() == null && participation.getGuestToken() == null)) {
+                || (participation.getUser() == null && participation.getGuestTokenHash() == null)) {
             throw new IllegalArgumentException("Grid and User (or guest token) must not be null");
         }
         if (participation.getColor() == null) {
@@ -89,7 +90,7 @@ public class ParticipationService {
             return Optional.empty();
         }
         return requester.isGuest()
-                ? participationRepository.findFirstByGridAndGuestToken(grid, requester.guestToken())
+                ? participationRepository.findFirstByGridAndGuestTokenHash(grid, requester.guestTokenHash())
                 : participationRepository.findFirstByGridAndUseraccount(grid, requester.user());
     }
 
@@ -131,8 +132,8 @@ public class ParticipationService {
     }
 
     /** Grids of an anonymous player, found by the guest token of their browser. */
-    public List<Grid> getGridsByGuest(String guestToken) {
-        return participationRepository.findByGuestToken(guestToken).stream()
+    public List<Grid> getGridsByGuest(String guestTokenHash) {
+        return participationRepository.findByGuestTokenHash(guestTokenHash).stream()
                 .map(Participation::getGrid)
                 .filter(grid -> grid != null)
                 .toList();
@@ -189,7 +190,11 @@ public class ParticipationService {
             participation = new Participation(grid, requester.user(), finalPseudo, status);
         } else {
             participation = new Participation(grid, finalPseudo, status);
-            participation.setGuestToken(requester != null ? requester.guestToken() : UUID.randomUUID().toString());
+            if (requester != null) {
+                participation.setGuestTokenHash(requester.guestTokenHash());
+            } else {
+                participation.setGuestToken(UUID.randomUUID().toString());
+            }
         }
         try {
             return createParticipation(participation);
@@ -243,7 +248,8 @@ public class ParticipationService {
         }
         String wantedPseudo = pseudo.trim();
         int linked = 0;
-        for (Participation participation : participationRepository.findByGuestToken(guestToken)) {
+        for (Participation participation : participationRepository
+                .findByGuestTokenHash(TokenHasher.hash(guestToken))) {
             if (!participation.isAnonymous() || !wantedPseudo.equalsIgnoreCase(participation.getPseudo())) {
                 continue;
             }
@@ -363,7 +369,7 @@ public class ParticipationService {
         logger.info("Participation {} of grid {} is now {} (by user {})", saved.getId(), gridId, status,
                 creator.getId());
         Requester player = saved.isAnonymous()
-                ? Requester.ofGuest(saved.getGuestToken())
+                ? Requester.ofGuest(saved.getGuestTokenHash())
                 : Requester.ofUser(saved.getUser());
         gridSyncService.removePlayerFromGrid(gridId, player, event);
         gridSyncService.notifyGridUpdated(gridId);

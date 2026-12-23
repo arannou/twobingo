@@ -54,7 +54,10 @@ public enum ErrorCode {
     TEXT_TOO_LONG("E034-text-too-long", HttpStatus.BAD_REQUEST, "A text is too long"),
     PASSWORD_TOO_WEAK("E035-password-too-weak", HttpStatus.BAD_REQUEST,
             "Password must have at least 8 characters, and cannot be a common password or the username"),
-    PASSWORD_TOO_LONG("E036-password-too-long", HttpStatus.BAD_REQUEST, "Password is too long");
+    PASSWORD_TOO_LONG("E036-password-too-long", HttpStatus.BAD_REQUEST, "Password is too long"),
+    // TB-24: 10 failed logins for the same username and address
+    TOO_MANY_LOGIN_ATTEMPTS("E037-too-many-login-attempts", HttpStatus.TOO_MANY_REQUESTS,
+            "Too many failed logins, please try again in 15 minutes");
 
     private final String code;
     private final HttpStatus status;

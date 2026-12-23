@@ -6,7 +6,7 @@
 |------|--------|
 | TBBUG-014 (high priority) | `PUT /grids/{id}` could change and take the cells of any other grid. Fixed. See [TBBUG-014](../../bugs/done/TBBUG-014_update-grid-takes-cells-of-other-grids.md). |
 | TB-19 OWASP review | The 10 categories are reviewed, see [security.md](../../technical/security.md#owasp-top-10-review-2026-12-22-tb-19). Fixed: input limits, password rules, socket message size (64 KB), Spring Boot 3.5.16, `ws`. TB-19 moved to `features/done/`. |
-| New backlog items | [TB-24](../features/ready/TB-24_login-and-token-protection.md) and [TB-25](../features/backlog/TB-25_production-settings-and-dependencies.md) track the other findings. |
+| New backlog items | [TB-24](../features/review/TB-24_login-and-token-protection.md) and [TB-25](../features/backlog/TB-25_production-settings-and-dependencies.md) track the other findings. |
 
 ## Decisions needed
 

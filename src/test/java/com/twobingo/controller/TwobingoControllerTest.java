@@ -5,6 +5,7 @@ import com.corundumstudio.socketio.SocketIOClient;
 import com.corundumstudio.socketio.SocketIOServer;
 import com.jayway.jsonpath.JsonPath;
 import com.twobingo.app.TwobingoApplication;
+import com.twobingo.model.TokenHasher;
 import com.twobingo.service.Requester;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -1004,7 +1005,7 @@ class TwobingoControllerTest {
         String guestToken = JsonPath.read(joined, "$.guestToken");
         mockMvc.perform(approveRequest(gridId, id(joined, "$.id"), creator)).andExpect(status().isOk());
         SocketIOClient kickedSocket = mock(SocketIOClient.class);
-        when(kickedSocket.get("requester")).thenReturn(Requester.ofGuest(guestToken));
+        when(kickedSocket.get("requester")).thenReturn(Requester.ofGuest(TokenHasher.hash(guestToken)));
         SocketIOClient otherSocket = mock(SocketIOClient.class);
         when(otherSocket.get("requester")).thenReturn(Requester.ofGuest("someone-else"));
         when(roomOperations.getClients()).thenReturn(List.of(kickedSocket, otherSocket));
@@ -1149,7 +1150,7 @@ class TwobingoControllerTest {
         String joined = joinAsGuest(shareURL, pseudo, null);
         String guestToken = JsonPath.read(joined, "$.guestToken");
         SocketIOClient bannedSocket = mock(SocketIOClient.class);
-        when(bannedSocket.get("requester")).thenReturn(Requester.ofGuest(guestToken));
+        when(bannedSocket.get("requester")).thenReturn(Requester.ofGuest(TokenHasher.hash(guestToken)));
         SocketIOClient otherSocket = mock(SocketIOClient.class);
         when(otherSocket.get("requester")).thenReturn(Requester.ofGuest("someone-else"));
         when(roomOperations.getClients()).thenReturn(List.of(bannedSocket, otherSocket));

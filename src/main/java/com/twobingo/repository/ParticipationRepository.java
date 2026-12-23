@@ -27,11 +27,11 @@ public interface ParticipationRepository extends JpaRepository<Participation, Lo
 
     // anonymous players (TB-10)
 
-    boolean existsByGuestToken(String guestToken);
+    boolean existsByGuestTokenHash(String guestTokenHash);
 
-    List<Participation> findByGuestToken(String guestToken);
+    List<Participation> findByGuestTokenHash(String guestTokenHash);
 
-    Optional<Participation> findFirstByGridAndGuestToken(Grid grid, String guestToken);
+    Optional<Participation> findFirstByGridAndGuestTokenHash(Grid grid, String guestTokenHash);
 
     /** The pseudo key is the pseudo in lower case, see {@link Participation#toPseudoKey(String)} (TBBUG-013). */
     boolean existsByGridAndPseudoKey(Grid grid, String pseudoKey);

@@ -27,6 +27,26 @@ Environment variables already read by the backend:
 example `https://twobingo.example.com`). It is used for the REST API and for the Socket.io handshake, see
 [security.md](./security.md#transport--configuration).
 
+## Reverse proxy
+
+The login limit (TB-24) uses the IP address of the client. Behind a reverse proxy (nginx, Caddy), all the connections
+come from the proxy, so all the players would share one address: 10 wrong passwords from anybody would block this
+username for everybody. The backend must then read `X-Forwarded-For`, but only from this proxy. Add to the backend
+environment:
+
+```bash
+SERVER_FORWARD_HEADERS_STRATEGY=native
+# regular expression of the proxy address, for example 172.18.0.5
+SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES=172\.18\.0\.5
+```
+
+- Always set the exact proxy address: the default value of Tomcat trusts all the private networks.
+- The proxy must add the client address to `X-Forwarded-For` (nginx: `$proxy_add_x_forwarded_for`, Caddy does it), and
+  the backend port must not be reachable without the proxy.
+- Without a proxy, keep the default (`none`): the header is ignored.
+- Check it after the deployment: a failed login writes `Failed login for username '...' from <address>` in the log. It
+  must be the address of the player, not the one of the proxy or of the Docker network.
+
 ## Target setup
 
 Implemented by [TB-18](../specifications/features/done/TB-18_docker-deployment.md).

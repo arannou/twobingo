@@ -37,7 +37,7 @@ All errors of the REST API have the same JSON body:
 | Code | Status | Meaning |
 |------|--------|---------|
 | `E000-internal-error` | 500 | Unexpected error on the server (a bug). The details are only in the server log. |
-| `E001-invalid-token` | 401 | The token is missing or unknown. The frontend then forgets an old guest token. |
+| `E001-invalid-token` | 401 | The token is missing, unknown, or a connection token not used for 30 days (TB-24). The frontend then forgets the token it sent. |
 | `E002-account-required` | 401 | A guest (anonymous player) tries an action that needs an account. |
 | `E003-invalid-credentials` | 401 | Wrong username or password at login. |
 | `E004-pseudo-required` | 400 | Join without a pseudo. |
@@ -73,6 +73,7 @@ All errors of the REST API have the same JSON body:
 | `E034-text-too-long` | 400 | A text does not fit in its column: username (255), grid name (255), description (1000), theme (100), color (50) or cell content (1000) (TB-19). |
 | `E035-password-too-weak` | 400 | Register with a password of less than 8 characters, a very common password, or the username (TB-19). |
 | `E036-password-too-long` | 400 | Register with a password of more than 72 bytes in UTF-8 (the BCrypt limit) (TB-19). |
+| `E037-too-many-login-attempts` | 429 | Login after 10 failed logins for the same username from the same IP address. It ends 15 minutes after the last failure (TB-24). |
 
 The Socket.io connection is not concerned: a refused socket still receives `connect_error` with the message
 `Unauthorized` (see `NOTIFICATIONCENTER.md`).

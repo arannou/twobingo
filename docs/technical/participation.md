@@ -11,7 +11,7 @@ See `Participation` entity in [database.md](./database.md). Key fields reused be
 - `user` — nullable reference to a registered `User` (null for anonymous/unregistered players)
 - `pseudo` — display name, always required (even for registered users, it can differ from `username`).
   Unique in a grid, case ignored (TB-10)
-- `guestToken` — secret of the browser of an anonymous player (TB-10); null for registered users
+- `guestTokenHash` — hash of the secret of the browser of an anonymous player (TB-10, TB-24); null for registered users
 - `color` — participant color on the grid
 - `status` — PENDING | APPROVED | KICKED | BANNED = whether the creator approved this participation, removed it
   for now (kick) or removed it forever (ban), see [Moderation](#moderation) (TB-22)
@@ -48,7 +48,7 @@ no account is needed. In that case `Participation.user` is `null`. Anonymous par
 ### Guest token
 
 - `POST /join/{shareURL}` is public. Without `Authorization` header, the backend creates the participation with
-  a new random `guestToken` (UUID) and returns it in the answer (`guestToken` field), only this one time.
+  a new random `guestToken` (UUID) and returns it in the answer (`guestToken` field). The database only has its hash (TB-24). A guest token never expires.
 - The frontend keeps it in localStorage (`twobingo:guestToken`, with the last pseudo in `twobingo:guestPseudo`,
   see `frontend/src/services/guestSession.js`). It sends it as `Authorization: Bearer <guestToken>` when there is
   no account token, also for its next joins: all anonymous games of a browser share one guest token.
@@ -61,7 +61,7 @@ no account is needed. In that case `Participation.user` is `null`. Anonymous par
 - A guest token stops being valid when no participation has it any more: the creator rejected the request, deleted
   the grid, or the games were linked to an account. `POST /join/{shareURL}` handles an unknown token like no token
   (a new guest token is created). The other endpoints answer 401 `Invalid token`, and the frontend (`api.js`
-  `authFetch`) then removes the guest token from localStorage. A refused account token never removes it.
+  `authFetch`) then removes the refused token from localStorage. A refused account token never removes the guest token.
 
 ### Link to an account
 
