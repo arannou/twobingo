@@ -19,7 +19,8 @@ a deployment without `docker-compose.yml` is not open by mistake
 Findings of the OWASP review of 2026-12-22 (see [security.md](../../../technical/security.md)):
 
 - `application.properties` has development settings: H2 console, DEBUG/TRACE logs with the SQL parameters (they can
-  hold tokens), stack traces on demand. Move them to a `dev` profile (decision 2026-12-20 #3, waiting for an answer).
+  hold tokens), stack traces on demand. Move them to a `dev` profile (decision 2026-12-20 #3).
+  **Done** on 2026-12-23.
 - `vue-i18n` 10 has known advisories, fixed in version 11 (major upgrade). **Done** on 2026-12-23.
 - `@vue/test-utils` brings development-only packages with advisories. `npm audit` proposes an older version: wait
   for a fix of the package.
