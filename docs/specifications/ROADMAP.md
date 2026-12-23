@@ -18,6 +18,7 @@
 ## In review
 
 * TB-24_login-and-token-protection.md : limit login attempts, token expiry, hashed tokens (before going online)
+* TB-11_accessibility.md : labels, keyboard, focus, colour contrast (WCAG 2.1 AA)
 
 ## In progress
 
@@ -37,11 +38,10 @@
 ### Priority medium
 * TB-10_handle-unregistered-users.md : handle un-registred users
 ### Priority low
-* TB-11_accessibility.md : add aria labels, titles and other accessibility features
 * TB-13_add-tests.md : add tests
 * TB-16_auto-cleanup-admin.md : add auto-clean up and management interface
 * TB-17_about-legal-contact.md : add about and legal and contact
-* TB-25_production-settings-and-dependencies.md : safe default settings, vue-i18n 11
+* TB-25_production-settings-and-dependencies.md : safe default settings, scan of the Java dependencies (vue-i18n 11 is done)
 * TB-20_cell-order-mode.md : feature: ordered cells or random
 
 ## Future Enhancements (AI generated, not priorized)

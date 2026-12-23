@@ -1,9 +1,11 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createTestingPinia } from '@pinia/testing'
 import GridCard from '../GridCard.vue'
 import { useGridStore } from '../../../stores/grid'
 import { useToastStore } from '../../../stores/toasts'
+import enUS from '../../../locales/en-US.json'
+import frFR from '../../../locales/fr-FR.json'
 
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key, params) => (params ? `${key} ${params.name}` : key) }) }))
@@ -126,5 +128,85 @@ describe('GridCard', () => {
       expect(useToastStore().error).toHaveBeenCalledWith('Server error')
       expect(wrapper.find('.confirm-delete').exists()).toBe(false)
     })
+  })
+})
+
+describe('GridCard accessibility (TB-11)', () => {
+  let wrapper
+  const mountAttached = () => {
+    const pinia = createTestingPinia({
+      createSpy: vi.fn, initialState: { user: { currentUser: { username: 'ann' } } },
+    })
+    wrapper = mount(GridCard, { props: { grid: grid(false) }, attachTo: document.body, global: { plugins: [pinia] } })
+    return wrapper
+  }
+
+  afterEach(() => {
+    wrapper.unmount()
+    vi.useRealTimers()
+  })
+
+  it('names every action with the grid', () => {
+    mountAttached()
+
+    expect(wrapper.findAll('.icon-group button').map((button) => button.attributes('aria-label'))).toEqual(
+      ['play', 'share', 'edit', 'delete', 'archive'].map((action) => `gridCard.actions.${action} My grid`))
+  })
+
+  it.each([['English', enUS], ['French', frFR]])('keeps the visible text in the button names in %s', (_, texts) => {
+    const { actions } = texts.gridCard
+    expect(actions.play).toContain(texts.verb.play)
+    expect(actions.archive).toContain(texts.verb.archive)
+    expect(actions.unarchive).toContain(texts.verb.unarchive)
+    expect(actions.confirmDelete).toContain(texts.answer.yes)
+    expect(actions.cancelDelete).toContain(texts.answer.no)
+  })
+
+  it('moves the focus into the delete confirmation and blocks the card behind', async () => {
+    mountAttached()
+    expect(wrapper.find('[inert]').exists()).toBe(false)
+
+    await wrapper.find('button[title="verb.delete"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('.confirm-delete').element.contains(document.activeElement)).toBe(true)
+    expect(wrapper.find('[inert] .icon-group').exists()).toBe(true)
+    expect(wrapper.find('[inert] .confirm-delete').exists()).toBe(false)
+  })
+
+  it.each([
+    ['No', (card) => card.findAll('.confirm-delete button')[1].trigger('click')],
+    ['Escape', (card) => card.find('.confirm-delete button').trigger('keydown', { key: 'Escape' })],
+  ])('closes the confirmation with %s and gives the focus back to the delete button', async (_, cancel) => {
+    mountAttached()
+    await wrapper.find('button[title="verb.delete"]').trigger('click')
+    await flushPromises()
+
+    await cancel(wrapper)
+    await flushPromises()
+
+    expect(wrapper.find('.confirm-delete').exists()).toBe(false)
+    expect(wrapper.find('[inert]').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.find('button[title="verb.delete"]').element)
+    expect(useGridStore().deleteGrid).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['success', () => Promise.resolve(), '[role="status"]'],
+    ['failure', () => Promise.reject(new Error('denied')), '[role="alert"]'],
+  ])('announces the copy %s, then hides it', async (result, writeText, region) => {
+    vi.useFakeTimers()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    mountAttached()
+
+    await wrapper.find('.share-button').trigger('click')
+    await flushPromises()
+    vi.unstubAllGlobals()
+    expect(wrapper.find(region).text()).toContain(`gridCard.copy${result === 'success' ? 'Success' : 'Failure'}`)
+
+    vi.advanceTimersByTime(4000)
+    await flushPromises()
+    expect(wrapper.find('.confirmation').exists()).toBe(false)
   })
 })

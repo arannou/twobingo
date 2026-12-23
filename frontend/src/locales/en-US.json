@@ -1,7 +1,8 @@
 {
     "app": {
         "title": "Twobingo",
-        "nav": {}
+        "nav": {},
+        "language": "Language"
     },
     "userThumbnail": {
         "altProfilePicture": "Profile picture",
@@ -10,7 +11,8 @@
         "register": "Register",
         "profile": "Profile",
         "settings": "Settings",
-        "logout": "Logout"
+        "logout": "Logout",
+        "menu": "User menu"
     },
     "login": {
         "noAccount": "Don't have an account? Register here",
@@ -60,7 +62,17 @@
         "pending": "Pending",
         "kicked": "Removed",
         "banned": "Banned",
-        "pendingMessage": "Your request is pending approval by the grid creator. Refresh this page once approved."
+        "pendingMessage": "Your request is pending approval by the grid creator. Refresh this page once approved.",
+        "actions": {
+            "play": "Play the grid \"{name}\"",
+            "share": "Share the link of the grid \"{name}\"",
+            "edit": "Edit the grid \"{name}\"",
+            "delete": "Delete the grid \"{name}\"",
+            "archive": "Archive the grid \"{name}\"",
+            "unarchive": "Unarchive the grid \"{name}\"",
+            "confirmDelete": "Yes, delete the grid \"{name}\"",
+            "cancelDelete": "No, keep the grid \"{name}\""
+        }
     },
     "gridEditor": {
         "joinMode": "Join mode",
@@ -105,7 +117,13 @@
         "kickConfirm": "Remove {pseudo} from this grid? They will lose access to the grid at once.",
         "kicked": "You were removed from the grid \"{name}\" by its creator.",
         "banConfirm": "Ban {pseudo} from this grid? They will lose access at once and can never join again.",
-        "banned": "You were banned from the grid \"{name}\" by its creator."
+        "banned": "You were banned from the grid \"{name}\" by its creator.",
+        "actions": {
+            "approve": "Approve {pseudo}",
+            "reject": "Reject {pseudo}",
+            "kick": "Remove {pseudo}",
+            "ban": "Ban {pseudo}"
+        }
     },
     "joinGrid": {
         "title": "Join a grid",
@@ -157,5 +175,10 @@
         "E037-too-many-login-attempts": "Too many failed logins. Please try again in 15 minutes.",
         "E038-too-many-register-attempts": "Too many registrations. Please try again in 15 minutes.",
         "E039-too-many-join-attempts": "Too many attempts to join this grid. Please try again in 15 minutes."
+    },
+    "cell": {
+        "label": "Cell {position}",
+        "edit": "Edit cell {position}: {content}",
+        "editEmpty": "Edit cell {position}, empty"
     }
 }

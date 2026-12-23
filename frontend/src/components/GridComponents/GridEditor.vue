@@ -165,7 +165,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="grid-editor">
-    <div class="form">
+    <form class="form" @submit.prevent="submit()">
       <div class="name-input">
         <label for="grid-name">{{ t('gridEditor.name') }}</label>
         <input type="text" name="grid-name" id="grid-name" maxlength="255" v-model="editedGrid.name" :placeholder="t('gridEditor.name')" autocomplete="off">
@@ -209,19 +209,19 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="button-group">
-        <button type="submit" class="primary" @click="submit()">{{ t('gridEditor.save') }}</button>
-        <button type="submit" @click="router.push('/')">{{ t('gridEditor.cancel') }}</button>
+        <button type="submit" class="primary">{{ t('gridEditor.save') }}</button>
+        <button type="button" @click="router.push('/')">{{ t('gridEditor.cancel') }}</button>
       </div>
-      <div v-if="error" class="banner error-message">{{ t(error) }}</div>
+      <div v-if="error" class="banner error-message" role="alert">{{ t(error) }}</div>
 
-    </div>
+    </form>
 
     <div class="preview">
-      <h3>{{ t('gridEditor.preview') }}</h3>
+      <h2 class="section-title">{{ t('gridEditor.preview') }}</h2>
       <div class="grid-preview" :class="'theme-' +editedGrid.theme" >
         <div class="grid-container" :class="'size-' +editedGrid.size + ' color-' + editedGrid.gridColor.name.toLowerCase().replace(/\s/g, '-')">
         <div v-for="n in parseInt(editedGrid.size)*parseInt(editedGrid.size)" :key="'row-' + n" class="grid-cell">
-            <CellComponent :data="cellsByPosition[n]" @update:cell="(cellData)  => handleCellUpdate(n, cellData)"/>
+            <CellComponent :data="cellsByPosition[n]" :position="n" @update:cell="(cellData)  => handleCellUpdate(n, cellData)"/>
         </div>
         </div>
       </div>
@@ -296,23 +296,29 @@ onBeforeUnmount(() => {
     grid-template-rows: repeat(5, 1fr);
   }
 
+  .grid-cell {
+    --focus: var(--text-on-light);
+    background-color: var(--cell-bg);
+  }
+
   &.color-black-and-white .grid-cell {
-    background-color: #fff;
+    --cell-bg: #fff;
     color: #000;
   }
 
   &.color-green .grid-cell {
-    background-color: #aaffaa;
+    --cell-bg: #aaffaa;
     color: #000;
   }
 
   &.color-blue .grid-cell {
-    background-color: #aaaaff;
+    --cell-bg: #aaaaff;
     color: #000;
   }
 
   .grid-cell:has(.checked) {
-    opacity: .7;
+    // darker background; the text and the checkbox keep their full contrast
+    background-color: color-mix(in srgb, var(--cell-bg) 70%, #404040);
   }
 }
 

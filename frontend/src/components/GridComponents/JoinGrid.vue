@@ -57,13 +57,15 @@ const join = async () => {
 
 <template>
   <div class="join-grid">
-    <h3>{{ t('joinGrid.title') }}</h3>
+    <h2 class="section-title">{{ t('joinGrid.title') }}</h2>
 
-    <div v-if="status === 'PENDING'" class="banner info-message">
-      <p>{{ t('joinGrid.pending') }}</p>
+    <div role="status">
+      <div v-if="status === 'PENDING'" class="banner info-message">
+        <p>{{ t('joinGrid.pending') }}</p>
+      </div>
     </div>
 
-    <div v-else>
+    <div v-if="status !== 'PENDING'">
       <label for="join-pseudo">{{ t('joinGrid.pseudo') }}</label>
       <input id="join-pseudo" name="join-pseudo" type="text" v-model="pseudo" maxlength="100" autocomplete="off" />
       <div class="button-group">
@@ -81,7 +83,7 @@ const join = async () => {
       </div>
     </div>
 
-    <div v-if="error" class="banner error-message">{{ error }}</div>
+    <div v-if="error" class="banner error-message" role="alert">{{ error }}</div>
   </div>
 </template>
 

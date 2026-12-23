@@ -2,26 +2,30 @@
   <div class="dashboard">
 
     <!-- Status Messages -->
-    <div v-if="gridStore.error" class="banner error-message">
+    <div v-if="gridStore.error" class="banner error-message" role="alert">
       <p>{{ gridStore.error }}</p>
     </div>
-    <div v-if="gridStore.infoMessage" class="banner info-message">
-      <p>{{ gridStore.infoMessage }}</p>
-      <button class="small" @click="gridStore.infoMessage = null">{{ t('dashboard.dismiss') }}</button>
+    <div role="status">
+      <div v-if="gridStore.infoMessage" class="banner info-message">
+        <p>{{ gridStore.infoMessage }}</p>
+        <button class="small" @click="gridStore.infoMessage = null">{{ t('dashboard.dismiss') }}</button>
+      </div>
     </div>
     <div v-if="!userStore.currentUser.username" class="banner info-message">
       <p>{{ t('dashboard.connectToCreateGrids') }}</p>
       <p v-if="guestPseudo">{{ t('dashboard.guestGames', { pseudo: guestPseudo }) }}</p>
     </div>
 
-    <div v-if="gridStore.loading" class="banner loading-message">
-      <p>{{ t('dashboard.loading') }}</p>
+    <div role="status">
+      <div v-if="gridStore.loading" class="banner loading-message">
+        <p>{{ t('dashboard.loading') }}</p>
+      </div>
     </div>
 
     <!-- Controls -->
     <div v-if="userStore.currentUser.username" class="button-group">
       <button @click="navigateToCreate" class="primary">
-        ➕ {{ t('dashboard.create') }}
+        <span aria-hidden="true">➕</span> {{ t('dashboard.create') }}
       </button>
       <button @click="loadGrids" :disabled="gridStore.loading">
         {{ t('dashboard.refresh') }}

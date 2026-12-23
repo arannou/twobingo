@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
+import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { createTestingPinia } from '@pinia/testing'
 import GridEditor from '../GridEditor.vue'
 import CellComponent from '../CellComponent.vue'
@@ -7,6 +7,8 @@ import { useGridStore } from '../../../stores/grid'
 import { useToastStore } from '../../../stores/toasts'
 import enUS from '../../../locales/en-US.json'
 import frFR from '../../../locales/fr-FR.json'
+
+enableAutoUnmount(afterEach)
 
 const router = { push: vi.fn() }
 
@@ -18,7 +20,7 @@ const mountEditor = (selectedGrid = null) => {
     createSpy: vi.fn,
     initialState: { user: { currentUser: { username: 'ann' } }, grid: { selectedGrid } },
   })
-  const wrapper = mount(GridEditor, { global: { plugins: [pinia], stubs: { CellComponent: true } } })
+  const wrapper = mount(GridEditor, { attachTo: document.body, global: { plugins: [pinia], stubs: { CellComponent: true } } })
   return { wrapper, gridStore: useGridStore(pinia), toastStore: useToastStore(pinia) }
 }
 
@@ -104,6 +106,34 @@ describe('GridEditor toasts (TB-12)', () => {
 
     expect(wrapper.find('.error-message').text()).toBe('gridEditor.errors.cellsRequired')
     expect(gridStore.createGrid).not.toHaveBeenCalled()
+  })
+})
+
+describe('GridEditor form (TB-11)', () => {
+  it('announces the validation error', async () => {
+    const { wrapper } = mountEditor()
+
+    await wrapper.find('form').trigger('submit')
+
+    expect(wrapper.find('.error-message').attributes('role')).toBe('alert')
+  })
+
+  it('does not submit the form when the creator cancels', async () => {
+    router.push.mockClear()
+    const { wrapper, gridStore } = mountEditor()
+    await fillGrid(wrapper)
+
+    await wrapper.find('form button[type="button"]').trigger('click')
+
+    expect(gridStore.createGrid).not.toHaveBeenCalled()
+    expect(router.push).toHaveBeenCalledWith('/')
+  })
+
+  it('gives each cell its position', () => {
+    const { wrapper } = mountEditor()
+
+    const cells = wrapper.findAllComponents({ name: 'CellComponent' })
+    expect(cells.map((cell) => cell.props('position'))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9])
   })
 })
 
