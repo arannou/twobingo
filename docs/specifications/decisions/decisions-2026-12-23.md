@@ -41,9 +41,7 @@
 4. **TB-16: admin account.** Answer: its username and password are environment variables; the tests can use
    `admin` / `admin`.
 
-   **Applied:** written in [TB-16](../features/backlog/TB-16_auto-cleanup-admin.md), with the questions that are still
-   open. Not implemented yet.
-
+   **Applied:** written in [TB-16](../features/ready/TB-16_auto-cleanup-admin.md). Not implemented yet.
 5. **TB-16: cleanup rules.** Answer: accounts are deleted after 2 years of inactivity, archived grids after 12 months. It
    is automatic by default, with an environment variable to change it.
 
@@ -58,5 +56,15 @@
 
    **Applied (7 to 9):** in a separate pull request, branch `claude/daily-2026-12-23-tb25`.
 
-Still waiting for an answer: 2026-12-20 #1 (production address), 2026-12-21 #3 (hosting), TB-16 (grids of the deleted
-accounts, rules of the admin account).
+10. **TB-16: grids of a deleted account.** Answer: they are deleted with the account. A player who is playing one of them
+    gets a notification and goes back to the home page.
+11. **TB-16: rules of the admin account.** Answer: yes, the application does not start with a weak admin password, or
+    when a normal user already has the admin username.
+
+    **Applied (10 and 11):** written in TB-16, which is ready to be implemented.
+12. **Hosting** (2026-12-21 #3). Answer: study a free frontend (GitHub Pages or Firebase) and a backend billed by use.
+
+    **Applied:** option D of the [hosting study](../../technical/hosting-study.md), in the pull request of TB-25. The
+    choice of the host is still open.
+
+Still waiting for an answer: 2026-12-20 #1 (production address), 2026-12-21 #3 (choice of the host).

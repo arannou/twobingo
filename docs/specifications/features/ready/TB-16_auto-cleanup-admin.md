@@ -36,7 +36,7 @@ Decision 2026-12-23: the username and the password of the admin account are envi
 - The automated tests use `admin` / `admin`, set in `application-test.properties` only.
 - Nobody can become an admin with the registration or another endpoint.
 
-Proposals, to confirm:
+Confirmed on 2026-12-23:
 
 - There is no default value in `application.properties`: without both variables, there is no admin account.
 - The admin password follows the same rules as the other passwords (TB-19), except in the tests: `admin` is refused
@@ -56,20 +56,26 @@ Decisions 2026-12-23:
 - The cleanup is **automatic by default**. `TWOBINGO_CLEANUP_ENABLED` (default `true`) turns it off; the admin can still
   run it from the interface.
 - The admin account is never deleted by the cleanup.
+- When an account is deleted, **all the grids it created are deleted**, also when other players use them.
+- A player who has one of these grids open gets a notification that it was deleted, and goes back to the home page. The
+  `grid:deleted` event (TB-04, TB-09) already does this. Its text says "deleted by its creator": use a neutral text, or a
+  different one for the cleanup.
+- The participations of the deleted account in the grids of other users are deleted too; these grids stay.
 
 The date of the last activity of a grid is not stored today: it needs a new column.
 
-## Open questions
-
-1. What happens to the grids created by a deleted account, when other players still use them? Proposal: a grid used in the
-   last 12 months is kept without a creator, the others are deleted with the account.
-2. Are the proposals of "Admin account" OK?
+If the backend is hosted on a service that stops when nobody uses it (see
+[hosting-study.md](../../../technical/hosting-study.md)), a job at a fixed hour never runs: the cleanup must also run at
+start, at most once per day.
 
 # Acceptance criterias
 
 - Backend and frontend compile, build and run without errors.
 - Scheduled cleanup job runs periodically and logs its actions. It does nothing when `TWOBINGO_CLEANUP_ENABLED=false`.
 - Archived grids are deleted after 12 months without activity, and accounts after 2 years.
+- Deleting an account deletes the grids it created. A player who has one of them open is notified and redirected to the
+  home page.
+- The application does not start with a weak admin password, or when a normal user already has the admin username.
 - Admin interface is only reachable by users with an admin role; non-admins get a 403.
 - The admin account comes from `TWOBINGO_ADMIN_USERNAME` and `TWOBINGO_ADMIN_PASSWORD`. No password is in the repository,
   except the one of the tests.
