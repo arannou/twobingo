@@ -28,6 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -1171,5 +1172,160 @@ class TwobingoControllerTest {
                 .header("Authorization", "Bearer " + guestToken))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("E018-player-removed"));
+    }
+
+    // --- cell order (TB-20) ---
+
+    private static String gridBodyWithOrder(String cellOrder) {
+        return gridBody("My grid").replaceFirst("\\{", "{\"cellOrder\":\"" + cellOrder + "\",");
+    }
+
+    private List<Integer> displayOrder(long gridId, String token) throws Exception {
+        String response = mockMvc.perform(get(API + "/grids/" + gridId).header("Authorization", token))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(response, "$.displayOrder");
+    }
+
+    @Test
+    void cellOrder_isFixedByDefault() throws Exception {
+        String creator = newUser();
+        String grid = createGrid(creator);
+
+        assertThat(JsonPath.<String>read(grid, "$.cellOrder")).isEqualTo("FIXED");
+        assertThat(displayOrder(id(grid, "$.id"), creator)).isNull();
+    }
+
+    @Test
+    void randomCellOrder_isStableAndDifferentForEachPlayer() throws Exception {
+        String creator = newUser();
+        String grid = mockMvc.perform(json(post(API + "/grids"), gridBodyWithOrder("RANDOM"))
+                .header("Authorization", creator))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.cellOrder").value("RANDOM"))
+                .andReturn().getResponse().getContentAsString();
+        long gridId = id(grid, "$.id");
+        String player = newUser();
+        join(player, JsonPath.read(grid, "$.shareURL"));
+
+        List<Integer> creatorOrder = displayOrder(gridId, creator);
+        List<Integer> playerOrder = displayOrder(gridId, player);
+
+        assertThat(creatorOrder).containsExactlyInAnyOrder(1, 2, 3, 4, 5, 6, 7, 8, 9);
+        assertThat(playerOrder).containsExactlyInAnyOrder(1, 2, 3, 4, 5, 6, 7, 8, 9).isNotEqualTo(creatorOrder);
+        assertThat(displayOrder(gridId, player)).isEqualTo(playerOrder);
+        // the dashboard gives the same order, because the play page can open the grid from it
+        mockMvc.perform(get(API + "/grids/user").header("Authorization", player))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.grids[0].displayOrder").value(playerOrder));
+    }
+
+    @Test
+    void updateGrid_changesTheCellOrder_onlyWhenItIsSent() throws Exception {
+        String creator = newUser();
+        long gridId = id(createGrid(creator), "$.id");
+        String cellsBody = "\"name\":\"n\",\"size\":3,\"cells\":[{\"id\":%d,\"content\":\"c\",\"position\":1}]}";
+        String response = mockMvc.perform(get(API + "/grids/" + gridId).header("Authorization", creator))
+                .andReturn().getResponse().getContentAsString();
+        String update = String.format(cellsBody, id(response, "$.cells[0].id"));
+
+        mockMvc.perform(json(put(API + "/grids/" + gridId), "{\"cellOrder\":\"RANDOM\"," + update)
+                .header("Authorization", creator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cellOrder").value("RANDOM"));
+        mockMvc.perform(json(put(API + "/grids/" + gridId), "{" + update).header("Authorization", creator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cellOrder").value("RANDOM"));
+        mockMvc.perform(json(put(API + "/grids/" + gridId), "{\"cellOrder\":\"FIXED\"," + update)
+                .header("Authorization", newUser()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("E014-creator-only"));
+        mockMvc.perform(json(put(API + "/grids/" + gridId), "{\"cellOrder\":\"WHATEVER\"," + update)
+                .header("Authorization", creator))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("E028-invalid-request"));
+        assertThat(displayOrder(gridId, creator)).hasSize(9);
+    }
+
+    @Test
+    void randomCellOrder_isNotSentToAPendingPlayer() throws Exception {
+        String creator = newUser();
+        String grid = mockMvc.perform(json(post(API + "/grids"), gridBodyWithOrder("RANDOM"))
+                .header("Authorization", creator))
+                .andReturn().getResponse().getContentAsString();
+        mockMvc.perform(joinModeRequest(id(grid, "$.id"), "APPROVAL", creator)).andExpect(status().isOk());
+        String player = newUser();
+        join(player, JsonPath.read(grid, "$.shareURL"));
+
+        mockMvc.perform(get(API + "/grids/user").header("Authorization", player))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.grids[0].participationStatus").value("PENDING"))
+                .andExpect(jsonPath("$.grids[0].displayOrder").value(nullValue()));
+    }
+
+    @Test
+    void cellOrder_isLockedWhenTheGameIsStarted() throws Exception {
+        String creator = newUser();
+        String grid = mockMvc.perform(json(post(API + "/grids"), gridBodyWithOrder("RANDOM"))
+                .header("Authorization", creator))
+                .andReturn().getResponse().getContentAsString();
+        long gridId = id(grid, "$.id");
+        long cellId = id(grid, "$.cells[0].id");
+        List<Integer> order = displayOrder(gridId, creator);
+        String update = "{\"name\":\"%s\",\"size\":%d,\"cellOrder\":\"%s\",\"cells\":[{\"id\":" + cellId
+                + ",\"content\":\"c\",\"position\":1,\"isChecked\":%b}]}";
+
+        mockMvc.perform(json(put(API + "/cells/" + cellId), "{\"checked\":true}").header("Authorization", creator))
+                .andExpect(status().isOk());
+
+        // neither the mode nor the size, which gives another random order
+        for (String body : List.of(String.format(update, "n", 3, "FIXED", true),
+                String.format(update, "n", 4, "RANDOM", true),
+                // the update cannot un-check the cells to go around the lock
+                String.format(update, "n", 3, "FIXED", false))) {
+            mockMvc.perform(json(put(API + "/grids/" + gridId), body).header("Authorization", creator))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("E040-cell-order-locked"));
+        }
+        // the rest of the grid can still be edited, and nothing moved
+        mockMvc.perform(json(put(API + "/grids/" + gridId), String.format(update, "New name", 3, "RANDOM", true))
+                .header("Authorization", creator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("New name"));
+        assertThat(displayOrder(gridId, creator)).isEqualTo(order);
+
+        // no checked cell any more: the game is not started
+        mockMvc.perform(json(put(API + "/cells/" + cellId), "{\"checked\":false}").header("Authorization", creator))
+                .andExpect(status().isOk());
+        mockMvc.perform(json(put(API + "/grids/" + gridId), String.format(update, "n", 3, "FIXED", false))
+                .header("Authorization", creator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cellOrder").value("FIXED"));
+    }
+
+    @Test
+    void updateGrid_keepsTheChecksMadeSinceTheEditorWasOpened() throws Exception {
+        // TBBUG-016
+        String creator = newUser();
+        String grid = createGrid(creator);
+        long gridId = id(grid, "$.id");
+        long checkedCell = id(grid, "$.cells[0].id");
+        long otherCell = id(grid, "$.cells[1].id");
+        mockMvc.perform(json(put(API + "/cells/" + checkedCell), "{\"checked\":true}")
+                .header("Authorization", creator))
+                .andExpect(status().isOk());
+
+        // the editor sends the state of the cells before the check; an update cannot check a cell either
+        String body = "{\"name\":\"n\",\"size\":3,\"cells\":["
+                + "{\"id\":" + checkedCell + ",\"content\":\"new text\",\"position\":1,\"isChecked\":false},"
+                + "{\"id\":" + otherCell + ",\"content\":\"c2\",\"position\":2,\"isChecked\":true}]}";
+        mockMvc.perform(json(put(API + "/grids/" + gridId), body).header("Authorization", creator))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get(API + "/grids/" + gridId).header("Authorization", creator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cells[?(@.id == " + checkedCell + ")].content").value("new text"))
+                .andExpect(jsonPath("$.cells[?(@.id == " + checkedCell + ")].isChecked").value(true))
+                .andExpect(jsonPath("$.cells[?(@.id == " + otherCell + ")].isChecked").value(false));
     }
 }

@@ -61,7 +61,10 @@ public enum ErrorCode {
     TOO_MANY_REGISTER_ATTEMPTS("E038-too-many-register-attempts", HttpStatus.TOO_MANY_REQUESTS,
             "Too many registrations from this address, please try again in 15 minutes"),
     TOO_MANY_JOIN_ATTEMPTS("E039-too-many-join-attempts", HttpStatus.TOO_MANY_REQUESTS,
-            "Too many attempts to join this grid, please try again in 15 minutes");
+            "Too many attempts to join this grid, please try again in 15 minutes"),
+    // TB-20: the order of the cells never changes during a game
+    CELL_ORDER_LOCKED("E040-cell-order-locked", HttpStatus.CONFLICT,
+            "The game has started: the order of the cells cannot change");
 
     private final String code;
     private final HttpStatus status;

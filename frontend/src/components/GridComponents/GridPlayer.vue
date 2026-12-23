@@ -40,13 +40,24 @@ const loadGridData = (data) => {
 
   }
 
+// TB-20: a usable display order holds every cell position (from 1) exactly once
+const hasDisplayOrder = (grid) => {
+  const cellCount = parseInt(grid.size) ** 2
+  return Array.isArray(grid.displayOrder) && grid.displayOrder.length === cellCount &&
+    new Set(grid.displayOrder).size === cellCount &&
+    grid.displayOrder.every((position) => Number.isInteger(position) && position >= 1 && position <= cellCount)
+}
+
 // the grid cannot be opened: not found, or the player is pending / removed (TBBUG-008)
 const loadFailed = ref(false)
 
 const openGrid = async (gridId) => {
   if (!gridId) return
   loadFailed.value = false
-  if (String(gridStore.selectedGrid?.id) !== String(gridId)) {
+  const selected = gridStore.selectedGrid
+  // the responses of write requests have no display order: a random grid must then be fetched again (TB-20)
+  const isOrderMissing = selected?.cellOrder === 'RANDOM' && !hasDisplayOrder(selected)
+  if (String(selected?.id) !== String(gridId) || isOrderMissing) {
     const gridToPlay = await gridStore.fetchGridById(gridId)
     if (!gridToPlay) {
       console.warn('No grid found with id from route:', gridId)
@@ -180,9 +191,16 @@ const cellsByPosition = computed(() => {
   return byPos;
 })
 
-const onCellCheck = (cellIndex, isChecked) => {
+// position of the cell shown in each place of the grid: the player's own order for a random grid (TB-20)
+const displayedPositions = computed(() => {
+  const grid = playedGrid.value
+  if (grid.cellOrder === 'RANDOM' && hasDisplayOrder(grid)) return grid.displayOrder
+  return Array.from({ length: parseInt(grid.size) ** 2 }, (_, index) => index + 1)
+})
+
+const onCellCheck = (cellPosition, isChecked) => {
     if (isReadonly.value) return;
-    const cell = cellsByPosition.value[cellIndex];
+    const cell = cellsByPosition.value[cellPosition];
     if (!cell) return;
     // optimistic update in the store, reverted if the request fails
     gridStore.toggleCell(cell.id, isChecked)
@@ -207,8 +225,9 @@ const onCellCheck = (cellIndex, isChecked) => {
       </p>
       <div class="grid-preview" :class="'theme-' +playedGrid.theme" >
         <div class="grid-container" :class="'size-' +playedGrid.size + ' color-' + playedGrid.gridColor.name.toLowerCase().replace(/\s/g, '-')">
-        <div v-for="n in parseInt(playedGrid.size)*parseInt(playedGrid.size)" :key="'row-' + n" class="grid-cell">
-            <CellComponent :data="cellsByPosition[n]" :position="n" :editable="false" :readonly="isReadonly" @check="(isChecked)  => onCellCheck(n, isChecked)"/>
+        <!-- the key follows the cell; the position is the place the player sees, used to name an empty cell -->
+        <div v-for="(cellPosition, index) in displayedPositions" :key="'cell-' + cellPosition" class="grid-cell">
+            <CellComponent :data="cellsByPosition[cellPosition]" :position="index + 1" :editable="false" :readonly="isReadonly" @check="(isChecked)  => onCellCheck(cellPosition, isChecked)"/>
         </div>
         </div>
       </div>

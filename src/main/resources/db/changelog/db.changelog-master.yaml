@@ -312,3 +312,15 @@ databaseChangeLog:
       changes:
         - customChange:
             class: com.twobingo.db.HashTokens
+
+  # ---------------------------------------------------------------------------
+  # 009 - TB-20: order of the cells for the players (FIXED | RANDOM). The existing grids keep the fixed order.
+  # ---------------------------------------------------------------------------
+  - changeSet:
+      id: 009-grid-cell-order
+      author: twobingo
+      changes:
+        - addColumn:
+            tableName: grid
+            columns:
+              - column: { name: cell_order, type: VARCHAR(20), defaultValue: FIXED, constraints: { nullable: false } }

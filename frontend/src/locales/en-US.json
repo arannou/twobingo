@@ -87,6 +87,13 @@
             "OPEN": "Open (anyone with the link)",
             "APPROVAL": "On approval"
         },
+        "cellOrder": "Cell order",
+        "orderLocked": "The game has started: the cell order cannot change.",
+        "orderAndSizeLocked": "The game has started: the cell order and the size cannot change.",
+        "cellOrders": {
+            "FIXED": "Fixed (same for all players)",
+            "RANDOM": "Random (different for each player)"
+        },
         "name": "Grid name",
         "description": "Description",
         "descriptionPlaceholder": "Grid description",
@@ -182,7 +189,8 @@
         "E036-password-too-long": "This password is too long. Please choose a shorter one.",
         "E037-too-many-login-attempts": "Too many failed logins. Please try again in 15 minutes.",
         "E038-too-many-register-attempts": "Too many registrations. Please try again in 15 minutes.",
-        "E039-too-many-join-attempts": "Too many attempts to join this grid. Please try again in 15 minutes."
+        "E039-too-many-join-attempts": "Too many attempts to join this grid. Please try again in 15 minutes.",
+        "E040-cell-order-locked": "The game has started. The order of the cells cannot change."
     },
     "cell": {
         "label": "Cell {position}",

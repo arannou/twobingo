@@ -6,6 +6,7 @@ import com.twobingo.exceptions.ForbiddenException;
 import com.twobingo.exceptions.NotFoundException;
 import com.twobingo.exceptions.ValidationException;
 import com.twobingo.model.Cell;
+import com.twobingo.model.CellOrder;
 import com.twobingo.model.Grid;
 import com.twobingo.model.JoinMode;
 import com.twobingo.model.Participation;
@@ -138,6 +139,25 @@ public class GridService {
         return existingCells;
     }
 
+    /**
+     * When a game is started (at least one cell is checked), the cells do not move any more for the players
+     * (decision 2026-12-23): the cell order is locked, and also the size of a random grid, because the random order
+     * depends on it (see {@link com.twobingo.model.CellShuffler}).
+     */
+    private static void checkCellOrderNotLocked(Grid grid, Grid gridDetails, Map<Long, Cell> existingCells)
+            throws ConflictException {
+        boolean orderChanges = gridDetails.getCellOrder() != null && gridDetails.getCellOrder() != grid.getCellOrder();
+        boolean shuffleChanges = grid.getCellOrder() == CellOrder.RANDOM
+                && !gridDetails.getSize().equals(grid.getSize());
+        if (!orderChanges && !shuffleChanges) {
+            return;
+        }
+        if (existingCells.values().stream().anyMatch(cell -> Boolean.TRUE.equals(cell.getIsChecked()))) {
+            logger.warn("Update refused: the game of grid {} is started, its cell order is locked", grid.getId());
+            throw new ConflictException(ErrorCode.CELL_ORDER_LOCKED);
+        }
+    }
+
     public Grid createGrid(Grid grid) throws ValidationException {
         isValidGrid(grid);
         // for each cell in grid.cells, create a new Cell object and set its grid
@@ -160,11 +180,13 @@ public class GridService {
     }
 
     /**
-     * Update the name, description, size, theme, color and cells of a grid.
+     * Update the name, description, size, theme, color, cell order and cells of a grid.
+     * The cell order does not change if it is not sent (TB-20). The checks of the cells never change (TBBUG-016).
      *
      * @throws ValidationException   if the new grid data is not valid
      * @throws ConflictException     if the grid is archived (GRID_READ_ONLY):
-     *                               archived grids are read-only (TBBUG-010)
+     *                               archived grids are read-only (TBBUG-010);
+     *                               or if the cells would move during a game (CELL_ORDER_LOCKED, TB-20)
      * @throws NotFoundException     if the grid does not exist, or if a cell id is not a cell of this grid
      *                               (TBBUG-014)
      */
@@ -178,11 +200,15 @@ public class GridService {
                 throw new ConflictException(ErrorCode.GRID_READ_ONLY);
             }
             Map<Long, Cell> existingCells = checkCellsOfGrid(id, gridDetails);
+            checkCellOrderNotLocked(grid, gridDetails, existingCells);
             grid.setName(gridDetails.getName());
             grid.setDescription(gridDetails.getDescription());
             grid.setSize(gridDetails.getSize());
             grid.setTheme(gridDetails.getTheme());
             grid.setColor(gridDetails.getColor());
+            if (gridDetails.getCellOrder() != null) {
+                grid.setCellOrder(gridDetails.getCellOrder());
+            }
             // isArchived, joinMode and creator are not editable here: archive and join mode
             // have dedicated creator-only operations, the creator never changes.
             Grid updatedGrid = gridRepository.save(grid);
@@ -192,7 +218,8 @@ public class GridService {
                 }
                 Cell cell = cellDetails.getId() != null ? existingCells.get(cellDetails.getId()) : new Cell();
                 cell.setContent(cellDetails.getContent());
-                cell.setIsChecked(Boolean.TRUE.equals(cellDetails.getIsChecked()));
+                // isChecked is not editable here: the editor may have an old state, and the checks of the players
+                // made since then would be lost (TBBUG-016). See checkCell.
                 cell.setPosition(cellDetails.getPosition());
                 cell.setGrid(updatedGrid);
 

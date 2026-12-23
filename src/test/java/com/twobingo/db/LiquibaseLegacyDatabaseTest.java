@@ -91,6 +91,13 @@ class LiquibaseLegacyDatabaseTest {
                 assertThat(rows.getTimestamp(2)).isNull();
             }
 
+            // TB-20: the old grids keep the fixed order
+            try (Statement sql = check.createStatement();
+                    ResultSet rows = sql.executeQuery("SELECT cell_order FROM grid")) {
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getString(1)).isEqualTo("FIXED");
+            }
+
             try (ResultSet columns = check.getMetaData().getColumns(null, null, "PARTICIPATION", "IS_APPROVED")) {
                 assertThat(columns.next()).as("is_approved column is dropped").isFalse();
             }
