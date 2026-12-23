@@ -83,43 +83,46 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <LoadingScreen v-if="isCovered" :failed="serverStore.isUnavailable" @retry="serverStore.retry()" />
-  <div class="app" :inert="isCovered">
-    <header>
-      <div class="app-header inverted">
-        <h1><RouterLink to="/">{{ t("app.title") }}</RouterLink></h1>
-        <div>
-          <select
-            v-model="locale"
-            class="locale-select"
-            name="language-select"
-            :aria-label="t('app.language')"
-            @change="storeLocale"
-          >
-            <option
-              v-for="lang in languages"
-              :key="lang.code"
-              :value="lang.code"
+  <div>
+    <LoadingScreen v-if="isCovered" :failed="serverStore.isUnavailable" @retry="serverStore.retry()" />
+    <!-- null removes the attribute: any value, even "false", makes the page inert -->
+    <div class="app" :inert="isCovered || null">
+      <header>
+        <div class="app-header inverted">
+          <h1><RouterLink to="/">{{ t("app.title") }}</RouterLink></h1>
+          <div>
+            <select
+              v-model="locale"
+              class="locale-select"
+              name="language-select"
+              :aria-label="t('app.language')"
+              @change="storeLocale"
             >
-              {{ lang.label }}
-            </option>
-          </select>
-          <UserThumbnail v-if="!serverStore.isStarting" />
+              <option
+                v-for="lang in languages"
+                :key="lang.code"
+                :value="lang.code"
+              >
+                {{ lang.label }}
+              </option>
+            </select>
+            <UserThumbnail v-if="!serverStore.isStarting" />
+          </div>
         </div>
-      </div>
-      <!-- <nav>
-        <router-link to="/" class="nav-link" :class="{ active: route.path === '/' }">
-          titre 1
-        </router-link>
-        <router-link to="/grid-editor" class="nav-link" :class="{ active: route.path === '/grid-editor' }">
-          titre 2
-        </router-link>
-      </nav> -->
-    </header>
-    <main>
-      <router-view v-if="!serverStore.isStarting" />
-    </main>
-    <NotificationDisplay />
+        <!-- <nav>
+          <router-link to="/" class="nav-link" :class="{ active: route.path === '/' }">
+            titre 1
+          </router-link>
+          <router-link to="/grid-editor" class="nav-link" :class="{ active: route.path === '/grid-editor' }">
+            titre 2
+          </router-link>
+        </nav> -->
+      </header>
+      <main>
+        <router-view v-if="!serverStore.isStarting" />
+      </main>
+      <NotificationDisplay />
+    </div>
   </div>
 </template>
 

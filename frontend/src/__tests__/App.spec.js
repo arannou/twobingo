@@ -88,10 +88,11 @@ describe('Server that starts again after a pause (TB-26)', () => {
     const page = wrapper.find('.page')
     await page.setValue('typed text')
     page.element.focus()
+    expect(wrapper.find('.app').attributes()).not.toHaveProperty('inert')
 
     useServerStore().isSlow = true
     await nextTick()
-    expect(wrapper.find('.app').element.inert || wrapper.find('.app').attributes('inert') !== undefined).toBe(true)
+    expect(wrapper.find('.app').attributes()).toHaveProperty('inert')
     page.element.blur()
     useServerStore().isSlow = false
     await nextTick()
