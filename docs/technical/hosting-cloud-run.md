@@ -37,6 +37,18 @@ gcloud artifacts repositories create twobingo --repository-format=docker --locat
 gcloud auth configure-docker europe-west1-docker.pkg.dev
 ```
 
+**Reserve the address of the site first.** `https://twobingo.web.app` needs the Firebase site name `twobingo`, which must be
+free in the whole world. It is not linked to the name of the project:
+
+```bash
+npx firebase-tools login
+npx firebase-tools hosting:sites:create twobingo --project $PROJECT_ID
+```
+
+If your project itself is named `twobingo`, this site already exists: skip the second command. If the name is taken, choose
+another one and change it in `frontend/firebase.json` (`site`) and `deploy/cloudrun/service.yaml`
+(`TWOBINGO_CORS_ALLOWED_ORIGINS`).
+
 ## 2. Database
 
 Take the **direct** address of Neon (without `-pooler` in its name): Liquibase needs it. The JDBC address has another form
@@ -80,7 +92,7 @@ curl $BACKEND_URL/api/twobingo/health
 ```
 
 `TWOBINGO_CORS_ALLOWED_ORIGINS` in `service.yaml` must be the exact address of the site. Change it when you add a domain name.
-Firebase also gives a second address, `https://PROJECT_ID.firebaseapp.com`: add it, with a comma, if you use it.
+Firebase also gives a second address, `https://twobingo.firebaseapp.com`: add it, with a comma, if you use it.
 
 ## 4. Site
 
@@ -90,7 +102,6 @@ The address of the backend is written in the site when it is built:
 cd frontend
 npm ci
 VITE_BACKEND_URL=$BACKEND_URL npm run build
-npx firebase-tools login
 npx firebase-tools deploy --only hosting --project $PROJECT_ID
 ```
 

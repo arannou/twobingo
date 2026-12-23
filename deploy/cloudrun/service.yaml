@@ -32,7 +32,7 @@ spec:
               value: cloudrun
             # address of the site, without a final "/"
             - name: TWOBINGO_CORS_ALLOWED_ORIGINS
-              value: https://PROJECT_ID.web.app
+              value: https://twobingo.web.app
             - name: DB_URL
               valueFrom:
                 secretKeyRef:

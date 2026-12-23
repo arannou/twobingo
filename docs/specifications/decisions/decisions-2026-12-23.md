@@ -72,4 +72,6 @@
     **Applied:** [TB-26](../features/in-progress/TB-26_hosting-firebase-cloud-run.md). The first deployment is to do with
     the accounts of the owner, see the [guide](../../technical/hosting-cloud-run.md).
 
-Still waiting for an answer: 2026-12-20 #1 (production address: the free address of Firebase, or a domain name).
+14. **Production address** (2026-12-20 #1). Answer: start with the free address `https://twobingo.web.app`.
+
+    **Applied:** in `service.yaml`, `firebase.json` and the guide. The name must still be reserved in Firebase.
