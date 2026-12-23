@@ -14,10 +14,16 @@ agentic coding assistant.
   8 characters or more, 72 bytes or less (BCrypt limit), not a very common password, not the username.
   Passwords of existing accounts still work.
 - Session/token handling must avoid leaking identifiers in URLs or logs.
-- Login limit (TB-24, `LoginAttemptService`): after 10 failed logins for the same username from the same IP address,
+- Login limit (TB-24, `AttemptLimitService`): after 5 failed logins for the same username from the same IP address,
   this pair gets 429 `E037-too-many-login-attempts` for 15 minutes, also with the right password. Other addresses can
   still log in. A success, or 15 minutes without a failure, resets the counter. The counters are in memory: a restart
   clears them, and several backend instances would each have their own.
+- Register limit: 10 attempts per IP address, successful or not, then 429 `E038-too-many-register-attempts` until 15
+  minutes after the last one.
+- Join limit: 3 attempts per player on the same grid, successful or not, then 429 `E039-too-many-join-attempts` until
+  15 minutes after the last one. The player is the account, else the guest token, else the IP address. A player who
+  already has an approved or pending participation is not counted. New anonymous players behind the same address (same
+  Wi-Fi) share one counter: the 4th one must wait, or use an account.
 - The IP address is the one of the connection. `X-Forwarded-For` is ignored by default, because a client can write
   anything in it. Behind a proxy, see [deployment.md](./deployment.md#reverse-proxy).
 - A connection token expires after 30 days without use (`AccessService`). The last use is saved at most once per
@@ -85,7 +91,7 @@ release notes were searched.
 | Broken Access Control | Fixed | `PUT /grids/{id}` could take the cells of any grid ([TBBUG-014](../bugs/done/TBBUG-014_update-grid-takes-cells-of-other-grids.md)). The other endpoints check the creator or the participation. |
 | Cryptographic Failures | Tracked | Passwords use BCrypt. The connection and guest tokens are hashed in the database (fixed by TB-24). HTTPS is not set up yet (hosting decision). |
 | Injection | OK | JPA queries only. Vue escapes the texts, no `v-html`. |
-| Insecure Design | Fixed, tracked | Input limits added (texts, grid size, number of cells, null values that made a grid unreadable). Login attempts are limited (TB-24). No limit on register and join attempts. |
+| Insecure Design | Fixed, tracked | Input limits added (texts, grid size, number of cells, null values that made a grid unreadable). Login attempts are limited (TB-24). Register and join attempts are limited too. |
 | Security Misconfiguration | Fixed, tracked | Socket messages of 100 MB were accepted before the token check: now 64 KB. The default settings are for development: H2 console, SQL parameters in the logs, stack traces (TB-25). `docker-compose.yml` turns them off. |
 | Vulnerable Components | Fixed, tracked | Spring Boot 3.5.13 to 3.5.16, `ws` and `engine.io-client` updated. `vue-i18n` 10 needs a major upgrade; its advisories concern `escapeParameter`, which the app does not use (TB-25). |
 | Authentication Failures | Fixed, tracked | Weak passwords refused. Login without a password was an error 500, now 401. Token expiry and login limit added (TB-24). Register tells if a username exists (accepted: the user must choose another one). |

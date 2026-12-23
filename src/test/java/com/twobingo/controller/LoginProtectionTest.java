@@ -18,6 +18,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -54,9 +56,33 @@ class LoginProtectionTest {
         return "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}";
     }
 
+    private static RequestPostProcessor from(String address) {
+        return request -> {
+            request.setRemoteAddr(address);
+            return request;
+        };
+    }
+
+    private ResultActions registerFrom(String address, String name) throws Exception {
+        return mockMvc.perform(post(API + "/users/register").contentType(MediaType.APPLICATION_JSON)
+                .content(body(name, PASSWORD)).with(from(address)));
+    }
+
+    private String createOpenGrid() {
+        String shareUrl = "s-" + UUID.randomUUID().toString().substring(0, 8);
+        jdbc.update("INSERT INTO grid (name, size, share_url, join_mode) VALUES ('g', 3, ?, 'OPEN')", shareUrl);
+        return shareUrl;
+    }
+
+    private ResultActions join(String shareUrl, String pseudo, String address, String token) throws Exception {
+        MockHttpServletRequestBuilder request = post(API + "/join/" + shareUrl)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"pseudo\":\"" + pseudo + "\"}").with(from(address));
+        return mockMvc.perform(token == null ? request : request.header("Authorization", "Bearer " + token));
+    }
+
     private String register() throws Exception {
         String answer = mockMvc.perform(post(API + "/users/register").contentType(MediaType.APPLICATION_JSON)
-                .content(body(username, PASSWORD)))
+                .content(body(username, PASSWORD)).with(from(UUID.randomUUID().toString())))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return JsonPath.read(answer, "$.connectionToken");
     }
@@ -66,10 +92,7 @@ class LoginProtectionTest {
                 .content(body(username, password))
                 // chosen by the client: it must not change the address used by the limit
                 .header("X-Forwarded-For", UUID.randomUUID().toString())
-                .with(request -> {
-                    request.setRemoteAddr(address);
-                    return request;
-                }));
+                .with(from(address)));
     }
 
     private ResultActions validate(String token) throws Exception {
@@ -81,9 +104,9 @@ class LoginProtectionTest {
     }
 
     @Test
-    void login_afterTenFailures_isBlockedForThisAddressOnly(CapturedOutput output) throws Exception {
+    void login_afterFiveFailures_isBlockedForThisAddressOnly(CapturedOutput output) throws Exception {
         register();
-        for (int i = 0; i < 10; i++) {
+        for (int i = 0; i < 5; i++) {
             login("wrong-password", ADDRESS).andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.code").value("E003-invalid-credentials"));
         }
@@ -100,7 +123,7 @@ class LoginProtectionTest {
     void login_success_resetsTheCounter() throws Exception {
         register();
         for (int round = 0; round < 2; round++) {
-            for (int i = 0; i < 9; i++) {
+            for (int i = 0; i < 4; i++) {
                 login("wrong-password", ADDRESS).andExpect(status().isUnauthorized());
             }
             login(PASSWORD, ADDRESS).andExpect(status().isOk());
@@ -156,5 +179,40 @@ class LoginProtectionTest {
                 LocalDateTime.now().minusYears(2), TokenHasher.hash(guestToken));
         mockMvc.perform(get(API + "/grids/user").header("Authorization", "Bearer " + guestToken))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void register_afterTenAttempts_isBlockedForThisAddressOnly() throws Exception {
+        String address = "198.51.100.1";
+        for (int i = 0; i < 9; i++) {
+            registerFrom(address, username + i).andExpect(status().isCreated());
+        }
+        registerFrom(address, username + 0).andExpect(status().isBadRequest());
+
+        registerFrom(address, username + "x").andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("E038-too-many-register-attempts"));
+        registerFrom("198.51.100.2", username + "x").andExpect(status().isCreated());
+    }
+
+    @Test
+    void join_afterThreeAttemptsOnTheSameGrid_isBlocked() throws Exception {
+        String grid = createOpenGrid();
+        String token = register();
+        String joined = join(grid, "P1", ADDRESS, null).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String guestToken = JsonPath.read(joined, "$.guestToken");
+        join(grid, "P1", ADDRESS, null).andExpect(status().isConflict());
+        join(grid, "P3", ADDRESS, null).andExpect(status().isOk());
+
+        join(grid, "P4", ADDRESS, null).andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("E039-too-many-join-attempts"));
+        // another grid, another address, a player with an account: not blocked
+        join(createOpenGrid(), "P4", ADDRESS, null).andExpect(status().isOk());
+        join(grid, "P4", "203.0.113.2", null).andExpect(status().isOk());
+        join(grid, "P5", ADDRESS, token).andExpect(status().isOk());
+        // a player who already joined can open the link as often as they want
+        for (int i = 0; i < 5; i++) {
+            join(grid, "P1", ADDRESS, guestToken).andExpect(status().isOk());
+        }
     }
 }

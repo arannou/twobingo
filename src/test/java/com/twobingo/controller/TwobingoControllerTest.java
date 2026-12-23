@@ -77,7 +77,12 @@ class TwobingoControllerTest {
     }
 
     private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder builder, String body) {
-        return builder.contentType(MediaType.APPLICATION_JSON).content(body);
+        // each request has its own address: these tests are not about the limits of attempts (see LoginProtectionTest)
+        String address = UUID.randomUUID().toString();
+        return builder.contentType(MediaType.APPLICATION_JSON).content(body).with(request -> {
+            request.setRemoteAddr(address);
+            return request;
+        });
     }
 
     private static final String PASSWORD = "grid-secret-1";

@@ -29,9 +29,9 @@ example `https://twobingo.example.com`). It is used for the REST API and for the
 
 ## Reverse proxy
 
-The login limit (TB-24) uses the IP address of the client. Behind a reverse proxy (nginx, Caddy), all the connections
-come from the proxy, so all the players would share one address: 10 wrong passwords from anybody would block this
-username for everybody. The backend must then read `X-Forwarded-For`, but only from this proxy. Add to the backend
+The limits of login, register and join attempts (TB-24) use the IP address of the client. Behind a reverse proxy (nginx, Caddy), all the connections
+come from the proxy, so all the players would share one address: 5 wrong passwords from anybody would block this
+username for everybody, and only 3 anonymous players could join a grid every 15 minutes. The backend must then read `X-Forwarded-For`, but only from this proxy. Add to the backend
 environment:
 
 ```bash

@@ -154,6 +154,8 @@
         "E034-text-too-long": "Ce texte est trop long. Veuillez le raccourcir.",
         "E035-password-too-weak": "Ce mot de passe est trop faible. Utilisez au moins 8 caractères et évitez les mots de passe courants et votre nom d'utilisateur.",
         "E036-password-too-long": "Ce mot de passe est trop long. Veuillez en choisir un plus court.",
-        "E037-too-many-login-attempts": "Trop de connexions échouées. Veuillez réessayer dans 15 minutes."
+        "E037-too-many-login-attempts": "Trop de connexions échouées. Veuillez réessayer dans 15 minutes.",
+        "E038-too-many-register-attempts": "Trop de créations de compte. Veuillez réessayer dans 15 minutes.",
+        "E039-too-many-join-attempts": "Trop de tentatives pour rejoindre cette grille. Veuillez réessayer dans 15 minutes."
     }
 }

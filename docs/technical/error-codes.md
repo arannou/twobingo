@@ -73,7 +73,9 @@ All errors of the REST API have the same JSON body:
 | `E034-text-too-long` | 400 | A text does not fit in its column: username (255), grid name (255), description (1000), theme (100), color (50) or cell content (1000) (TB-19). |
 | `E035-password-too-weak` | 400 | Register with a password of less than 8 characters, a very common password, or the username (TB-19). |
 | `E036-password-too-long` | 400 | Register with a password of more than 72 bytes in UTF-8 (the BCrypt limit) (TB-19). |
-| `E037-too-many-login-attempts` | 429 | Login after 10 failed logins for the same username from the same IP address. It ends 15 minutes after the last failure (TB-24). |
+| `E037-too-many-login-attempts` | 429 | Login after 5 failed logins for the same username from the same IP address. It ends 15 minutes after the last failure (TB-24). |
+| `E038-too-many-register-attempts` | 429 | Register after 10 attempts from the same IP address. It ends 15 minutes after the last accepted attempt (TB-24). |
+| `E039-too-many-join-attempts` | 429 | Join the same grid after 3 attempts of the same player. It ends 15 minutes after the last accepted attempt (TB-24). |
 
 The Socket.io connection is not concerned: a refused socket still receives `connect_error` with the message
 `Unauthorized` (see `NOTIFICATIONCENTER.md`).

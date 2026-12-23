@@ -11,6 +11,7 @@ import com.twobingo.model.User;
 import com.twobingo.repository.GridRepository;
 import com.twobingo.repository.ParticipationRepository;
 import com.twobingo.repository.UserRepository;
+import com.twobingo.service.AttemptLimitService.Action;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -52,7 +53,7 @@ class UserServiceTest {
     private ParticipationService participationService;
 
     @Mock
-    private LoginAttemptService loginAttemptService;
+    private AttemptLimitService attemptLimitService;
 
     @InjectMocks
     private UserService userService;
@@ -160,7 +161,7 @@ class UserServiceTest {
 
     @Test
     void login_returnsTokenForValidCredentials() throws Exception {
-        when(loginAttemptService.tryAttempt("testuser", ADDRESS)).thenReturn(true);
+        when(attemptLimitService.tryAttempt(Action.LOGIN, "testuser", ADDRESS)).thenReturn(true);
         User user = new User();
         user.setId(1L);
         user.setUsername("testuser");
@@ -175,14 +176,14 @@ class UserServiceTest {
 
         assertThat(result).isPresent();
         verify(userRepository).save(user);
-        verify(loginAttemptService).reset("testuser", ADDRESS);
+        verify(attemptLimitService).reset(Action.LOGIN, "testuser", ADDRESS);
         // TB-15: the date of the last login is set
         assertThat(user.getLastLoginAt()).isNotNull().isAfterOrEqualTo(before);
     }
 
     @Test
     void login_updatesLastLoginAtOnEverySuccessfulLogin() throws Exception {
-        when(loginAttemptService.tryAttempt("testuser", ADDRESS)).thenReturn(true);
+        when(attemptLimitService.tryAttempt(Action.LOGIN, "testuser", ADDRESS)).thenReturn(true);
         java.time.LocalDateTime previousLogin = java.time.LocalDateTime.now().minusDays(3);
         User user = new User("testuser", null, "hashedPassword");
         user.setLastLoginAt(previousLogin);
@@ -197,7 +198,7 @@ class UserServiceTest {
 
     @Test
     void login_returnsEmptyForInvalidCredentials() throws Exception {
-        when(loginAttemptService.tryAttempt("testuser", ADDRESS)).thenReturn(true);
+        when(attemptLimitService.tryAttempt(Action.LOGIN, "testuser", ADDRESS)).thenReturn(true);
         when(userRepository.findByUsername("testuser")).thenReturn(Optional.empty());
 
         Optional<User> result = userService.login("testuser", "password", ADDRESS);
@@ -249,14 +250,14 @@ class UserServiceTest {
 
     @Test
     void login_withWrongPassword_returnsEmpty() throws Exception {
-        when(loginAttemptService.tryAttempt("testuser", ADDRESS)).thenReturn(true);
+        when(attemptLimitService.tryAttempt(Action.LOGIN, "testuser", ADDRESS)).thenReturn(true);
         User user = new User("testuser", null, "hashedPassword");
         when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("wrong", "hashedPassword")).thenReturn(false);
 
         assertThat(userService.login("testuser", "wrong", ADDRESS)).isEmpty();
         verify(userRepository, never()).save(any(User.class));
-        verify(loginAttemptService, never()).reset(anyString(), anyString());
+        verify(attemptLimitService, never()).reset(any(), any(String[].class));
         // TB-15: a failed login does not change the date of the last login
         assertThat(user.getLastLoginAt()).isNull();
     }
@@ -275,7 +276,8 @@ class UserServiceTest {
     }
 
     @Test
-    void registerUser_createsAccountAndLinksGuestGames() throws ValidationException {
+    void registerUser_createsAccountAndLinksGuestGames() throws Exception {
+        when(attemptLimitService.tryAttempt(Action.REGISTER, ADDRESS)).thenReturn(true);
         User user = new User();
         user.setUsername("newPlayer");
         user.setPassword("grid-secret-1");
@@ -284,7 +286,7 @@ class UserServiceTest {
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(participationService.linkGuestParticipations(user, "guest-token", "Toto")).thenReturn(2);
 
-        UserService.Registration registration = userService.registerUser(user, "guest-token", "Toto");
+        UserService.Registration registration = userService.registerUser(user, "guest-token", "Toto", ADDRESS);
 
         assertThat(registration.user()).isSameAs(user);
         assertThat(registration.linkedParticipations()).isEqualTo(2);
@@ -292,10 +294,11 @@ class UserServiceTest {
 
     @Test
     void registerUser_withInvalidUser_linksNothing() {
+        when(attemptLimitService.tryAttempt(Action.REGISTER, ADDRESS)).thenReturn(true);
         User user = new User();
         user.setPassword("grid-secret-1");
 
-        assertThatThrownBy(() -> userService.registerUser(user, "guest-token", "Toto"))
+        assertThatThrownBy(() -> userService.registerUser(user, "guest-token", "Toto", ADDRESS))
                 .isInstanceOf(ValidationException.class);
         verify(participationService, never()).linkGuestParticipations(any(), anyString(), anyString());
     }
@@ -337,12 +340,22 @@ class UserServiceTest {
 
     @Test
     void login_whenBlocked_isRefusedWithoutCheckingThePassword() {
-        when(loginAttemptService.tryAttempt("testuser", ADDRESS)).thenReturn(false);
+        when(attemptLimitService.tryAttempt(Action.LOGIN, "testuser", ADDRESS)).thenReturn(false);
 
         assertThatThrownBy(() -> userService.login("testuser", "password", ADDRESS))
                 .isInstanceOfSatisfying(TooManyRequestsException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.TOO_MANY_LOGIN_ATTEMPTS));
         verify(passwordEncoder, never()).matches(any(), any());
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void registerUser_whenBlocked_createsNothing() {
+        when(attemptLimitService.tryAttempt(Action.REGISTER, ADDRESS)).thenReturn(false);
+
+        assertThatThrownBy(() -> userService.registerUser(new User("newuser", null, "grid-secret-1"), null, null, ADDRESS))
+                .isInstanceOfSatisfying(TooManyRequestsException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.TOO_MANY_REGISTER_ATTEMPTS));
         verify(userRepository, never()).save(any(User.class));
     }
 }

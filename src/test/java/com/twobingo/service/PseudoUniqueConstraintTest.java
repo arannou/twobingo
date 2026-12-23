@@ -59,10 +59,10 @@ class PseudoUniqueConstraintTest {
         // both players pass the check before any of them is saved
         doReturn(false).when(participationRepository).existsByGridAndPseudoKey(any(Grid.class), anyString());
 
-        Participation first = participationService.joinGrid(shareURL, null, "Toto");
+        Participation first = participationService.joinGrid(shareURL, null, "Toto", "203.0.113.1");
         assertThat(first.getPseudoKey()).isEqualTo("toto");
 
-        assertThatThrownBy(() -> participationService.joinGrid(shareURL, null, " toTO "))
+        assertThatThrownBy(() -> participationService.joinGrid(shareURL, null, " toTO ", "203.0.113.1"))
                 .isInstanceOf(ConflictException.class)
                 .satisfies(e -> assertThat(((ConflictException) e).getErrorCode()).isEqualTo(ErrorCode.PSEUDO_USED));
 

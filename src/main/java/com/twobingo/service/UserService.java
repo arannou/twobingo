@@ -10,6 +10,7 @@ import com.twobingo.model.User;
 import com.twobingo.repository.GridRepository;
 import com.twobingo.repository.ParticipationRepository;
 import com.twobingo.repository.UserRepository;
+import com.twobingo.service.AttemptLimitService.Action;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,7 +49,7 @@ public class UserService {
     private ParticipationService participationService;
 
     @Autowired
-    private LoginAttemptService loginAttemptService;
+    private AttemptLimitService attemptLimitService;
 
     /** Result of a registration: the new account and the number of linked guest participations. */
     public record Registration(User user, int linkedParticipations) {
@@ -132,9 +133,15 @@ public class UserService {
      * Create the account and link the games this browser played anonymously with the same pseudo (TB-10).
      * Both steps are one transaction: if linking fails, the account is not created, so the user can try again
      * with the same username.
+     * The number of registrations from the same client address is limited (TB-24).
      */
     @Transactional(rollbackFor = Exception.class)
-    public Registration registerUser(User user, String guestToken, String pseudo) throws ValidationException {
+    public Registration registerUser(User user, String guestToken, String pseudo, String clientAddress)
+            throws ValidationException, TooManyRequestsException {
+        if (!attemptLimitService.tryAttempt(Action.REGISTER, clientAddress)) {
+            logger.warn("Registration blocked from {}: too many attempts", clientAddress);
+            throw new TooManyRequestsException(ErrorCode.TOO_MANY_REGISTER_ATTEMPTS);
+        }
         User createdUser = createUser(user);
         int linked = participationService.linkGuestParticipations(createdUser, guestToken, pseudo);
         return new Registration(createdUser, linked);
@@ -191,7 +198,7 @@ public class UserService {
 
     /**
      * Log in from a client address. After too many failures for this username and address, the login is refused
-     * for a while, also with the right password (TB-24, see {@link LoginAttemptService}).
+     * for a while, also with the right password (TB-24, see {@link AttemptLimitService}).
      */
     public Optional<User> login(String username, String password, String clientAddress)
             throws TooManyRequestsException {
@@ -199,7 +206,7 @@ public class UserService {
         if (username == null || password == null) {
             return Optional.empty();
         }
-        if (!loginAttemptService.tryAttempt(username, clientAddress)) {
+        if (!attemptLimitService.tryAttempt(Action.LOGIN, username, clientAddress)) {
             logger.warn("Login blocked for username '{}' from {}: too many failures", forLog(username), clientAddress);
             throw new TooManyRequestsException(ErrorCode.TOO_MANY_LOGIN_ATTEMPTS);
         }
@@ -207,7 +214,7 @@ public class UserService {
         if (userOpt.isPresent()) {
             User user = userOpt.get();
             if (passwordEncoder.matches(password, user.getPassword())) {
-                loginAttemptService.reset(username, clientAddress);
+                attemptLimitService.reset(Action.LOGIN, username, clientAddress);
                 String token = UUID.randomUUID().toString();
                 user.setConnectionToken(token);
                 user.setLastLoginAt(java.time.LocalDateTime.now());
