@@ -181,6 +181,29 @@ describe('GridEditor cell order (TB-20)', () => {
     expect(gridStore.updateGrid).toHaveBeenCalledWith(7, expect.objectContaining({ cellOrder: 'FIXED' }))
   })
 
+  it.each([
+    ['RANDOM', true, 'gridEditor.orderAndSizeLocked'],
+    ['FIXED', false, 'gridEditor.orderLocked'],
+  ])('is locked when a game of a %s grid is started', async (cellOrder, sizeLocked, message) => {
+    const cells = [1, 2, 3].map((n) => ({ id: n, position: n, content: 'c' + n, isChecked: n === 2 }))
+    const { wrapper } = mountEditor(existingGrid({ cells, cellOrder }))
+    await flushPromises()
+
+    expect(wrapper.find('#grid-cell-order').element.disabled).toBe(true)
+    expect(wrapper.find('#grid-size').element.disabled).toBe(sizeLocked)
+    expect(wrapper.find('#cell-order-locked').text()).toBe(message)
+  })
+
+  it('is not locked before the first checked cell', async () => {
+    const cells = [{ id: 1, position: 1, content: 'a', isChecked: false }]
+    const { wrapper } = mountEditor(existingGrid({ cells, cellOrder: 'RANDOM' }))
+    await flushPromises()
+
+    expect(wrapper.find('#grid-cell-order').element.disabled).toBe(false)
+    expect(wrapper.find('#grid-size').element.disabled).toBe(false)
+    expect(wrapper.find('#cell-order-locked').exists()).toBe(false)
+  })
+
   it('uses the fixed order for a grid without the setting', async () => {
     const { wrapper } = mountEditor(existingGrid())
     await flushPromises()

@@ -45,6 +45,11 @@ const canEditCreatorSettings = computed(() =>
   (!!userStore.currentUser.username && editedGrid.value.creatorUsername === userStore.currentUser.username)
 )
 
+// the cells do not move any more when a game is started (TB-20). Same rule as GridService in the backend:
+// a size change also gives another random order
+const isGameStarted = ref(false)
+const isSizeLocked = ref(false)
+
 onBeforeMount(() => {
   if (gridStore.selectedGrid?.id) {
       mode.value = 'edit'
@@ -73,6 +78,8 @@ const loadGridData = (data) => {
       editedGrid.value.joinMode = data.joinMode || 'OPEN';
       editedGrid.value.cellOrder = data.cellOrder || 'FIXED';
       savedJoinMode.value = editedGrid.value.joinMode;
+      isGameStarted.value = (data.cells ?? []).some(cell => cell.isChecked);
+      isSizeLocked.value = isGameStarted.value && editedGrid.value.cellOrder === 'RANDOM';
       // find color object from COLORS array that matches the gridColor name
       const colorObj = COLORS.find(color => color.name === data.color)
       if (colorObj) {
@@ -180,7 +187,8 @@ onBeforeUnmount(() => {
       </div>
       <div class="size-selection">
         <label for="grid-size">{{ t('gridEditor.size') }}</label>
-        <select name="grid-size" id="grid-size" v-model="editedGrid.size">
+        <select name="grid-size" id="grid-size" v-model="editedGrid.size" :disabled="isSizeLocked"
+          :aria-describedby="isSizeLocked ? 'cell-order-locked' : null">
           <option value="3">3x3</option>
           <option value="4">4x4</option>
           <option value="5">5x5</option>
@@ -214,11 +222,15 @@ onBeforeUnmount(() => {
 
       <div v-if="canEditCreatorSettings" class="cell-order-selection">
         <label for="grid-cell-order">{{ t('gridEditor.cellOrder') }}</label>
-        <select name="grid-cell-order" id="grid-cell-order" v-model="editedGrid.cellOrder">
+        <select name="grid-cell-order" id="grid-cell-order" v-model="editedGrid.cellOrder" :disabled="isGameStarted"
+          :aria-describedby="isGameStarted ? 'cell-order-locked' : null">
           <option v-for="cellOrder in CELL_ORDERS" :key="cellOrder" :value="cellOrder">
             {{ t('gridEditor.cellOrders.' + cellOrder) }}
           </option>
         </select>
+        <small v-if="isGameStarted" id="cell-order-locked">
+          {{ t(isSizeLocked ? 'gridEditor.orderAndSizeLocked' : 'gridEditor.orderLocked') }}
+        </small>
       </div>
 
       <div class="button-group">

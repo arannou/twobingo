@@ -37,6 +37,9 @@ text of a cell does not change the order; changing the size of the grid does.
 `cellOrder` is sent with `POST /grids` and `PUT /grids/{id}`. If it is missing, an update keeps the current value. An
 unknown value answers 400.
 
+When a game is started (at least one cell is checked), the cells do not move any more (decision 2026-12-23): changing
+the `cellOrder`, or the size of a random grid, answers 409 `E040-cell-order-locked`. The rest can still be edited.
+
 ## Joining protocol
 
 Joining a grid needs a link, in any `joinMode`. The link has format http://<baseURL>/join/<shareURL>

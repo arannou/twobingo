@@ -34,4 +34,5 @@ per-participant shuffle (the same participant always sees the same order across 
 - `grid.cell_order` (`FIXED` by default), sent with the creation and the update of a grid. Only the creator can change it.
 - The order of a player is computed by the backend from the id of their participation, nothing else is stored. See
   [participation.md](../../../technical/participation.md#order-of-the-cells).
+- The order is locked when a game is started, that is when at least one cell is checked (decision 2026-12-23).
 - The creator is also a player: they have their own random order in the play page, and the fixed order in the editor.

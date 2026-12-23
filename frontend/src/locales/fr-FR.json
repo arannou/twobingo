@@ -81,6 +81,8 @@
             "APPROVAL": "Sur validation"
         },
         "cellOrder": "Ordre des cases",
+        "orderLocked": "La partie a commencé : l'ordre des cases ne peut plus changer.",
+        "orderAndSizeLocked": "La partie a commencé : l'ordre des cases et la taille ne peuvent plus changer.",
         "cellOrders": {
             "FIXED": "Fixe (le même pour tous les joueurs)",
             "RANDOM": "Aléatoire (différent pour chaque joueur)"
@@ -179,7 +181,8 @@
         "E036-password-too-long": "Ce mot de passe est trop long. Veuillez en choisir un plus court.",
         "E037-too-many-login-attempts": "Trop de connexions échouées. Veuillez réessayer dans 15 minutes.",
         "E038-too-many-register-attempts": "Trop de créations de compte. Veuillez réessayer dans 15 minutes.",
-        "E039-too-many-join-attempts": "Trop de tentatives pour rejoindre cette grille. Veuillez réessayer dans 15 minutes."
+        "E039-too-many-join-attempts": "Trop de tentatives pour rejoindre cette grille. Veuillez réessayer dans 15 minutes.",
+        "E040-cell-order-locked": "La partie a commencé. L'ordre des cases ne peut plus changer."
     },
     "cell": {
         "label": "Case {position}",

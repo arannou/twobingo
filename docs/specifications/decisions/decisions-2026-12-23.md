@@ -23,9 +23,16 @@
 ## Decisions needed
 
 1. **Escape when editing a cell.** It keeps the typed text, like Enter. Should it undo the change instead?
+   Answer: Escape resets the edition, Enter validates it.
+
+   **Applied:** Escape restores the previous text. Leaving the field still keeps the text.
 2. **Accessibility audit in the repository.** Add axe as a development dependency, to run the audit in the tests?
 3. **TB-20: change during a game.** The creator can change the cell order at any time, also when cells are already
    checked: the cells move for the players, and the checks are kept. Is it OK, or only before the first check?
+   Answer: no, when a game is started, the order of the cells is static for all the players.
+
+   **Applied:** 409 `E040-cell-order-locked` when at least one cell is checked, also for the size of a random grid. The
+   fields are disabled in the editor.
 
 Still waiting for an answer: 2026-12-20 #1 and #3 (production origin, `dev` profile), 2026-12-21 #1 to #3 (frontend
 URLs, socket on the login page, hosting).
