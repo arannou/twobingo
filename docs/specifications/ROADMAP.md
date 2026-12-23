@@ -15,6 +15,10 @@
 * TB-18_docker-deployment.md : docker compose with PostgreSQL, backend and frontend
 * TB-19_app-security-hardening.md : CORS, OWASP Top 10 review and fixes
 
+## In review
+
+* TB-24_login-and-token-protection.md : limit login attempts, token expiry, hashed tokens (before going online)
+
 ## In progress
 
 * TB-05_play-grid.md
@@ -25,7 +29,6 @@
 ## Todo
 
 ### Priority high
-* TB-24_login-and-token-protection.md : limit login attempts, token expiry, hashed tokens (before going online)
 * fix creator issue ? is it done ?
 * TB-06_archive-grid.md : archive a grid without deleting it
 * TB-07_grid-join-settings.md : grid settings, join with link or with approval

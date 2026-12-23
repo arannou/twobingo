@@ -273,3 +273,42 @@ databaseChangeLog:
             tableName: participation
             columnNames: grid_id, pseudo_key
             constraintName: uk_participation_grid_pseudo_key
+
+
+  # ---------------------------------------------------------------------------
+  # 008 - TB-24: the connection tokens and the guest tokens are stored as SHA-256 hashes (64 characters).
+  # A connection token expires after 30 days without use. The existing sessions stay open: their 30 days start now.
+  # ---------------------------------------------------------------------------
+  - changeSet:
+      id: 008-token-hash-columns
+      author: twobingo
+      changes:
+        - renameColumn:
+            tableName: useraccount
+            oldColumnName: connection_token
+            newColumnName: connection_token_hash
+            columnDataType: VARCHAR(255)
+        - renameColumn:
+            tableName: participation
+            oldColumnName: guest_token
+            newColumnName: guest_token_hash
+            columnDataType: VARCHAR(36)
+        - modifyDataType:
+            tableName: participation
+            columnName: guest_token_hash
+            newDataType: VARCHAR(64)
+        - addColumn:
+            tableName: useraccount
+            columns:
+              - column: { name: connection_token_used_at, type: TIMESTAMP }
+        - sql:
+            sql: >
+              UPDATE useraccount SET connection_token_used_at = CURRENT_TIMESTAMP
+              WHERE connection_token_hash IS NOT NULL
+
+  - changeSet:
+      id: 008-hash-tokens
+      author: twobingo
+      changes:
+        - customChange:
+            class: com.twobingo.db.HashTokens

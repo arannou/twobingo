@@ -11,14 +11,17 @@ import com.twobingo.exceptions.ConflictException;
 import com.twobingo.exceptions.ErrorCode;
 import com.twobingo.exceptions.ForbiddenException;
 import com.twobingo.exceptions.NotFoundException;
+import com.twobingo.exceptions.TooManyRequestsException;
 import com.twobingo.exceptions.ValidationException;
 import com.twobingo.model.Grid;
 import com.twobingo.model.JoinMode;
 import com.twobingo.model.Participation;
 import com.twobingo.model.ParticipationStatus;
+import com.twobingo.model.TokenHasher;
 import com.twobingo.model.User;
 import com.twobingo.repository.GridRepository;
 import com.twobingo.repository.ParticipationRepository;
+import com.twobingo.service.AttemptLimitService.Action;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -52,6 +55,9 @@ public class ParticipationService {
     @Autowired
     private GridSyncService gridSyncService;
 
+    @Autowired
+    private AttemptLimitService attemptLimitService;
+
     public List<Grid> getGridsByUser(User user) {
         List<Participation> participations = participationRepository.findByUseraccount(user);
         return participations.stream()
@@ -70,7 +76,7 @@ public class ParticipationService {
 
     public Participation createParticipation(@NonNull Participation participation) {
         if (participation.getGrid() == null
-                || (participation.getUser() == null && participation.getGuestToken() == null)) {
+                || (participation.getUser() == null && participation.getGuestTokenHash() == null)) {
             throw new IllegalArgumentException("Grid and User (or guest token) must not be null");
         }
         if (participation.getColor() == null) {
@@ -89,7 +95,7 @@ public class ParticipationService {
             return Optional.empty();
         }
         return requester.isGuest()
-                ? participationRepository.findFirstByGridAndGuestToken(grid, requester.guestToken())
+                ? participationRepository.findFirstByGridAndGuestTokenHash(grid, requester.guestTokenHash())
                 : participationRepository.findFirstByGridAndUseraccount(grid, requester.user());
     }
 
@@ -131,8 +137,8 @@ public class ParticipationService {
     }
 
     /** Grids of an anonymous player, found by the guest token of their browser. */
-    public List<Grid> getGridsByGuest(String guestToken) {
-        return participationRepository.findByGuestToken(guestToken).stream()
+    public List<Grid> getGridsByGuest(String guestTokenHash) {
+        return participationRepository.findByGuestTokenHash(guestTokenHash).stream()
                 .map(Participation::getGrid)
                 .filter(grid -> grid != null)
                 .toList();
@@ -145,11 +151,16 @@ public class ParticipationService {
      * A kicked player can join again: the status follows the current join mode (TB-22).
      * A banned player can never join again (403 E018-player-removed).
      *
+     * The number of attempts to join the same grid is limited (TB-24). A player who already has an approved or
+     * pending participation is not concerned: opening the link again is not a new attempt.
+     *
      * @param requester the registered user or the guest; null for an anonymous player who
      *                  joins for the first time: a new guest token is then created
+     * @param clientAddress IP address of the client, to limit the attempts of the players without a token
      */
-    public Participation joinGrid(String shareURL, Requester requester, String pseudo)
-            throws ForbiddenException, ValidationException, ConflictException, NotFoundException {
+    public Participation joinGrid(String shareURL, Requester requester, String pseudo, String clientAddress)
+            throws ForbiddenException, ValidationException, ConflictException, NotFoundException,
+            TooManyRequestsException {
         Grid grid = gridRepository.findByShareURL(shareURL)
                 .orElseThrow(() -> new NotFoundException(ErrorCode.INVITATION_NOT_FOUND));
         if (Boolean.TRUE.equals(grid.getIsArchived())) {
@@ -163,11 +174,13 @@ public class ParticipationService {
                 throw new ForbiddenException(ErrorCode.PLAYER_REMOVED);
             }
             if (existing.get().getStatus() == ParticipationStatus.KICKED) {
+                checkJoinLimit(grid, requester, clientAddress);
                 return rejoinAfterKick(existing.get());
             }
             return existing.get();
         }
 
+        checkJoinLimit(grid, requester, clientAddress);
         String finalPseudo = pseudo == null ? "" : pseudo.trim();
         if (finalPseudo.isEmpty() && requester != null && !requester.isGuest()) {
             finalPseudo = requester.user().getUsername();
@@ -189,7 +202,11 @@ public class ParticipationService {
             participation = new Participation(grid, requester.user(), finalPseudo, status);
         } else {
             participation = new Participation(grid, finalPseudo, status);
-            participation.setGuestToken(requester != null ? requester.guestToken() : UUID.randomUUID().toString());
+            if (requester != null) {
+                participation.setGuestTokenHash(requester.guestTokenHash());
+            } else {
+                participation.setGuestToken(UUID.randomUUID().toString());
+            }
         }
         try {
             return createParticipation(participation);
@@ -200,6 +217,26 @@ public class ParticipationService {
                 throw new ConflictException(ErrorCode.PSEUDO_USED);
             }
             throw e;
+        }
+    }
+
+    /**
+     * A player with an account or a guest token has their own counter: several players behind the same address (same
+     * home, same office) do not block each other. Without a token, only the address is known.
+     */
+    private void checkJoinLimit(Grid grid, Requester requester, String clientAddress)
+            throws TooManyRequestsException {
+        String player;
+        if (requester == null) {
+            player = "address:" + clientAddress;
+        } else if (requester.isGuest()) {
+            player = "guest:" + requester.guestTokenHash();
+        } else {
+            player = "user:" + requester.user().getId();
+        }
+        if (!attemptLimitService.tryAttempt(Action.JOIN, String.valueOf(grid.getId()), player)) {
+            logger.warn("Join blocked for grid {} from {}: too many attempts", grid.getId(), clientAddress);
+            throw new TooManyRequestsException(ErrorCode.TOO_MANY_JOIN_ATTEMPTS);
         }
     }
 
@@ -243,7 +280,8 @@ public class ParticipationService {
         }
         String wantedPseudo = pseudo.trim();
         int linked = 0;
-        for (Participation participation : participationRepository.findByGuestToken(guestToken)) {
+        for (Participation participation : participationRepository
+                .findByGuestTokenHash(TokenHasher.hash(guestToken))) {
             if (!participation.isAnonymous() || !wantedPseudo.equalsIgnoreCase(participation.getPseudo())) {
                 continue;
             }
@@ -363,7 +401,7 @@ public class ParticipationService {
         logger.info("Participation {} of grid {} is now {} (by user {})", saved.getId(), gridId, status,
                 creator.getId());
         Requester player = saved.isAnonymous()
-                ? Requester.ofGuest(saved.getGuestToken())
+                ? Requester.ofGuest(saved.getGuestTokenHash())
                 : Requester.ofUser(saved.getUser());
         gridSyncService.removePlayerFromGrid(gridId, player, event);
         gridSyncService.notifyGridUpdated(gridId);

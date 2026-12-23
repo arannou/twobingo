@@ -70,6 +70,70 @@ describe('twobingoApi and the guest token (review P1-1)', () => {
   })
 })
 
+describe('twobingoApi and an expired account token (TB-24)', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    localStorage.setItem('connectionToken', 'account-1')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    // validateToken checks the health first: keep its result out of this test
+    vi.spyOn(twobingoApi, 'healthCheck').mockResolvedValue(true)
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  const requests = [
+    ['getGridsForUser', () => twobingoApi.getGridsForUser()],
+    ['createGrid', () => twobingoApi.createGrid({ name: 'x' })],
+    ['updateGrid', () => twobingoApi.updateGrid(1, { name: 'x' })],
+    ['validateToken', () => twobingoApi.validateToken('account-1')],
+  ]
+
+  describe.each(requests)('%s', (_name, send) => {
+    it('forgets the token on E001', async () => {
+      mockResponse(401, INVALID_TOKEN_BODY)
+
+      await expect(send()).rejects.toMatchObject({ code: 'E001-invalid-token' })
+
+      expect(localStorage.getItem('connectionToken')).toBeNull()
+    })
+
+    it('keeps a newer token stored while the request was running', async () => {
+      global.fetch = vi.fn().mockImplementation(async () => {
+        localStorage.setItem('connectionToken', 'account-2')
+        return { ok: false, status: 401, text: () => Promise.resolve(INVALID_TOKEN_BODY) }
+      })
+
+      await expect(send()).rejects.toMatchObject({ code: 'E001-invalid-token' })
+
+      expect(localStorage.getItem('connectionToken')).toBe('account-2')
+    })
+
+    it('keeps the token on a server error, another code or a network error', async () => {
+      mockResponse(500, JSON.stringify({ code: 'E000-internal-error', message: 'x' }))
+      await expect(send()).rejects.toMatchObject({ status: 500 })
+      mockResponse(403, JSON.stringify({ code: 'E014-creator-only', message: 'x' }))
+      await expect(send()).rejects.toMatchObject({ status: 403 })
+      global.fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+      await expect(send()).rejects.toThrow('Failed to fetch')
+
+      expect(localStorage.getItem('connectionToken')).toBe('account-1')
+    })
+  })
+
+  it('sends the guest token after the account token was forgotten', async () => {
+    guestSession.save('guest-1', 'Toto')
+    mockResponse(401, INVALID_TOKEN_BODY)
+    await expect(twobingoApi.getGridsForUser()).rejects.toThrow()
+
+    mockResponse(200, '[]')
+    await twobingoApi.getGridsForUser()
+
+    expect(fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer guest-1')
+  })
+})
+
 describe('twobingoApi error messages (error codes)', () => {
   beforeEach(() => {
     localStorage.clear()

@@ -19,6 +19,10 @@ Tests use the same changelog on H2.
   change a password that is already a BCrypt hash, and it logs only the number of hashed passwords.
 - `006-*`: `useraccount.last_login_at` (TB-15).
 - `007-*`: `participation.pseudo_key` and the unique constraint `uk_participation_grid_pseudo_key` (TBBUG-013).
+- `008-*`: the token columns become `connection_token_hash` and `guest_token_hash`, and
+  `com.twobingo.db.HashTokens` replaces the tokens by their SHA-256 hash (TB-24). Open sessions and guest games still
+  work. Adds `connection_token_used_at`. An older version of the application cannot run on the database after this:
+  make a backup before the update.
 
 ## Tables
 
@@ -42,6 +46,8 @@ Tests use the same changelog on H2.
 - `createdAt` — creation timestamp
 - `lastLoginAt` — date of the last successful login, `null` if the user never logged in (TB-15). Registration
   does not set it. It will help to find inactive accounts (TB-16)
+- `connectionTokenHash` — SHA-256 hash of the session token, `null` when logged out (TB-24)
+- `connectionTokenUsedAt` — last use of the token: it expires 30 days later (TB-24)
 ### Cell
 - `id` — primary key
 - `grid_id` — reference to the grid
@@ -61,5 +67,5 @@ Tests use the same changelog on H2.
 - `status` — `PENDING` | `APPROVED` | `KICKED` | `BANNED`, stored as text in a `VARCHAR(20)` column, no database
   constraint on the values (see [participation.md](./participation.md#moderation) for the transitions; replaces the former `isApproved` boolean; the old
   `is_approved` column is dropped by changeset `004-drop-participation-is-approved`)
-- `guestToken` — secret of the browser of an anonymous player, null for registered users (TB-10)
+- `guestTokenHash` — SHA-256 hash of the secret of the browser of an anonymous player (TB-24), null for registered users (TB-10)
 - `createdAt` — creation timestamp

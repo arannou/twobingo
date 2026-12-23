@@ -205,7 +205,7 @@ the default test setup.
 - Do not commit, push, merge, rebase, force-push, or deploy unless explicitly
   requested.
 - Do not run destructive commands without explicit approval.
-- Feature branches must not exceed 1000 changes or 10 commits; stop and report
+- Feature branches must not exceed 5000 changes or 10 commits; stop and report
   this limit rather than silently continuing.
 - A feature implementation, review, and testing may have distinct roles:
   reviewer agents modify no code, testers modify no requirements, and

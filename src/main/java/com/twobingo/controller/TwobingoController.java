@@ -8,8 +8,11 @@ import com.twobingo.exceptions.AuthException;
 import com.twobingo.exceptions.ErrorCode;
 import com.twobingo.exceptions.ForbiddenException;
 import com.twobingo.exceptions.NotFoundException;
+import com.twobingo.exceptions.TooManyRequestsException;
 import com.twobingo.exceptions.TwobingoException;
 import com.twobingo.exceptions.ValidationException;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -72,14 +75,15 @@ public class TwobingoController {
     // }
 
     @PostMapping("/users/register")
-    public ResponseEntity<?> createUser(@RequestBody RegisterRequest request) throws ValidationException {
+    public ResponseEntity<?> createUser(@RequestBody RegisterRequest request, HttpServletRequest httpRequest)
+            throws ValidationException, TooManyRequestsException {
         User user = new User();
         user.setUsername(request.getUsername());
         user.setPassword(request.getPassword());
         // the service checks that the username and the password are not empty, and links the games
         // this browser played anonymously with the same pseudo (TB-10), in one transaction
         UserService.Registration registration = userService.registerUser(user, request.getGuestToken(),
-                request.getPseudo());
+                request.getPseudo(), httpRequest.getRemoteAddr());
         User createdUser = registration.user();
         int linked = registration.linkedParticipations();
 
@@ -122,7 +126,7 @@ public class TwobingoController {
         Requester requester = accessService.resolveHeader(token);
         // anonymous players see the grids of their browser (TB-10)
         List<Grid> grid = requester.isGuest()
-                ? participationService.getGridsByGuest(requester.guestToken())
+                ? participationService.getGridsByGuest(requester.guestTokenHash())
                 : userService.getParticipatingGrids(requester.user());
         // the main dashboard list excludes archived grids, the archived view only shows them
         Map<String, Object> grids_map = Map.of("grids", grid
@@ -267,18 +271,23 @@ public class TwobingoController {
     // Without a token, the player joins anonymously with a pseudo and receives a guest token (TB-10).
     @PostMapping("/join/{shareURL}")
     public ResponseEntity<?> joinGrid(@RequestHeader(value = "Authorization", required = false) String token,
-            @PathVariable String shareURL, @RequestBody(required = false) Map<String, String> body)
+            @PathVariable String shareURL, @RequestBody(required = false) Map<String, String> body,
+            HttpServletRequest request)
             throws TwobingoException {
         // an unknown token (a rejected guest, a deleted grid, a guest whose games were linked) is handled
         // like no token: the player joins anonymously and receives a new guest token (review P1-1)
-        Requester requester = accessService.resolveToken(AccessService.stripBearer(token)).orElse(null);
+        String sentToken = AccessService.stripBearer(token);
+        Requester requester = accessService.resolveToken(sentToken).orElse(null);
         String pseudo = body != null ? body.get("pseudo") : null;
-        Participation participation = participationService.joinGrid(shareURL, requester, pseudo);
+        Participation participation = participationService.joinGrid(shareURL, requester, pseudo,
+                request.getRemoteAddr());
         Map<String, Object> response = participation.toResponseMap();
         response.put("gridId", participation.getGrid().getId());
         if (participation.isAnonymous()) {
             // only sent to the anonymous player, never in the participants list
-            response.put("guestToken", participation.getGuestToken());
+            // a new guest receives a new token; a known guest keeps the one they sent (TB-24: only hashes are saved)
+            String newToken = participation.getGuestToken();
+            response.put("guestToken", newToken != null ? newToken : sentToken);
         }
         return ResponseEntity.ok(response);
     }
@@ -326,8 +335,11 @@ public class TwobingoController {
     }
 
     @PostMapping("/users/login")
-    public ResponseEntity<?> login(@RequestBody User loginRequest) throws AuthException {
-        User user = userService.login(loginRequest.getUsername(), loginRequest.getPassword())
+    public ResponseEntity<?> login(@RequestBody User loginRequest, HttpServletRequest request)
+            throws AuthException, TooManyRequestsException {
+        // behind a reverse proxy, see "Reverse proxy" in docs/technical/deployment.md
+        String clientAddress = request.getRemoteAddr();
+        User user = userService.login(loginRequest.getUsername(), loginRequest.getPassword(), clientAddress)
                 .orElseThrow(() -> new AuthException(ErrorCode.INVALID_CREDENTIALS));
         Map<String, Object> response = Map.of(
                 "username", user.getUsername(),

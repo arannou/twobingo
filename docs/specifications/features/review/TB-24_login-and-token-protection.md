@@ -25,8 +25,10 @@ Findings of the OWASP review of 2026-12-22 (see [security.md](../../../technical
 
 Decisions (2026-12-22 #3):
 
-- **Login limit**: after 10 failed logins for the same username from the same IP address, this pair is blocked for
+- **Login limit** (5 since the decision 2026-12-23, it was 10): after 5 failed logins for the same username from the same IP address, this pair is blocked for
   15 minutes. The username is not blocked for other addresses, so nobody can lock out another user on purpose.
+- **Register limit** (2026-12-23): 10 attempts from the same IP address, then blocked for 15 minutes.
+- **Join limit** (2026-12-23): 3 attempts to join the same grid, then blocked for 15 minutes.
 - **Token lifetime**: a connection token expires after 30 days without use. Each use extends it.
 - **Guest tokens do not expire**: a guest has no password, so they would lose their games.
 
@@ -35,9 +37,11 @@ client must not be able to choose it.
 
 # Acceptance criterias
 
-- After 10 failed logins for the same username and IP address, the login answers 429 for 15 minutes, also with the
+- After 5 failed logins for the same username and IP address, the login answers 429 for 15 minutes, also with the
   right password. The same username can still log in from another address.
 - A successful login resets the counter.
+- The 11th registration from the same address answers 429, also when the others succeeded.
+- The 4th attempt of a player to join the same grid answers 429. A player who is already in the grid is not concerned.
 - A connection token that was not used for 30 days answers 401 `E001-invalid-token`. A guest token never expires.
 - The database only has hashes of the tokens. Existing sessions are migrated or closed.
 - Failed logins are logged with their source, without the password.
