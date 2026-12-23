@@ -22,4 +22,4 @@ Consider answers in decicions files. Consider last code review. Fix found bugs
   fixed: P1-1 in commit `0c89f3f`, P2-1 and P3-1 to P3-3 as TBBUG-010 to TBBUG-013 (see [docs/bugs](../../../bugs/README.md)).
 - All the answers of the decision files up to 2026-12-19 are applied.
 - The accessibility criteria above were copied from TB-11 and are not part of TB-23: they stay in
-  [TB-11](../backlog/TB-11_accessibility.md) (decision 2026-12-19 #3).
+  [TB-11](../review/TB-11_accessibility.md) (decision 2026-12-19 #3).

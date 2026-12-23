@@ -1,7 +1,7 @@
 <script setup>
 
 import { useRouter } from 'vue-router'
-import { onMounted, ref, useTemplateRef, nextTick, computed } from 'vue'
+import { onBeforeUnmount, ref, useId, useTemplateRef, nextTick, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useGridStore } from '../../stores/grid'
 import { useUserStore } from '../../stores/user'
@@ -32,6 +32,9 @@ const canPlay = computed(() => !isPending.value && !isKicked.value && !isBanned.
 // only the creator can edit the grid (decision 2026-12-22 #2)
 const canEdit = computed(() => isCreator.value && !props.grid.isArchived)
 
+// button names that make sense out of context, e.g. in a list of buttons
+const actionLabel = (action) => t(`gridCard.actions.${action}`, { name: props.grid.name })
+
 // success and errors are shown as toasts (TB-12)
 const onToggleArchive = async () => {
   const name = props.grid.name
@@ -44,30 +47,51 @@ const onToggleArchive = async () => {
   }
 }
 
+// 'success', 'failure' or null; the message covers the card for 4 seconds
+const copyResult = ref(null)
+let copyTimer = null
+
+const hideCopyResult = () => {
+    clearTimeout(copyTimer)
+    copyResult.value = null
+}
+
+const showCopyResult = (result) => {
+    hideCopyResult()
+    copyResult.value = result
+    copyTimer = setTimeout(hideCopyResult, 4000)
+}
+
+onBeforeUnmount(() => clearTimeout(copyTimer))
+
 const copyLink = () => {
     const link = `${window.location.origin}/join/${props.grid.shareURL}`
     navigator.clipboard.writeText(link)
-        .then(() => {
-            copySuccessVisible.value = true
-            setTimeout(() => {
-                copySuccessVisible.value = false
-            }, 4000)
-        })
+        .then(() => showCopyResult('success'))
         .catch(err => {
             console.error('Failed to copy link:', err)
-            copyFailureVisible.value = true
-            setTimeout(() => {
-                copyFailureVisible.value = false
-            }, 4000)
+            showCopyResult('failure')
         })
 }
 
 const confirmationVisible = ref(false)
-const copySuccessVisible = ref(false)
-const copyFailureVisible = ref(false)
+const deleteButton = useTemplateRef('deleteButton')
+const cancelButton = useTemplateRef('cancelButton')
+const confirmLabelId = useId()
 
-const onDeleteClick = () => {
+const onDeleteClick = async () => {
+    hideCopyResult()
     confirmationVisible.value = true
+    await nextTick()
+    // the safe answer gets the focus
+    cancelButton.value?.focus()
+}
+
+const closeConfirmation = async () => {
+    confirmationVisible.value = false
+    // the card is inert until the next render
+    await nextTick()
+    deleteButton.value?.focus()
 }
 
 const onConfirmDelete = async () => {
@@ -76,7 +100,7 @@ const onConfirmDelete = async () => {
     await gridStore.deleteGrid(props.grid.id)
     toastStore.success(t('toast.gridDeleted', { name }))
   } catch (err) {
-    confirmationVisible.value = false
+    closeConfirmation()
     toastStore.error(err.message)
   }
 }
@@ -93,37 +117,45 @@ const onClickPlay = () => {
 </script>
 <template>
   <div class="grid-card">
-    <div class="confirmation confirm-delete" v-if="confirmationVisible">
-      <p>{{ t('gridCard.confirmDelete') }}</p>
+    <div v-if="confirmationVisible" class="confirmation confirm-delete" role="group"
+      :aria-labelledby="confirmLabelId" @keydown.esc="closeConfirmation()">
+      <p :id="confirmLabelId">{{ t('gridCard.confirmDelete') }}</p>
       <div class="button-group">
-        <button class="small" @click="onConfirmDelete()">{{ t('answer.yes') }}</button>
-        <button class="small" @click="confirmationVisible = false">{{ t('answer.no') }}</button>
+        <button class="small" :aria-label="actionLabel('confirmDelete')" @click="onConfirmDelete()">{{ t('answer.yes') }}</button>
+        <button ref="cancelButton" class="small" :aria-label="actionLabel('cancelDelete')" @click="closeConfirmation()">{{ t('answer.no') }}</button>
       </div>
     </div>
-    <div class="confirmation confirm-success" v-if="copySuccessVisible">
-      <p>{{ t('gridCard.copySuccess') }}</p>
+    <div role="status">
+      <div v-if="copyResult === 'success'" class="confirmation confirm-success">
+        <p>{{ t('gridCard.copySuccess') }}</p>
+      </div>
     </div>
-      <div class="confirmation confirm-failure" v-if="copyFailureVisible">
+    <div v-if="copyResult === 'failure'" class="confirmation confirm-failure" role="alert">
       <p>{{ t('gridCard.copyFailure') }}</p>
     </div>
-    <h3>{{ props.grid.name }} <span v-if="props.grid.isArchived" class="archived-badge">{{ t('gridCard.archived') }}</span>
-      <span v-if="isPending" class="status-badge pending-badge">{{ t('gridCard.pending') }}</span>
-      <span v-if="isKicked" class="status-badge kicked-badge">{{ t('gridCard.kicked') }}</span>
-      <span v-if="isBanned" class="status-badge banned-badge">{{ t('gridCard.banned') }}</span></h3>
-    <p>{{ props.grid.description }}</p>
+    <!-- not reachable while the confirmation covers it -->
+    <div :inert="confirmationVisible || null">
+      <h2 class="section-title">{{ props.grid.name }} <span v-if="props.grid.isArchived" class="archived-badge">{{ t('gridCard.archived') }}</span>
+        <span v-if="isPending" class="status-badge pending-badge">{{ t('gridCard.pending') }}</span>
+        <span v-if="isKicked" class="status-badge kicked-badge">{{ t('gridCard.kicked') }}</span>
+        <span v-if="isBanned" class="status-badge banned-badge">{{ t('gridCard.banned') }}</span></h2>
+      <p>{{ props.grid.description }}</p>
 
-    <div class="icon-group">
-        <button v-if="canPlay" class="small primary play-button" @click="onClickPlay()" :title="t('verb.play')"> {{t('verb.play') }} ⚡</button>
-        <button class="small" @click="copyLink()" :title="t('verb.share')">🔗</button>
+      <div class="icon-group">
+        <button v-if="canPlay" class="small primary play-button" @click="onClickPlay()"
+          :title="t('verb.play')" :aria-label="actionLabel('play')"> {{t('verb.play') }} <span aria-hidden="true">⚡</span></button>
+        <button class="small share-button" @click="copyLink()" :title="t('verb.share')" :aria-label="actionLabel('share')">🔗</button>
         <!-- archived grids are read-only (TBBUG-010) -->
-        <button v-if="canEdit" class="small edit-button" @click="onEditGrid()" :title="t('verb.edit')">✏️</button>
-        <button v-if="isCreator" class="small" @click="onDeleteClick()" :title="t('verb.delete')">🗑️</button>
+        <button v-if="canEdit" class="small edit-button" @click="onEditGrid()" :title="t('verb.edit')" :aria-label="actionLabel('edit')">✏️</button>
+        <button v-if="isCreator" ref="deleteButton" class="small" @click="onDeleteClick()" :title="t('verb.delete')" :aria-label="actionLabel('delete')">🗑️</button>
         <button v-if="isCreator" class="small" @click="onToggleArchive()"
-          :title="props.grid.isArchived ? t('verb.unarchive') : t('verb.archive')">
+          :title="props.grid.isArchived ? t('verb.unarchive') : t('verb.archive')"
+          :aria-label="actionLabel(props.grid.isArchived ? 'unarchive' : 'archive')">
           {{ props.grid.isArchived ? t('verb.unarchive') : t('verb.archive') }}
         </button>
+      </div>
+      <p v-if="isPending" class="pending-message">{{ t('gridCard.pendingMessage') }}</p>
     </div>
-    <p v-if="isPending" class="pending-message">{{ t('gridCard.pendingMessage') }}</p>
   </div>
 </template>
 
@@ -144,7 +176,7 @@ const onClickPlay = () => {
     padding: 2px 6px;
     border-radius: 4px;
     background: var(--yellow);
-    color: var(--text-h);
+    color: var(--text-on-light);
   }
 }
 
@@ -166,24 +198,30 @@ const onClickPlay = () => {
     top: 0;
     right: 0;
     padding: 1rem;
+    --focus: var(--text-on-dark);
+    color: var(--text-on-dark);
 
     &.confirm-delete {
       background: #000000b8;
-
-      p {
-        color: white;
-      }
     }
     &.confirm-success {
-      background: #39ba39;
+      background: var(--success);
       // animate opacity from 1 to 0 over 2 seconds, then hide
       animation: fadeConfirmation 2s ease-in-out 2s 1 normal forwards;
     }
     &.confirm-failure {
-      background: #d53333;
+      background: var(--failure);
       animation: fadeConfirmation 2s ease-in-out 2s 1 normal forwards;
     }
 
+}
+
+// the message still disappears after 4 seconds, without the fade
+@media (prefers-reduced-motion: reduce) {
+  .confirmation.confirm-success,
+  .confirmation.confirm-failure {
+    animation: none;
+  }
 }
 
 .confirmation .button-group {

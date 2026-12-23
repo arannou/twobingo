@@ -30,21 +30,27 @@ const props = defineProps({
 })
 
 
-const login = () => {
-    userStore.login(username.value, password.value).then(() => {
-        if (!userStore.error) {
-            router.push('/')
-        }
-    })
-}
+const login = () => userStore.login(username.value, password.value)
 
 const register = () => {
     const pseudo = hasGuestGames && linkGames.value ? linkPseudo.value : null
-    userStore.register(username.value, password.value, repeatedPassword.value, pseudo).then(() => {
-    if (!userStore.error) {
-        router.push('/')
+    return userStore.register(username.value, password.value, repeatedPassword.value, pseudo)
+}
+
+// Enter can be pressed again while the request runs: send the form only once
+const submitting = ref(false)
+
+const submit = async () => {
+    if (submitting.value) return
+    submitting.value = true
+    try {
+        await (props.mode === 'login' ? login() : register())
+        if (!userStore.error) {
+            router.push('/')
+        }
+    } finally {
+        submitting.value = false
     }
-    })
 }
 
 onMounted(() => {
@@ -62,41 +68,58 @@ onMounted(() => {
 
 <template>
   <div class="login-view">
-    <div class="form">
+    <form class="form" @submit.prevent="submit()">
         <template v-if="mode === 'login'">
-            <a href="#" @click="router.push('/register')">{{ t('login.noAccount') }}</a>
-            <input v-model="username" type="text" :placeholder="t('login.username')" />
-            <input v-model="password" type="password" :placeholder="t('login.password')" @keydown.enter="login()" />
+            <RouterLink to="/register">{{ t('login.noAccount') }}</RouterLink>
+            <div class="field">
+                <label for="login-username">{{ t('login.username') }}</label>
+                <input id="login-username" v-model="username" name="username" type="text" autocomplete="username" />
+            </div>
+            <div class="field">
+                <label for="login-password">{{ t('login.password') }}</label>
+                <input id="login-password" v-model="password" name="password" type="password" autocomplete="current-password" />
+            </div>
             <div class="button-group">
-                <button class="primary" @click="login()">{{ t('login.login') }}</button>
-                <button @click="router.push('/')">{{ t('login.cancel') }}</button>
+                <button type="submit" class="primary">{{ t('login.login') }}</button>
+                <button type="button" @click="router.push('/')">{{ t('login.cancel') }}</button>
             </div>
         </template>
         <template v-else>
-            <a href="#" @click="router.push('/login')">{{ t('login.haveAccount') }}</a>
-            <input v-model="username" name="username" type="text" maxlength="255" :placeholder="t('login.username')" />
-            <input v-model="password" name="password" type="password" :placeholder="t('login.password')"
-                aria-describedby="password-hint" @keydown.enter="register()"/>
-            <small id="password-hint">{{ t('login.passwordHint') }}</small>
-            <input v-model="repeatedPassword" name="repeatedPassword" type="password" :placeholder="t('login.repeatPassword')" />
+            <RouterLink to="/login">{{ t('login.haveAccount') }}</RouterLink>
+            <div class="field">
+                <label for="register-username">{{ t('login.username') }}</label>
+                <input id="register-username" v-model="username" name="username" type="text" maxlength="255" autocomplete="username" />
+            </div>
+            <div class="field">
+                <label for="register-password">{{ t('login.password') }}</label>
+                <input id="register-password" v-model="password" name="password" type="password"
+                    aria-describedby="password-hint" autocomplete="new-password" />
+                <small id="password-hint">{{ t('login.passwordHint') }}</small>
+            </div>
+            <div class="field">
+                <label for="register-repeated-password">{{ t('login.repeatPassword') }}</label>
+                <input id="register-repeated-password" v-model="repeatedPassword" name="repeatedPassword" type="password"
+                    autocomplete="new-password" />
+            </div>
 
             <div v-if="hasGuestGames" class="link-games">
                 <label>
                     <input v-model="linkGames" name="linkGames" type="checkbox" />
                     {{ t('login.linkGames') }}
                 </label>
-                <input v-if="linkGames" v-model="linkPseudo" name="linkPseudo" type="text"
-                    :placeholder="t('joinGrid.pseudo')" :aria-label="t('login.linkPseudo')" />
+                <div v-if="linkGames" class="field">
+                    <label for="register-link-pseudo">{{ t('login.linkPseudo') }}</label>
+                    <input id="register-link-pseudo" v-model="linkPseudo" name="linkPseudo" type="text" autocomplete="off" />
+                </div>
             </div>
 
             <div class="button-group">
-                <button class="primary" @click="register()">{{ t('login.register') }}</button>
-                <button @click="router.push('/')">{{ t('login.cancel') }}</button>
+                <button type="submit" class="primary">{{ t('login.register') }}</button>
+                <button type="button" @click="router.push('/')">{{ t('login.cancel') }}</button>
             </div>
-            
         </template>
-        <div v-if="userStore.error" class="banner error-message">{{ userStore.error }}</div>
-    </div>
+        <div v-if="userStore.error" class="banner error-message" role="alert">{{ userStore.error }}</div>
+    </form>
 
   </div>
 </template>
@@ -118,6 +141,12 @@ onMounted(() => {
 
     button {
         padding: 0.5rem 1rem;
+    }
+
+    .field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
     }
 
     .button-group {

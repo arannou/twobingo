@@ -192,21 +192,23 @@ const onCellCheck = (cellIndex, isChecked) => {
 
 <template>
   <div v-if="loadFailed" class="grid-player">
-    <p class="banner error-message not-allowed">{{ t('gridPlayer.notAllowed') }}</p>
+    <p class="banner error-message not-allowed" role="alert">{{ t('gridPlayer.notAllowed') }}</p>
   </div>
   <div v-else class="grid-player">
     <div class="player">
-      <h3>{{ playedGrid.name }}</h3>
+      <h2 class="section-title">{{ playedGrid.name }}</h2>
       <p>{{ playedGrid.description }}</p>
-      <p v-if="playedGrid.isArchived" class="banner info-message">{{ t('gridPlayer.archivedReadonly') }}</p>
-      <p v-else-if="hasEmptyCells" class="banner info-message">{{ t('gridPlayer.emptyCells') }}</p>
+      <div role="status">
+        <p v-if="playedGrid.isArchived" class="banner info-message">{{ t('gridPlayer.archivedReadonly') }}</p>
+        <p v-else-if="hasEmptyCells" class="banner info-message">{{ t('gridPlayer.emptyCells') }}</p>
+      </div>
       <p class="completed-status" role="status" aria-live="polite">
         <span v-if="isComplete" class="banner completed-message">{{ t('gridPlayer.completed') }}</span>
       </p>
       <div class="grid-preview" :class="'theme-' +playedGrid.theme" >
         <div class="grid-container" :class="'size-' +playedGrid.size + ' color-' + playedGrid.gridColor.name.toLowerCase().replace(/\s/g, '-')">
         <div v-for="n in parseInt(playedGrid.size)*parseInt(playedGrid.size)" :key="'row-' + n" class="grid-cell">
-            <CellComponent :data="cellsByPosition[n]" :editable="false" :readonly="isReadonly" @check="(isChecked)  => onCellCheck(n, isChecked)"/>
+            <CellComponent :data="cellsByPosition[n]" :position="n" :editable="false" :readonly="isReadonly" @check="(isChecked)  => onCellCheck(n, isChecked)"/>
         </div>
         </div>
       </div>

@@ -50,16 +50,17 @@ const { t } = useI18n()
   padding: 12px 16px;
   border-radius: 5px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-  color: white;
+  --focus: var(--text-on-dark);
+  color: var(--text-on-dark);
   text-align: left;
   pointer-events: auto;
 
   &.toast-success {
-    background: #2e8b2e;
+    background: var(--success);
   }
 
   &.toast-error {
-    background: #c62828;
+    background: var(--failure);
   }
 
   .toast-close {

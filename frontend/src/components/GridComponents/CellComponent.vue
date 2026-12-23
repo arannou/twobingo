@@ -1,16 +1,14 @@
 <script setup>
-
-
-import { onMounted, ref, useTemplateRef, nextTick, watch, computed } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useGridStore } from '../../stores/grid'
 
-
-const gridStore = useGridStore()
 const { t } = useI18n()
 
 const props = defineProps({
   data: Object,
+  // position of the cell in the grid, from 1
+  position: Number,
+  // true: the text can be edited; false: the cell can be checked
   editable: {
     type: Boolean,
     default: true
@@ -25,65 +23,74 @@ const props = defineProps({
 const emit = defineEmits(['update:cell', 'check'])
 
 const editedCell = ref({
-      content: null,
-      checked: false
-  })
-const index = ref(-1)
+  content: null,
+  isChecked: false
+})
+
+// also follows the changes that come from outside (e.g. another player)
+watch(() => props.data, (newData) => {
+  if (newData) {
+    editedCell.value.content = newData.content ?? ''
+    editedCell.value.isChecked = newData.isChecked ?? false
+  }
+}, { immediate: true })
+
+const isChecked = computed(() => editedCell.value.isChecked)
+
+// a cell without data shows its position
+const text = computed(() => editedCell.value.content ?? props.position)
+
+const hasContent = computed(() => !!editedCell.value.content?.trim())
+const checkLabel = computed(() => hasContent.value ? null : t('cell.label', { position: props.position }))
+const editLabel = computed(() => hasContent.value
+  ? t('cell.edit', { position: props.position, content: editedCell.value.content })
+  : t('cell.editEmpty', { position: props.position }))
+
+const onCheck = (evt) => {
+  editedCell.value.isChecked = evt.target.checked
+  emit('check', editedCell.value.isChecked)
+}
 
 const editInput = useTemplateRef('editInput')
+const editButton = useTemplateRef('editButton')
 const mode = ref('read') // or 'edit'
 
-onMounted(() => {
-  if (props.data) {
-    editedCell.value.content = props.data.content ?? ''
-    editedCell.value.isChecked = props.data.isChecked ?? false
-    index.value = props.data.position ?? -1 
-  }
-})
-
-const clickCell = () => {
-  if (props.readonly) return
-  if (!props.editable) {
-    editedCell.value.isChecked = !editedCell.value.isChecked
-    emit('check', editedCell.value.isChecked)
-  } else {
-    mode.value = 'edit'
-    // wait vue netxtick
-    nextTick(() => {
-      editInput.value.focus()
-    })
-  }
+const openEdition = async () => {
+  mode.value = 'edit'
+  await nextTick()
+  editInput.value?.focus()
 }
 
-const closeEdition = (evt) => {
-    if (!evt.currentTarget.contains(evt.relatedTarget)) {
-        mode.value = 'read';
-        emit('update:cell', editedCell.value)
-    }
-
+// hiding the input also triggers a blur: only the first call closes the edition
+const closeEdition = () => {
+  if (mode.value !== 'edit') return
+  mode.value = 'read'
+  emit('update:cell', editedCell.value)
 }
 
-const isChecked = computed(() => {
-  return editedCell.value.isChecked
-})
-
-// watcher on props.content to update editedCell when content changes from outside
-watch(() => props.data, (newdata) => {
-  if (newdata) {
-    editedCell.value.content = newdata.content ?? ''
-    editedCell.value.isChecked = newdata.isChecked ?? false
-  }
-})
-
-
-
+const closeWithKeyboard = async (evt) => {
+  // Enter and Escape are also used to choose a suggestion of an input method (e.g. Japanese)
+  if (evt.isComposing) return
+  // without this, Enter would also click the button that gets the focus
+  evt.preventDefault()
+  closeEdition()
+  await nextTick()
+  editButton.value?.focus()
+}
 </script>
 <template>
-  <div :class="'cell-component ' + (isChecked ? 'checked' : '')" @click="clickCell()" @focusout="evt => closeEdition(evt)" >
-    <span v-if="mode === 'read'">{{ editedCell.content  ?? index }}</span>
-    <input class="content-input" ref="editInput" :name="'cell-content-' + index" v-show="mode === 'edit'" type="text" maxlength="1000" v-model="editedCell.content"/>
-    <input class="check-input" v-show="mode !== 'edit'" type="checkbox" :disabled="readonly"
-    :checked="isChecked" v-model="editedCell.isChecked" @change="$emit('check', editedCell.isChecked)"/>
+  <!-- play: the label makes the whole cell toggle its checkbox, once -->
+  <label v-if="!editable" class="cell-component" :class="{ checked: isChecked }">
+    <span>{{ text }}</span>
+    <input class="check-input" type="checkbox" :aria-label="checkLabel" :disabled="readonly"
+      :checked="isChecked" @change="onCheck"/>
+  </label>
+  <div v-else class="cell-component" :class="{ checked: isChecked }">
+    <button v-show="mode === 'read'" ref="editButton" type="button" class="cell-button" :aria-label="editLabel"
+      :disabled="readonly" @click="openEdition()">{{ text }}</button>
+    <input v-show="mode === 'edit'" ref="editInput" v-model="editedCell.content" class="content-input"
+      :name="'cell-content-' + position" :aria-label="t('cell.label', { position })" type="text" maxlength="1000"
+      @blur="closeEdition()" @keydown.enter="closeWithKeyboard" @keydown.esc="closeWithKeyboard"/>
   </div>
 </template>
 
@@ -98,8 +105,32 @@ watch(() => props.data, (newdata) => {
   text-align: center;
   border: 1px solid var(--text);
   position: relative;
+  display: block;
+
+  // inside the cell, on its light background
+  &:has(.check-input:focus-visible),
+  .cell-button:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: -4px;
+  }
+
+  .cell-button {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: .5rem;
+    border-radius: inherit;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    word-break: inherit;
+  }
 
   input.check-input {
+    outline: none;
     position: absolute;
     top: 0;
     right: 0;

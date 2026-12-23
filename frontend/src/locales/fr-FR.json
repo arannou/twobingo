@@ -1,7 +1,8 @@
 {
     "app": {
         "title": "Twobingo",
-        "nav": {}
+        "nav": {},
+        "language": "Langue"
     },
     "userThumbnail": {
         "altProfilePicture": "Photo de profil",
@@ -10,7 +11,8 @@
         "register": "S'inscrire",
         "profile": "Profil",
         "settings": "Paramètres",
-        "logout": "Déconnexion"
+        "logout": "Déconnexion",
+        "menu": "Menu utilisateur"
     },
     "login": {
         "noAccount": "Pas de compte ? S'inscrire ici",
@@ -60,7 +62,17 @@
         "pending": "En attente",
         "kicked": "Retiré",
         "banned": "Banni",
-        "pendingMessage": "Votre demande attend la validation du créateur de la grille. Rechargez cette page une fois validée."
+        "pendingMessage": "Votre demande attend la validation du créateur de la grille. Rechargez cette page une fois validée.",
+        "actions": {
+            "play": "Jouer à la grille « {name} »",
+            "share": "Partager le lien de la grille « {name} »",
+            "edit": "Modifier la grille « {name} »",
+            "delete": "Supprimer la grille « {name} »",
+            "archive": "Archiver la grille « {name} »",
+            "unarchive": "Désarchiver la grille « {name} »",
+            "confirmDelete": "Oui, supprimer la grille « {name} »",
+            "cancelDelete": "Non, garder la grille « {name} »"
+        }
     },
     "gridEditor": {
         "joinMode": "Mode d'accès",
@@ -105,7 +117,13 @@
         "kickConfirm": "Retirer {pseudo} de cette grille ? Ce joueur perdra tout de suite l'accès à la grille.",
         "kicked": "Le créateur de la grille « {name} » vous a retiré de cette grille.",
         "banConfirm": "Bannir {pseudo} de cette grille ? Ce joueur perdra tout de suite l'accès et ne pourra jamais revenir.",
-        "banned": "Le créateur de la grille « {name} » vous a banni de cette grille."
+        "banned": "Le créateur de la grille « {name} » vous a banni de cette grille.",
+        "actions": {
+            "approve": "Accepter {pseudo}",
+            "reject": "Refuser {pseudo}",
+            "kick": "Retirer {pseudo}",
+            "ban": "Bannir {pseudo}"
+        }
     },
     "joinGrid": {
         "title": "Rejoindre une grille",
@@ -157,5 +175,10 @@
         "E037-too-many-login-attempts": "Trop de connexions échouées. Veuillez réessayer dans 15 minutes.",
         "E038-too-many-register-attempts": "Trop de créations de compte. Veuillez réessayer dans 15 minutes.",
         "E039-too-many-join-attempts": "Trop de tentatives pour rejoindre cette grille. Veuillez réessayer dans 15 minutes."
+    },
+    "cell": {
+        "label": "Case {position}",
+        "edit": "Modifier la case {position} : {content}",
+        "editEmpty": "Modifier la case {position}, vide"
     }
 }
