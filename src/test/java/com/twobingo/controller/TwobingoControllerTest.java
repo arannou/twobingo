@@ -1302,4 +1302,30 @@ class TwobingoControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.cellOrder").value("FIXED"));
     }
+
+    @Test
+    void updateGrid_keepsTheChecksMadeSinceTheEditorWasOpened() throws Exception {
+        // TBBUG-016
+        String creator = newUser();
+        String grid = createGrid(creator);
+        long gridId = id(grid, "$.id");
+        long checkedCell = id(grid, "$.cells[0].id");
+        long otherCell = id(grid, "$.cells[1].id");
+        mockMvc.perform(json(put(API + "/cells/" + checkedCell), "{\"checked\":true}")
+                .header("Authorization", creator))
+                .andExpect(status().isOk());
+
+        // the editor sends the state of the cells before the check; an update cannot check a cell either
+        String body = "{\"name\":\"n\",\"size\":3,\"cells\":["
+                + "{\"id\":" + checkedCell + ",\"content\":\"new text\",\"position\":1,\"isChecked\":false},"
+                + "{\"id\":" + otherCell + ",\"content\":\"c2\",\"position\":2,\"isChecked\":true}]}";
+        mockMvc.perform(json(put(API + "/grids/" + gridId), body).header("Authorization", creator))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get(API + "/grids/" + gridId).header("Authorization", creator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cells[?(@.id == " + checkedCell + ")].content").value("new text"))
+                .andExpect(jsonPath("$.cells[?(@.id == " + checkedCell + ")].isChecked").value(true))
+                .andExpect(jsonPath("$.cells[?(@.id == " + otherCell + ")].isChecked").value(false));
+    }
 }

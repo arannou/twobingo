@@ -181,7 +181,7 @@ public class GridService {
 
     /**
      * Update the name, description, size, theme, color, cell order and cells of a grid.
-     * The cell order does not change if it is not sent (TB-20).
+     * The cell order does not change if it is not sent (TB-20). The checks of the cells never change (TBBUG-016).
      *
      * @throws ValidationException   if the new grid data is not valid
      * @throws ConflictException     if the grid is archived (GRID_READ_ONLY):
@@ -218,7 +218,8 @@ public class GridService {
                 }
                 Cell cell = cellDetails.getId() != null ? existingCells.get(cellDetails.getId()) : new Cell();
                 cell.setContent(cellDetails.getContent());
-                cell.setIsChecked(Boolean.TRUE.equals(cellDetails.getIsChecked()));
+                // isChecked is not editable here: the editor may have an old state, and the checks of the players
+                // made since then would be lost (TBBUG-016). See checkCell.
                 cell.setPosition(cellDetails.getPosition());
                 cell.setGrid(updatedGrid);
 
