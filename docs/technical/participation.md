@@ -23,6 +23,23 @@ A grid has a `joinMode`, configured by its creator (see `TB-07_grid-join-setting
 - **APPROVAL**: joining creates a `Participation` with `status = PENDING`. The player cannot see/check cells
   until the creator approves the request. The creator can see list of pending requests in the Participant tab of their grid dashboard.
 
+## Order of the cells
+
+A grid has a `cellOrder`, chosen by its creator in the grid editor (TB-20):
+- **FIXED** (default): all the players see the cells in the order of the editor.
+- **RANDOM**: each player, creator included, has their own order in the play page. The editor keeps the fixed order.
+
+The backend computes the order from the id of the `Participation` (`CellShuffler`), so it is the same after a reload, on
+another device and when a guest creates an account. `GET /grids/{id}` and `GET /grids/user` send it as `displayOrder`:
+the first place shows the cell whose `position` is the first value, and so on. It is `null` for a fixed grid. Editing the
+text of a cell does not change the order; changing the size of the grid does.
+
+`cellOrder` is sent with `POST /grids` and `PUT /grids/{id}`. If it is missing, an update keeps the current value. An
+unknown value answers 400.
+
+When a game is started (at least one cell is checked), the cells do not move any more (decision 2026-12-23): changing
+the `cellOrder`, or the size of a random grid, answers 409 `E040-cell-order-locked`. The rest can still be edited.
+
 ## Joining protocol
 
 Joining a grid needs a link, in any `joinMode`. The link has format http://<baseURL>/join/<shareURL>

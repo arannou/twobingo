@@ -188,3 +188,95 @@ describe('GridPlayer real-time sync', () => {
     expect(wrapper.find('.grid-container').exists()).toBe(false)
   })
 })
+
+describe('GridPlayer cell order (TB-20)', () => {
+  const randomGrid = (overrides = {}) => ({
+    id: 1, size: 2, color: 'x', cellOrder: 'RANDOM', displayOrder: [3, 1, 4, 2],
+    cells: [1, 2, 3, 4].map((n) => ({ id: n * 10, position: n, content: 'c' + n, isChecked: false })),
+    ...overrides,
+  })
+
+  // real cells, and the real store actions named in `realActions`
+  const mountGrid = async (selectedGrid, { fetchedGrid = null, realActions = [] } = {}) => {
+    const pinia = createTestingPinia({
+      createSpy: vi.fn,
+      initialState: { grid: { selectedGrid } },
+      stubActions: (name) => !realActions.includes(name),
+    })
+    const gridStore = useGridStore(pinia)
+    gridStore.fetchGridById.mockImplementation(async () => {
+      gridStore.selectedGrid = fetchedGrid
+      return fetchedGrid
+    })
+    const wrapper = mount(GridPlayer, { global: { plugins: [pinia], stubs: { GridParticipants: true } } })
+    await flushPromises()
+    return { wrapper, gridStore }
+  }
+
+  const texts = (wrapper) => wrapper.findAll('.grid-cell').map((cell) => cell.text())
+
+  beforeEach(() => {
+    route.params = { gridId: '1' }
+  })
+
+  it('shows the cells in the order of the player', async () => {
+    const { wrapper, gridStore } = await mountGrid(randomGrid())
+
+    expect(texts(wrapper)).toEqual(['c3', 'c1', 'c4', 'c2'])
+    expect(gridStore.fetchGridById).not.toHaveBeenCalled()
+  })
+
+  it('checks the cell shown in the place, by id', async () => {
+    const { wrapper, gridStore } = await mountGrid(randomGrid())
+
+    await wrapper.findAll('.check-input')[0].setValue(true)
+
+    expect(gridStore.toggleCell).toHaveBeenCalledTimes(1)
+    expect(gridStore.toggleCell).toHaveBeenCalledWith(30, true)
+  })
+
+  it('keeps the order and checks the right place after a cell change', async () => {
+    const { wrapper, gridStore } = await mountGrid(randomGrid(), { realActions: ['applyCellChange'] })
+
+    gridStore.applyCellChange({ gridId: 1, cellId: 40, isChecked: true })
+    await nextTick()
+
+    expect(texts(wrapper)).toEqual(['c3', 'c1', 'c4', 'c2'])
+    expect(wrapper.findAll('.check-input').map((input) => input.element.checked)).toEqual([false, false, true, false])
+  })
+
+  it('names an empty cell after the place the player sees', async () => {
+    const grid = randomGrid()
+    grid.cells = grid.cells.filter((cell) => cell.position !== 3)
+    const { wrapper } = await mountGrid(grid)
+
+    expect(texts(wrapper)).toEqual(['1', 'c1', 'c4', 'c2'])
+  })
+
+  it('shows the fixed order for a fixed grid', async () => {
+    const { wrapper, gridStore } = await mountGrid(randomGrid({ cellOrder: 'FIXED', displayOrder: null }))
+
+    expect(texts(wrapper)).toEqual(['c1', 'c2', 'c3', 'c4'])
+    expect(gridStore.fetchGridById).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['missing', undefined],
+    ['too short', [3, 1]],
+    ['with a repeated position', [3, 3, 4, 2]],
+    ['with an unknown position', [3, 1, 9, 2]],
+  ])('falls back to the fixed order when the display order is %s', async (_, displayOrder) => {
+    const grid = randomGrid({ displayOrder })
+    const { wrapper } = await mountGrid(grid, { fetchedGrid: grid })
+
+    expect(texts(wrapper)).toEqual(['c1', 'c2', 'c3', 'c4'])
+  })
+
+  it('fetches a selected random grid again when it has no display order', async () => {
+    const { wrapper, gridStore } = await mountGrid(randomGrid({ displayOrder: undefined }), { fetchedGrid: randomGrid() })
+
+    expect(gridStore.fetchGridById).toHaveBeenCalledTimes(1)
+    expect(gridStore.fetchGridById).toHaveBeenCalledWith(1)
+    expect(texts(wrapper)).toEqual(['c3', 'c1', 'c4', 'c2'])
+  })
+})

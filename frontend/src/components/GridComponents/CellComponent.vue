@@ -55,7 +55,11 @@ const editInput = useTemplateRef('editInput')
 const editButton = useTemplateRef('editButton')
 const mode = ref('read') // or 'edit'
 
+// text before the edition, to restore it with Escape
+let contentBeforeEdition = null
+
 const openEdition = async () => {
+  contentBeforeEdition = editedCell.value.content
   mode.value = 'edit'
   await nextTick()
   editInput.value?.focus()
@@ -68,12 +72,19 @@ const closeEdition = () => {
   emit('update:cell', editedCell.value)
 }
 
-const closeWithKeyboard = async (evt) => {
+// nothing is emitted: the text did not change
+const cancelEdition = () => {
+  editedCell.value.content = contentBeforeEdition
+  mode.value = 'read'
+}
+
+// Enter keeps the text, Escape restores the previous one (decision 2026-12-23)
+const closeWithKeyboard = async (evt, close) => {
   // Enter and Escape are also used to choose a suggestion of an input method (e.g. Japanese)
   if (evt.isComposing) return
   // without this, Enter would also click the button that gets the focus
   evt.preventDefault()
-  closeEdition()
+  close()
   await nextTick()
   editButton.value?.focus()
 }
@@ -90,7 +101,8 @@ const closeWithKeyboard = async (evt) => {
       :disabled="readonly" @click="openEdition()">{{ text }}</button>
     <input v-show="mode === 'edit'" ref="editInput" v-model="editedCell.content" class="content-input"
       :name="'cell-content-' + position" :aria-label="t('cell.label', { position })" type="text" maxlength="1000"
-      @blur="closeEdition()" @keydown.enter="closeWithKeyboard" @keydown.esc="closeWithKeyboard"/>
+      @blur="closeEdition()" @keydown.enter="closeWithKeyboard($event, closeEdition)"
+      @keydown.esc="closeWithKeyboard($event, cancelEdition)"/>
   </div>
 </template>
 

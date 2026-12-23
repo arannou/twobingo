@@ -30,17 +30,25 @@ const editedGrid = ref({
       theme: THEMES[0],
       gridColor: COLORS[0],
       joinMode: 'OPEN',
+      cellOrder: 'FIXED',
   })
 
 const JOIN_MODES = ['OPEN', 'APPROVAL']
+// TB-20: RANDOM = each player sees the cells in their own order; the preview always shows the fixed order
+const CELL_ORDERS = ['FIXED', 'RANDOM']
 // join mode as saved in backend, to only call the dedicated endpoint when it changed
 const savedJoinMode = ref(null)
 
-// join mode is a creator-only setting
-const canEditJoinMode = computed(() =>
+// join mode and cell order are creator-only settings
+const canEditCreatorSettings = computed(() =>
   mode.value === 'create' ||
   (!!userStore.currentUser.username && editedGrid.value.creatorUsername === userStore.currentUser.username)
 )
+
+// the cells do not move any more when a game is started (TB-20). Same rule as GridService in the backend:
+// a size change also gives another random order
+const isGameStarted = ref(false)
+const isSizeLocked = ref(false)
 
 onBeforeMount(() => {
   if (gridStore.selectedGrid?.id) {
@@ -68,7 +76,10 @@ onBeforeMount(() => {
 const loadGridData = (data) => {
       editedGrid.value = { ...data };
       editedGrid.value.joinMode = data.joinMode || 'OPEN';
+      editedGrid.value.cellOrder = data.cellOrder || 'FIXED';
       savedJoinMode.value = editedGrid.value.joinMode;
+      isGameStarted.value = (data.cells ?? []).some(cell => cell.isChecked);
+      isSizeLocked.value = isGameStarted.value && editedGrid.value.cellOrder === 'RANDOM';
       // find color object from COLORS array that matches the gridColor name
       const colorObj = COLORS.find(color => color.name === data.color)
       if (colorObj) {
@@ -144,7 +155,7 @@ const submit = () => {
     })
   } else if (mode.value === 'edit') {
     const gridId = gridStore.selectedGrid.id
-    const joinModeChanged = canEditJoinMode.value && editedGrid.value.joinMode !== savedJoinMode.value
+    const joinModeChanged = canEditCreatorSettings.value && editedGrid.value.joinMode !== savedJoinMode.value
     return gridStore.updateGrid(gridId, editedGrid.value).then(() => {
       if (joinModeChanged) {
         return gridStore.setJoinMode(gridId, editedGrid.value.joinMode)
@@ -176,7 +187,8 @@ onBeforeUnmount(() => {
       </div>
       <div class="size-selection">
         <label for="grid-size">{{ t('gridEditor.size') }}</label>
-        <select name="grid-size" id="grid-size" v-model="editedGrid.size">
+        <select name="grid-size" id="grid-size" v-model="editedGrid.size" :disabled="isSizeLocked"
+          :aria-describedby="isSizeLocked ? 'cell-order-locked' : null">
           <option value="3">3x3</option>
           <option value="4">4x4</option>
           <option value="5">5x5</option>
@@ -199,13 +211,26 @@ onBeforeUnmount(() => {
         </select>
       </div>
 
-      <div v-if="canEditJoinMode" class="join-mode-selection">
+      <div v-if="canEditCreatorSettings" class="join-mode-selection">
         <label for="grid-join-mode">{{ t('gridEditor.joinMode') }}</label>
         <select name="grid-join-mode" id="grid-join-mode" v-model="editedGrid.joinMode">
           <option v-for="joinMode in JOIN_MODES" :key="joinMode" :value="joinMode">
             {{ t('gridEditor.joinModes.' + joinMode) }}
           </option>
         </select>
+      </div>
+
+      <div v-if="canEditCreatorSettings" class="cell-order-selection">
+        <label for="grid-cell-order">{{ t('gridEditor.cellOrder') }}</label>
+        <select name="grid-cell-order" id="grid-cell-order" v-model="editedGrid.cellOrder" :disabled="isGameStarted"
+          :aria-describedby="isGameStarted ? 'cell-order-locked' : null">
+          <option v-for="cellOrder in CELL_ORDERS" :key="cellOrder" :value="cellOrder">
+            {{ t('gridEditor.cellOrders.' + cellOrder) }}
+          </option>
+        </select>
+        <small v-if="isGameStarted" id="cell-order-locked">
+          {{ t(isSizeLocked ? 'gridEditor.orderAndSizeLocked' : 'gridEditor.orderLocked') }}
+        </small>
       </div>
 
       <div class="button-group">

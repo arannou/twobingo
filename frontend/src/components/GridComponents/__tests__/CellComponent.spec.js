@@ -111,18 +111,48 @@ describe('CellComponent in edit mode (TB-11)', () => {
     expect(document.activeElement).toBe(input.element)
   })
 
-  it.each(['Enter', 'Escape'])('closes with %s, emits once and gives the focus back to the button', async (key) => {
+  it('keeps the text with Enter, emits once and gives the focus back to the button', async () => {
     const wrapper = mountCell()
     const input = await open(wrapper)
     await input.setValue('Tea')
 
-    await input.trigger('keydown', { key })
+    await input.trigger('keydown', { key: 'Enter' })
     await flushPromises()
 
     expect(input.isVisible()).toBe(false)
     expect(wrapper.emitted('update:cell')).toHaveLength(1)
     expect(wrapper.emitted('update:cell')[0][0].content).toBe('Tea')
     expect(document.activeElement).toBe(wrapper.find('button').element)
+  })
+
+  it.each([
+    ['the previous text', undefined, 'Free coffee'],
+    ['the position of a cell without data', { data: undefined }, '3'],
+  ])('goes back to %s with Escape, without emitting', async (_, props, expected) => {
+    const wrapper = mountCell(props)
+    const input = await open(wrapper)
+    await input.setValue('Tea')
+
+    await input.trigger('keydown', { key: 'Escape' })
+    await flushPromises()
+
+    expect(input.isVisible()).toBe(false)
+    expect(wrapper.find('button').text()).toBe(expected)
+    expect(wrapper.emitted('update:cell')).toBeUndefined()
+    expect(document.activeElement).toBe(wrapper.find('button').element)
+  })
+
+  it('goes back to the last text kept with Enter', async () => {
+    const wrapper = mountCell()
+    for (const [text, key] of [['Tea', 'Enter'], ['Milk', 'Escape']]) {
+      const input = await open(wrapper)
+      await input.setValue(text)
+      await input.trigger('keydown', { key })
+      await flushPromises()
+    }
+
+    expect(wrapper.find('button').text()).toBe('Tea')
+    expect(wrapper.emitted('update:cell')).toHaveLength(1)
   })
 
   it('stays open when Enter chooses a suggestion of an input method', async () => {

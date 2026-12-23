@@ -156,7 +156,7 @@ public class TwobingoController {
         if (!participationService.canViewGrid(grid, requester)) {
             throw new ForbiddenException(ErrorCode.GRID_NOT_VISIBLE);
         }
-        return ResponseEntity.ok(grid.toResponseMap());
+        return ResponseEntity.ok(participationService.toPlayerMap(grid, requester));
     }
 
     @PostMapping("/grids")
@@ -175,6 +175,7 @@ public class TwobingoController {
         if (gridDto.getJoinMode() != null) {
             grid.setJoinMode(gridDto.getJoinMode());
         }
+        grid.setCellOrder(gridDto.getCellOrder());
         grid.setCreator(user);
 
         // Convert CellDto to Cell
