@@ -222,6 +222,13 @@ the default test setup.
 - Use HTTPS and secure production configuration for deployment.
 - Treat access-control bugs as high priority.
 
+## Reminders For The Owner
+
+Repeat these points in each review and final report, until they are done. Then remove them from this list.
+
+- TB-17: replace the placeholders of the legal and contact pages (contact options, hosting provider, and "The
+  publisher" if a name is needed) before the site is online.
+
 ## Final Report
 
 Use this concise structure:

@@ -44,5 +44,19 @@
    **Applied:** written in [TB-16](../features/backlog/TB-16_auto-cleanup-admin.md), with the questions that are still
    open. Not implemented yet.
 
-Still waiting for an answer: 2026-12-20 #1 and #3 (production origin, `dev` profile), 2026-12-21 #1 to #3 (frontend
-URLs, socket on the login page, hosting).
+5. **TB-16: cleanup rules.** Answer: accounts are deleted after 2 years of inactivity, archived grids after 12 months. It
+   is automatic by default, with an environment variable to change it.
+
+   **Applied:** written in TB-16. Not implemented yet.
+6. **TB-17: publisher and contact.** Answer: write "The publisher", and leave placeholders for the contact options.
+   Remind it in the next reviews.
+
+   **Applied:** written in TB-17, and in the reminders of `CLAUDE.md`. Not implemented yet.
+7. **`dev` profile** (2026-12-20 #3). Answer: yes.
+8. **Frontend URLs** (2026-12-20 #2, 2026-12-21 #1). Answer: the site and the API share the same address.
+9. **Socket on the login page** (2026-12-21 #2). Answer: open the socket only after a login or a join.
+
+   **Applied (7 to 9):** in a separate pull request, branch `claude/daily-2026-12-23-tb25`.
+
+Still waiting for an answer: 2026-12-20 #1 (production address), 2026-12-21 #3 (hosting), TB-16 (grids of the deleted
+accounts, rules of the admin account).

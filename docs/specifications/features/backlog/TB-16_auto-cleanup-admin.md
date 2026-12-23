@@ -19,7 +19,7 @@ the database doesn't grow unbounded with abandoned content
 
 Use `User.lastLoginAt` (see `TB-15_user-last-login.md`) and `Grid.isArchived`/`createdAt` (see
 [database.md](../../../technical/database.md)) to identify stale data. A scheduled job performs automatic
-cleanup (e.g. deleting grids archived for more than N months with no activity). A dedicated admin UI lets an
+cleanup (see "Cleanup rules"). A dedicated admin UI lets an
 administrator review candidates before/after cleanup and trigger it manually. Access to this interface must
 follow the "Access control" rules in [security.md](../../../technical/security.md) (admin role required,
 enforced server-side).
@@ -45,16 +45,31 @@ Proposals, to confirm:
 - If a normal user already has this username, the application does not start: this user must not become an admin.
 - The variables are added to `.env.example` (without a real password), `docker-compose.yml` and `deployment.md`.
 
+## Cleanup rules
+
+Decisions 2026-12-23:
+
+- An **archived grid** is deleted after **12 months** without activity (no checked cell, no new player).
+- An **account** is deleted after **2 years** of inactivity. The last activity is the most recent of `lastLoginAt`,
+  `connectionTokenUsedAt` and `createdAt`: a user with a long session does not log in again, and a user who never logged
+  in has no `lastLoginAt`.
+- The cleanup is **automatic by default**. `TWOBINGO_CLEANUP_ENABLED` (default `true`) turns it off; the admin can still
+  run it from the interface.
+- The admin account is never deleted by the cleanup.
+
+The date of the last activity of a grid is not stored today: it needs a new column.
+
 ## Open questions
 
-1. After how many months is an archived grid deleted? What is "no activity": no checked cell, no new player?
-2. Are the inactive accounts deleted too? After how long, and what happens to the grids they created?
-3. Does the automatic cleanup delete at once, or does the admin confirm the first runs?
+1. What happens to the grids created by a deleted account, when other players still use them? Proposal: a grid used in the
+   last 12 months is kept without a creator, the others are deleted with the account.
+2. Are the proposals of "Admin account" OK?
 
 # Acceptance criterias
 
 - Backend and frontend compile, build and run without errors.
-- Scheduled cleanup job runs periodically and logs its actions.
+- Scheduled cleanup job runs periodically and logs its actions. It does nothing when `TWOBINGO_CLEANUP_ENABLED=false`.
+- Archived grids are deleted after 12 months without activity, and accounts after 2 years.
 - Admin interface is only reachable by users with an admin role; non-admins get a 403.
 - The admin account comes from `TWOBINGO_ADMIN_USERNAME` and `TWOBINGO_ADMIN_PASSWORD`. No password is in the repository,
   except the one of the tests.
