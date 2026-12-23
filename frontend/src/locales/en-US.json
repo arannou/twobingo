@@ -4,6 +4,13 @@
         "nav": {},
         "language": "Language"
     },
+    "loadingScreen": {
+        "title": "The server is starting",
+        "message": "It sleeps when nobody is playing. This can take up to 30 seconds.",
+        "failedTitle": "The server does not answer",
+        "failedMessage": "Please check your internet connection, or try again in a few minutes.",
+        "retry": "Try again"
+    },
     "userThumbnail": {
         "altProfilePicture": "Profile picture",
         "guest": "Guest",
@@ -134,6 +141,7 @@
         "orUseAccount": "Or use an account to find your games on any device:"
     },
     "errors": {
+        "server-unavailable": "The server does not answer. Please try again.",
         "generic": "Something went wrong. Please try again.",
         "E000-internal-error": "Something went wrong on the server. Please try again later.",
         "E001-invalid-token": "Your session is not valid any more. Please log in again.",

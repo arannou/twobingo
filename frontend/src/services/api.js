@@ -2,9 +2,7 @@
 // API Service for Backend Communication
 import { forgetToken, getAuthToken } from './guestSession';
 import { errorFromResponse, INVALID_TOKEN_CODE } from './apiError';
-
-// same address as the site: nginx (or Vite in development) forwards /api to the backend
-const API_BASE_URL = '/api/twobingo';
+import { backendFetch } from './backend';
 
 // error of a request sent with a token. When the server does not know this token any more (guest: request
 // rejected, grid deleted, games linked to an account; account: session expired), forget it, so that the
@@ -28,7 +26,7 @@ async function authFetch(path, method, body, errorMessage, { tokenRequired = tru
     if (body !== undefined) {
         headers['Content-Type'] = 'application/json';
     }
-    const response = await fetch(`${API_BASE_URL}${path}`, {
+    const response = await backendFetch(path, {
         method,
         headers,
         body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -47,7 +45,7 @@ export const twobingoApi = {
     // heathcheck endpoint
     async healthCheck() {
         try {
-            const response = await fetch(`${API_BASE_URL}/health`);
+            const response = await backendFetch('/health');
             if (response.ok) {
                 console.info('API is online');
                 sessionStorage.setItem("twobingo:online", true);
@@ -63,7 +61,7 @@ export const twobingoApi = {
 
     // user login
     async login(username, password) {
-        const response = await fetch(`${API_BASE_URL}/users/login`, {
+        const response = await backendFetch('/users/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ username, password }),
@@ -76,7 +74,7 @@ export const twobingoApi = {
 
     // user logout
     async logout(token) {
-        const response = await fetch(`${API_BASE_URL}/users/logout`, {
+        const response = await backendFetch('/users/logout', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -95,7 +93,7 @@ export const twobingoApi = {
             body.guestToken = guestToken;
             body.pseudo = pseudo;
         }
-        const response = await fetch(`${API_BASE_URL}/users/register`, {
+        const response = await backendFetch('/users/register', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body),
@@ -108,7 +106,7 @@ export const twobingoApi = {
     async validateToken(token) {
         await this.healthCheck();
         // authenticate with token as auth header
-        const response = await fetch(`${API_BASE_URL}/validate-token`, {
+        const response = await backendFetch('/validate-token', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -137,7 +135,7 @@ export const twobingoApi = {
         if (!token) {
             throw new Error('No authentication token found');
         }
-        const response = await fetch(`${API_BASE_URL}/grids`, {
+        const response = await backendFetch('/grids', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -154,7 +152,7 @@ export const twobingoApi = {
         if (!token) {
             throw new Error('No authentication token found');
         }
-        const response = await fetch(`${API_BASE_URL}/grids/${id}`, {
+        const response = await backendFetch(`/grids/${id}`, {
             method: 'PUT',
             headers: {
                 'Content-Type': 'application/json',

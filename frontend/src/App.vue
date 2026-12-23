@@ -1,14 +1,17 @@
 <script setup>
 import { useRoute } from "vue-router";
-import { onMounted, onUnmounted, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useNotificationStore } from "./stores/notifications";
+import { useServerStore } from "./stores/server";
 import { useUserStore } from "./stores/user";
 
 import UserThumbnail from "./components/UserComponents/UserThumbnail.vue";
+import LoadingScreen from "./components/LoadingScreen.vue";
 import NotificationDisplay from "./components/NotificationDisplay.vue";
 
 const notificationStore = useNotificationStore();
+const serverStore = useServerStore();
 const userStore = useUserStore();
 const route = useRoute();
 const { t, locale } = useI18n();
@@ -38,19 +41,31 @@ watch(
   { immediate: true }
 );
 
-onMounted(async () => {
-  loadLocale();
-  try {
-    // Get current user ID
-    const userId = userStore.user?.id;
+onMounted(loadLocale);
 
-    // Initialize notification center
-    await notificationStore.initializeNotificationCenter(userId);
-    console.log("Notification center initialized");
-  } catch (error) {
-    console.error("Failed to initialize notification center:", error);
+// ---- server that starts again after a pause (TB-26) ----
+serverStore.startApp();
+
+const isCovered = computed(() => serverStore.isSlow || serverStore.isUnavailable);
+
+// the page behind the loading screen is inert, so it loses the focus: give it back after
+let focusedElement = null;
+watch(isCovered, async (covered) => {
+  if (covered) {
+    focusedElement = document.activeElement;
+    return;
   }
+  await nextTick();
+  focusedElement?.focus?.();
+  focusedElement = null;
 });
+
+// only the play page needs real-time events, and an open socket keeps the server running
+watch(
+  () => route.name === "GridPlayer" && !serverStore.isStarting,
+  (isPlaying) => (isPlaying ? notificationStore.start() : notificationStore.stop()),
+  { immediate: true }
+);
 
 // the socket is authenticated with the current token: connect again after login / logout
 watch(
@@ -63,12 +78,13 @@ watch(
 );
 
 onUnmounted(() => {
-  notificationStore.disconnect();
+  notificationStore.stop();
 });
 </script>
 
 <template>
-  <div class="app">
+  <LoadingScreen v-if="isCovered" :failed="serverStore.isUnavailable" @retry="serverStore.retry()" />
+  <div class="app" :inert="isCovered">
     <header>
       <div class="app-header inverted">
         <h1><RouterLink to="/">{{ t("app.title") }}</RouterLink></h1>
@@ -88,7 +104,7 @@ onUnmounted(() => {
               {{ lang.label }}
             </option>
           </select>
-          <UserThumbnail />
+          <UserThumbnail v-if="!serverStore.isStarting" />
         </div>
       </div>
       <!-- <nav>
@@ -101,7 +117,7 @@ onUnmounted(() => {
       </nav> -->
     </header>
     <main>
-      <router-view />
+      <router-view v-if="!serverStore.isStarting" />
     </main>
     <NotificationDisplay />
   </div>

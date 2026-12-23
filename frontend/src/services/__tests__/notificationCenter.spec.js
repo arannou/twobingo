@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { io } from 'socket.io-client'
-import { NotificationCenter } from '../notificationCenter'
+import { HIDDEN_DELAY, NotificationCenter } from '../notificationCenter'
 
 vi.mock('socket.io-client', () => ({ io: vi.fn() }))
 
@@ -18,7 +18,11 @@ describe('NotificationCenter', () => {
     localStorage.clear()
     localStorage.setItem('twobingo:guestToken', 'guest-1')
     center = new NotificationCenter('http://test')
+    // on the play page
+    center.active = true
   })
+
+  afterEach(() => center.stop())
 
   it('authenticates with the account token, else the guest token', () => {
     center.connect()
@@ -60,6 +64,86 @@ describe('NotificationCenter', () => {
 
     expect(socket.disconnect).toHaveBeenCalled()
     expect(socket.connect).not.toHaveBeenCalled()
+  })
+
+  describe('only on the play page (TB-26)', () => {
+    let hidden
+
+    const setHidden = (value) => {
+      hidden = value
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+      hidden = false
+      vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
+      center.active = false
+    })
+
+    afterEach(() => vi.useRealTimers())
+
+    it('stays closed before start() and after stop()', () => {
+      center.reconnect()
+      expect(io).not.toHaveBeenCalled()
+
+      center.start()
+      expect(io).toHaveBeenCalledTimes(1)
+
+      center.stop()
+      center.reconnect()
+      expect(socket.disconnect).toHaveBeenCalled()
+      expect(socket.connect).not.toHaveBeenCalled()
+    })
+
+    it('opens the same socket again for the next game', () => {
+      center.start()
+      center.stop()
+
+      center.start()
+
+      expect(io).toHaveBeenCalledTimes(1)
+      expect(socket.connect).toHaveBeenCalledTimes(1)
+    })
+
+    it('closes the socket of a tab hidden for a long time, and opens it when the tab is visible', () => {
+      center.start()
+      setHidden(true)
+      vi.advanceTimersByTime(HIDDEN_DELAY - 1)
+      expect(socket.disconnect).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(1)
+      expect(socket.disconnect).toHaveBeenCalledTimes(1)
+      // e.g. a login in another component: the tab is still hidden
+      center.reconnect()
+      expect(socket.connect).not.toHaveBeenCalled()
+
+      setHidden(false)
+
+      expect(socket.connect).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps the socket of a tab hidden for a short time', () => {
+      center.start()
+      setHidden(true)
+      vi.advanceTimersByTime(HIDDEN_DELAY / 2)
+      setHidden(false)
+      vi.advanceTimersByTime(HIDDEN_DELAY)
+
+      expect(socket.disconnect).not.toHaveBeenCalled()
+    })
+
+    it('does nothing for a hidden tab after stop()', () => {
+      center.start()
+      center.stop()
+      socket.disconnect.mockClear()
+
+      setHidden(true)
+      vi.advanceTimersByTime(HIDDEN_DELAY)
+      setHidden(false)
+
+      expect(socket.disconnect).not.toHaveBeenCalled()
+      expect(socket.connect).not.toHaveBeenCalled()
+    })
   })
 
   it('reconnects an existing socket, or connects a new one', () => {

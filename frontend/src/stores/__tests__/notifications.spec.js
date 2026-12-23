@@ -3,11 +3,11 @@ import { setActivePinia, createPinia } from 'pinia'
 import { useNotificationStore } from '../notifications'
 
 const center = vi.hoisted(() => ({
-  connect: vi.fn(),
+  start: vi.fn(),
+  stop: vi.fn(),
   on: vi.fn(),
   off: vi.fn(),
   emit: vi.fn(),
-  disconnect: vi.fn(),
   isSocketConnected: vi.fn(),
 }))
 
@@ -30,32 +30,30 @@ describe('notifications store', () => {
     store = useNotificationStore()
   })
 
-  describe('initializeNotificationCenter', () => {
-    it('connects and exposes the connection status', async () => {
-      center.connect.mockResolvedValue()
-      center.isSocketConnected.mockReturnValue(true)
+  describe('connection', () => {
+    it('opens the connection and follows its status', async () => {
+      await store.start()
+      expect(center.start).toHaveBeenCalled()
 
-      await store.initializeNotificationCenter(1)
-
-      expect(center.connect).toHaveBeenCalled()
-      expect(store.connectionStatus).toBe(true)
-    })
-
-    it('follows disconnect and reconnect events', async () => {
-      center.connect.mockResolvedValue()
-      center.isSocketConnected.mockReturnValue(true)
-      await store.initializeNotificationCenter(1)
-
-      fire('disconnect')
-      expect(store.connectionStatus).toBe(false)
       fire('connect')
       expect(store.connectionStatus).toBe(true)
+      fire('disconnect')
+      expect(store.connectionStatus).toBe(false)
     })
 
     it('does not throw when the connection fails', async () => {
-      center.connect.mockRejectedValue(new Error('refused'))
+      center.start.mockRejectedValue(new Error('refused'))
 
-      await expect(store.initializeNotificationCenter(1)).resolves.toBeUndefined()
+      await expect(store.start()).resolves.toBeUndefined()
+      expect(store.connectionStatus).toBe(false)
+    })
+
+    it('closes the connection', () => {
+      fire('connect')
+
+      store.stop()
+
+      expect(center.stop).toHaveBeenCalled()
       expect(store.connectionStatus).toBe(false)
     })
   })
@@ -103,12 +101,5 @@ describe('notifications store', () => {
       expect(store.leaveGridRoom(undefined)).toBe(false)
       expect(center.emit).not.toHaveBeenCalled()
     })
-  })
-
-  it('disconnects the notification center', () => {
-    store.disconnect()
-
-    expect(center.disconnect).toHaveBeenCalled()
-    expect(store.connectionStatus).toBe(false)
   })
 })
