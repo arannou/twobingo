@@ -67,4 +67,9 @@
     **Applied:** option D of the [hosting study](../../technical/hosting-study.md), in the pull request of TB-25. The
     choice of the host is still open.
 
-Still waiting for an answer: 2026-12-20 #1 (production address), 2026-12-21 #3 (choice of the host).
+13. **Host.** Answer: Firebase + Cloud Run + Neon. Up to 30 seconds of loading is accepted, with a loading screen.
+
+    **Applied:** [TB-26](../features/in-progress/TB-26_hosting-firebase-cloud-run.md). The first deployment is to do with
+    the accounts of the owner, see the [guide](../../technical/hosting-cloud-run.md).
+
+Still waiting for an answer: 2026-12-20 #1 (production address: the free address of Firebase, or a domain name).
