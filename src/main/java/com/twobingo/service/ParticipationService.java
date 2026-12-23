@@ -13,6 +13,8 @@ import com.twobingo.exceptions.ForbiddenException;
 import com.twobingo.exceptions.NotFoundException;
 import com.twobingo.exceptions.TooManyRequestsException;
 import com.twobingo.exceptions.ValidationException;
+import com.twobingo.model.CellOrder;
+import com.twobingo.model.CellShuffler;
 import com.twobingo.model.Grid;
 import com.twobingo.model.JoinMode;
 import com.twobingo.model.Participation;
@@ -114,12 +116,28 @@ public class ParticipationService {
     }
 
     /**
+     * A grid as seen by a player who can view it: the grid with the order of its cells for this player
+     * ({@code displayOrder}, a list of cell positions, TB-20). It is null when the order is fixed.
+     */
+    public Map<String, Object> toPlayerMap(Grid grid, Requester requester) {
+        Map<String, Object> map = grid.toResponseMap();
+        List<Integer> displayOrder = null;
+        if (grid.getCellOrder() == CellOrder.RANDOM) {
+            displayOrder = findParticipation(grid, requester)
+                    .map(participation -> CellShuffler.shuffledPositions(grid.getSize(), participation.getId()))
+                    .orElse(null);
+        }
+        map.put("displayOrder", displayOrder);
+        return map;
+    }
+
+    /**
      * A grid as shown in the dashboard of the requester, with the status of their participation
      * ({@code participationStatus}). The cells are only sent to the users who can view the grid:
      * a pending, kicked or banned player gets an empty cells list (TBBUG-008).
      */
     public Map<String, Object> toDashboardMap(Grid grid, Requester requester) {
-        Map<String, Object> map = grid.toResponseMap();
+        Map<String, Object> map = toPlayerMap(grid, requester);
         boolean canView = canViewGrid(grid, requester);
         ParticipationStatus status = canView
                 ? ParticipationStatus.APPROVED
@@ -127,6 +145,7 @@ public class ParticipationService {
         map.put("participationStatus", status != null ? status.name() : null);
         if (!canView) {
             map.put("cells", List.of());
+            map.put("displayOrder", null);
         }
         return map;
     }

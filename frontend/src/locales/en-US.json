@@ -80,6 +80,11 @@
             "OPEN": "Open (anyone with the link)",
             "APPROVAL": "On approval"
         },
+        "cellOrder": "Cell order",
+        "cellOrders": {
+            "FIXED": "Fixed (same for all players)",
+            "RANDOM": "Random (different for each player)"
+        },
         "name": "Grid name",
         "description": "Description",
         "descriptionPlaceholder": "Grid description",

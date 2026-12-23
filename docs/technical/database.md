@@ -23,6 +23,7 @@ Tests use the same changelog on H2.
   `com.twobingo.db.HashTokens` replaces the tokens by their SHA-256 hash (TB-24). Open sessions and guest games still
   work. Adds `connection_token_used_at`. An older version of the application cannot run on the database after this:
   make a backup before the update.
+- `009-*`: `grid.cell_order` (TB-20). The existing grids get `FIXED`.
 
 ## Tables
 
@@ -37,6 +38,8 @@ Tests use the same changelog on H2.
 - `creator_id` — reference to the `User` who created the grid
 - `createdAt` — creation timestamp
 - `joinMode` — `OPEN` | `APPROVAL`, how players join the grid (see [participation.md](./participation.md))
+- `cellOrder` — `FIXED` | `RANDOM`, order of the cells for the players (TB-20, see
+  [participation.md](./participation.md#order-of-the-cells)). The random order itself is not stored.
 - `shareURL` — random UUID used for invitations
 ### User
 - `id` — primary key

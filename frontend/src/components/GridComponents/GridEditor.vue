@@ -30,14 +30,17 @@ const editedGrid = ref({
       theme: THEMES[0],
       gridColor: COLORS[0],
       joinMode: 'OPEN',
+      cellOrder: 'FIXED',
   })
 
 const JOIN_MODES = ['OPEN', 'APPROVAL']
+// TB-20: RANDOM = each player sees the cells in their own order; the preview always shows the fixed order
+const CELL_ORDERS = ['FIXED', 'RANDOM']
 // join mode as saved in backend, to only call the dedicated endpoint when it changed
 const savedJoinMode = ref(null)
 
-// join mode is a creator-only setting
-const canEditJoinMode = computed(() =>
+// join mode and cell order are creator-only settings
+const canEditCreatorSettings = computed(() =>
   mode.value === 'create' ||
   (!!userStore.currentUser.username && editedGrid.value.creatorUsername === userStore.currentUser.username)
 )
@@ -68,6 +71,7 @@ onBeforeMount(() => {
 const loadGridData = (data) => {
       editedGrid.value = { ...data };
       editedGrid.value.joinMode = data.joinMode || 'OPEN';
+      editedGrid.value.cellOrder = data.cellOrder || 'FIXED';
       savedJoinMode.value = editedGrid.value.joinMode;
       // find color object from COLORS array that matches the gridColor name
       const colorObj = COLORS.find(color => color.name === data.color)
@@ -144,7 +148,7 @@ const submit = () => {
     })
   } else if (mode.value === 'edit') {
     const gridId = gridStore.selectedGrid.id
-    const joinModeChanged = canEditJoinMode.value && editedGrid.value.joinMode !== savedJoinMode.value
+    const joinModeChanged = canEditCreatorSettings.value && editedGrid.value.joinMode !== savedJoinMode.value
     return gridStore.updateGrid(gridId, editedGrid.value).then(() => {
       if (joinModeChanged) {
         return gridStore.setJoinMode(gridId, editedGrid.value.joinMode)
@@ -199,11 +203,20 @@ onBeforeUnmount(() => {
         </select>
       </div>
 
-      <div v-if="canEditJoinMode" class="join-mode-selection">
+      <div v-if="canEditCreatorSettings" class="join-mode-selection">
         <label for="grid-join-mode">{{ t('gridEditor.joinMode') }}</label>
         <select name="grid-join-mode" id="grid-join-mode" v-model="editedGrid.joinMode">
           <option v-for="joinMode in JOIN_MODES" :key="joinMode" :value="joinMode">
             {{ t('gridEditor.joinModes.' + joinMode) }}
+          </option>
+        </select>
+      </div>
+
+      <div v-if="canEditCreatorSettings" class="cell-order-selection">
+        <label for="grid-cell-order">{{ t('gridEditor.cellOrder') }}</label>
+        <select name="grid-cell-order" id="grid-cell-order" v-model="editedGrid.cellOrder">
+          <option v-for="cellOrder in CELL_ORDERS" :key="cellOrder" :value="cellOrder">
+            {{ t('gridEditor.cellOrders.' + cellOrder) }}
           </option>
         </select>
       </div>

@@ -7,6 +7,7 @@
 | TB-24 login and token protection | Limits of login, register and join attempts, token expiry after 30 days without use, hashed tokens, failed logins logged with their address. In review. See [TB-24](../features/review/TB-24_login-and-token-protection.md) and [security.md](../../technical/security.md#authentication--credentials). |
 | TB-11 accessibility | Keyboard, labels, focus and contrast on all the pages. In review. See [TB-11](../features/review/TB-11_accessibility.md). |
 | TBBUG-015 | Avatar broken on the play page and in the production build. Fixed. See [TBBUG-015](../../bugs/done/TBBUG-015_avatar-broken-outside-dashboard.md). |
+| TB-20 cell order | The creator chooses a fixed order, or a random order for each player. In review. See [TB-20](../features/review/TB-20_cell-order-mode.md). |
 | TB-25 (part): `vue-i18n` 11 | No more known advisory in the production packages of the frontend. |
 
 ## Decisions
@@ -23,6 +24,8 @@
 
 1. **Escape when editing a cell.** It keeps the typed text, like Enter. Should it undo the change instead?
 2. **Accessibility audit in the repository.** Add axe as a development dependency, to run the audit in the tests?
+3. **TB-20: change during a game.** The creator can change the cell order at any time, also when cells are already
+   checked: the cells move for the players, and the checks are kept. Is it OK, or only before the first check?
 
 Still waiting for an answer: 2026-12-20 #1 and #3 (production origin, `dev` profile), 2026-12-21 #1 to #3 (frontend
 URLs, socket on the login page, hosting).

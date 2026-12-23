@@ -80,6 +80,11 @@
             "OPEN": "Ouvert (toute personne ayant le lien)",
             "APPROVAL": "Sur validation"
         },
+        "cellOrder": "Ordre des cases",
+        "cellOrders": {
+            "FIXED": "Fixe (le même pour tous les joueurs)",
+            "RANDOM": "Aléatoire (différent pour chaque joueur)"
+        },
         "name": "Nom de la grille",
         "description": "Description",
         "descriptionPlaceholder": "Description de la grille",

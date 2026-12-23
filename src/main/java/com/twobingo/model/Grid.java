@@ -40,6 +40,11 @@ public class Grid {
     @Column(name = "join_mode", length = 20)
     private JoinMode joinMode = JoinMode.OPEN;
 
+    // no default value here: null in an update means "not sent" (see GridService.updateGrid)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cell_order", nullable = false, length = 20)
+    private CellOrder cellOrder;
+
     @Column(name = "share_url", length = 36, unique = true, updatable = false)
     private String shareURL;
 
@@ -155,6 +160,14 @@ public class Grid {
         this.joinMode = joinMode;
     }
 
+    public CellOrder getCellOrder() {
+        return cellOrder;
+    }
+
+    public void setCellOrder(CellOrder cellOrder) {
+        this.cellOrder = cellOrder;
+    }
+
     public String getShareURL() {
         return shareURL;
     }
@@ -201,6 +214,9 @@ public class Grid {
         if (joinMode == null) {
             joinMode = JoinMode.OPEN;
         }
+        if (cellOrder == null) {
+            cellOrder = CellOrder.FIXED;
+        }
     }
 
     // overwrite toString for better logging
@@ -234,6 +250,7 @@ public class Grid {
         map.put("color", color);
         map.put("isArchived", Boolean.TRUE.equals(isArchived));
         map.put("joinMode", joinMode != null ? joinMode.name() : JoinMode.OPEN.name());
+        map.put("cellOrder", cellOrder != null ? cellOrder.name() : CellOrder.FIXED.name());
         map.put("shareURL", shareURL);
         map.put("creatorUsername", creator != null ? creator.getUsername() : "Creator not found");
         map.put("cells", cellsMap);

@@ -19,6 +19,7 @@
 
 * TB-24_login-and-token-protection.md : limit login attempts, token expiry, hashed tokens (before going online)
 * TB-11_accessibility.md : labels, keyboard, focus, colour contrast (WCAG 2.1 AA)
+* TB-20_cell-order-mode.md : cells in a fixed order, or in a random order for each player
 
 ## In progress
 
@@ -42,7 +43,6 @@
 * TB-16_auto-cleanup-admin.md : add auto-clean up and management interface
 * TB-17_about-legal-contact.md : add about and legal and contact
 * TB-25_production-settings-and-dependencies.md : safe default settings, scan of the Java dependencies (vue-i18n 11 is done)
-* TB-20_cell-order-mode.md : feature: ordered cells or random
 
 ## Future Enhancements (AI generated, not priorized)
 

@@ -137,6 +137,66 @@ describe('GridEditor form (TB-11)', () => {
   })
 })
 
+describe('GridEditor cell order (TB-20)', () => {
+  const existingGrid = (overrides = {}) => ({ id: 7, name: 'Old', creatorUsername: 'ann', color: 'Blue',
+    joinMode: 'OPEN', size: 3, cells: [{ content: 'a', position: 1 }], ...overrides })
+
+  it('is fixed by default, with a label, and submits the default value', async () => {
+    const { wrapper, gridStore } = mountEditor()
+    gridStore.createGrid.mockResolvedValue({ id: 1 })
+    await fillGrid(wrapper)
+
+    expect(wrapper.find('label[for="grid-cell-order"]').text()).toBe('gridEditor.cellOrder')
+    expect(wrapper.find('#grid-cell-order').element.value).toBe('FIXED')
+    await wrapper.find('form').trigger('submit')
+
+    expect(gridStore.createGrid).toHaveBeenCalledWith(expect.objectContaining({ cellOrder: 'FIXED' }))
+  })
+
+  it('submits the chosen order', async () => {
+    const { wrapper, gridStore } = mountEditor()
+    gridStore.createGrid.mockResolvedValue({ id: 1 })
+    await fillGrid(wrapper)
+
+    await wrapper.find('#grid-cell-order').setValue('RANDOM')
+    await wrapper.find('form').trigger('submit')
+
+    expect(gridStore.createGrid).toHaveBeenCalledWith(expect.objectContaining({ cellOrder: 'RANDOM' }))
+  })
+
+  it('loads a random grid, previews it in the fixed order and saves a change', async () => {
+    const cells = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ id: n, position: n, content: 'c' + n }))
+    const { wrapper, gridStore } = mountEditor(existingGrid({
+      cells, cellOrder: 'RANDOM', displayOrder: [9, 8, 7, 6, 5, 4, 3, 2, 1] }))
+    gridStore.updateGrid.mockResolvedValue({ id: 7 })
+    await flushPromises()
+
+    expect(wrapper.find('#grid-cell-order').element.value).toBe('RANDOM')
+    expect(wrapper.findAllComponents({ name: 'CellComponent' }).map((cell) => cell.props('data').id))
+      .toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9])
+
+    await wrapper.find('#grid-cell-order').setValue('FIXED')
+    await wrapper.find('form').trigger('submit')
+
+    expect(gridStore.updateGrid).toHaveBeenCalledWith(7, expect.objectContaining({ cellOrder: 'FIXED' }))
+  })
+
+  it('uses the fixed order for a grid without the setting', async () => {
+    const { wrapper } = mountEditor(existingGrid())
+    await flushPromises()
+
+    expect(wrapper.find('#grid-cell-order').element.value).toBe('FIXED')
+  })
+
+  it('is hidden for a player who is not the creator', async () => {
+    const { wrapper } = mountEditor(existingGrid({ creatorUsername: 'bob', cellOrder: 'RANDOM' }))
+    await flushPromises()
+
+    expect(wrapper.find('#grid-cell-order').exists()).toBe(false)
+    expect(wrapper.find('#grid-join-mode').exists()).toBe(false)
+  })
+})
+
 describe('Text limits (TB-19)', () => {
   it('limits the grid name and description like the backend', () => {
     const { wrapper } = mountEditor()

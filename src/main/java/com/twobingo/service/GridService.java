@@ -160,7 +160,8 @@ public class GridService {
     }
 
     /**
-     * Update the name, description, size, theme, color and cells of a grid.
+     * Update the name, description, size, theme, color, cell order and cells of a grid.
+     * The cell order does not change if it is not sent (TB-20).
      *
      * @throws ValidationException   if the new grid data is not valid
      * @throws ConflictException     if the grid is archived (GRID_READ_ONLY):
@@ -183,6 +184,9 @@ public class GridService {
             grid.setSize(gridDetails.getSize());
             grid.setTheme(gridDetails.getTheme());
             grid.setColor(gridDetails.getColor());
+            if (gridDetails.getCellOrder() != null) {
+                grid.setCellOrder(gridDetails.getCellOrder());
+            }
             // isArchived, joinMode and creator are not editable here: archive and join mode
             // have dedicated creator-only operations, the creator never changes.
             Grid updatedGrid = gridRepository.save(grid);
