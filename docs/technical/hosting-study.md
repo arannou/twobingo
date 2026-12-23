@@ -34,12 +34,12 @@ browser ──https──> Caddy or nginx (port 443)
                      └── /socket.io/  -> backend:9092 (WebSocket upgrade)
 ```
 
-Benefits: one origin, one port, one HTTPS certificate. Options A and B can use this as it is. Option D needs two small
-changes more, see below.
+Benefits: one origin, one port, one HTTPS certificate. Options A and B can use this as it is. Option D needs some
+more changes, see below.
 
 ## 2. Options
 
-### Option A: one small VPS with the existing `docker compose` (recommended)
+### Option A: one small VPS with the existing `docker compose`
 
 A virtual server where we run `docker compose up -d`, plus **Caddy** as the front door (automatic Let's Encrypt
 certificates, about 5 lines of configuration). Nothing else to learn, and the same setup as in development.
