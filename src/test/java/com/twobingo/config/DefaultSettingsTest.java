@@ -28,6 +28,16 @@ class DefaultSettingsTest {
                 .map(settings::getProperty)).isNotEmpty().doesNotContain("DEBUG", "TRACE");
     }
 
+    /** TB-26: a ping of the pool, or an unused connection, would keep the database awake and use its free hours. */
+    @Test
+    void cloudRunProfile_letsTheDatabaseSleep() throws IOException {
+        Properties settings = load("application-cloudrun.properties");
+
+        assertThat(settings.getProperty("spring.datasource.hikari.keepalive-time")).isEqualTo("0");
+        assertThat(settings.getProperty("spring.datasource.hikari.minimum-idle")).isEqualTo("0");
+        assertThat(settings.getProperty("server.tomcat.remoteip.internal-proxies")).isEqualTo("127\\.0\\.0\\.1");
+    }
+
     @Test
     void devProfile_keepsTheDevelopmentSettings() throws IOException {
         Properties settings = load("application-dev.properties");

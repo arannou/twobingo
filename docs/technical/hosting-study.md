@@ -2,7 +2,7 @@
 
 - **Date**: 2026-12-21, updated on 2026-12-23 with option D (free frontend, backend billed by use)
 - **Goal**: find the cheapest way to run Twobingo on the internet for a small audience (tens of players), with HTTPS.
-- **Status**: proposal, waiting for a decision (see [decisions-2026-12-21.md](../specifications/decisions/decisions-2026-12-21.md)).
+- **Status**: option D chosen on 2026-12-23. See [hosting-cloud-run.md](./hosting-cloud-run.md) and TB-26.
 - **Input**: the Docker setup of [TB-18](../specifications/features/done/TB-18_docker-deployment.md), described in
   [deployment.md](./deployment.md).
 
@@ -116,9 +116,9 @@ this option only; Docker and development keep one address.
 
 #### Backend: what "billed by use" means here
 
-An open WebSocket counts as use. Google writes that an instance with **any** open WebSocket is active and billed. Today the
-frontend opens a socket on **every page** when the user is logged in, so one forgotten tab on the dashboard keeps the
-backend running, and billed, day and night. This must change before using option D (story "Socket only when playing").
+An open WebSocket counts as use. Google writes that an instance with **any** open WebSocket is active and billed. Before
+TB-26, the frontend opened a socket on **every page** when the user was logged in, so one forgotten tab on the dashboard kept
+the backend running, and billed, day and night. Now only the play page opens one, and a hidden tab closes it.
 
 So the cost depends on the **hours per month with at least one player connected**, not on the number of players.
 Calculated for 1 vCPU and 1 GB of RAM, without tax, database and traffic:
@@ -155,8 +155,8 @@ At the free limit, the database stops until the next month. The connections are 
 
 #### What the application must accept
 
-1. **Cold start.** The first visitor waits for Java and the database. The backend starts in 5 seconds on a 4 CPU machine:
-   expect **10 to 30 seconds** with 1 CPU (estimate, to measure). The page must say that the server is starting.
+1. **Cold start.** The first visitor waits for Java and the database. Measured in a local container with 1 CPU and 1 GB: the
+   backend is ready in **8 seconds**. Cloud Run and Neon add some seconds, to measure. A loading screen is displayed.
 2. **One instance only.** The Socket.io rooms and the attempt limits (TB-24) are in memory. Two instances would not share
    them: set the maximum to 1. This also limits the bill. The attempt limits restart from zero at each stop.
 3. **No background job while stopped.** The automatic cleanup of TB-16 would never run at a fixed hour. It must run at
@@ -171,7 +171,7 @@ At the free limit, the database stops until the next month. The connections are 
 |----------|------------------|---------|---------------|----------------------------------|
 | Cost per month | €5 to €7, fixed | $5 to $13 | €0 to €5 | €0 for up to 50 h of play, then by use |
 | Unexpected bill | No | Possible | Low | Possible: limit to 1 instance and set a budget alert |
-| First visit after a pause | Immediate | Immediate on paid plans | Slow | **Slow: 10 to 30 s (estimate)** |
+| First visit after a pause | Immediate | Immediate on paid plans | Slow | **Slow: 8 s measured locally, up to 30 s expected** |
 | Changes to the project | HTTPS (Caddy) | One config per platform | Backend URL, CORS | Backend URL, one port, socket only when playing, waiting message |
 | Work to run it | Updates, backups, firewall | Low | Low, 3 providers | Low, 2 providers (Google, Neon) |
 | WebSockets / Socket.io | Yes | Fly.io, Railway: yes. Others: one port | Depends on the backend host | Yes, connected again every 60 min at most |
@@ -196,18 +196,17 @@ client address in the logs.
 |-------|---------|--------|------------|
 | ~~Single origin~~ | Done on 2026-12-23. | 3 | All |
 | ~~Production settings~~ | Done on 2026-12-23: safe by default, `dev` profile. | 2 | All |
-| Backend address | `VITE_BACKEND_URL` when the frontend is built. Empty (default) = same address as the site. CORS already accepts another site. | 2 | C, D |
-| One port for the backend | nginx in front of the ports 8081 and 9092, next to the backend or in the same image. | 3 | D, most of B |
-| Socket only when playing | Open the socket on the play page only, close it when the tab is hidden for some minutes, then connect and refresh again. | 3 | D (useful for all) |
-| Waiting message | "The server is starting" when the first answer is slow, with a new try. | 2 | D |
-| Sleeping database | HikariCP settings for a database that cuts the connections; tested with Neon. | 2 | C, D |
-| Deploy on Firebase and Cloud Run | `firebase.json`, Cloud Run settings (1 instance at most, 60 min timeout, trusted proxy), secrets, budget alert, guide in `deployment.md`. | 5 | D |
+| ~~Backend address~~ (done, TB-26) | `VITE_BACKEND_URL` when the frontend is built. Empty (default) = same address as the site. CORS already accepts another site. | 2 | C, D |
+| ~~One port for the backend~~ (done, TB-26) | nginx in front of the ports 8081 and 9092, next to the backend or in the same image. | 3 | D, most of B |
+| ~~Socket only when playing~~ (done, TB-26) | Open the socket on the play page only, close it when the tab is hidden for some minutes, then connect and refresh again. | 3 | D (useful for all) |
+| ~~Waiting message~~ (done, TB-26) | "The server is starting" when the first answer is slow, with a new try. | 2 | D |
+| ~~Sleeping database~~ (done, TB-26) | HikariCP settings for a database that cuts the connections; tested with Neon. | 2 | C, D |
+| Deploy on Firebase and Cloud Run (files ready, TB-26) | `firebase.json`, Cloud Run settings (1 instance at most, 60 min timeout, trusted proxy), secrets, budget alert, guide in `deployment.md`. | 5 | D |
 | Backups | Daily `pg_dump` kept 7 days, restore procedure. Neon free only keeps 6 hours of history. | 2 | All |
 | HTTPS with Caddy | Caddy service in a `docker-compose.prod.yml`, domain in `.env`. | 2 | A |
 | Server setup guide | Create the VPS, firewall, Docker, first deploy, update. | 2 | A |
 
-Option D: 19 points left. Option A: 6 points left. The first three stories open the most options, so they are the best next
-step, whatever the final choice.
+The first deployment and the backups are still to do for option D.
 
 ## 5. Not verified
 
