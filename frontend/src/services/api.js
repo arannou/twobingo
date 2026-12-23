@@ -3,7 +3,8 @@
 import { forgetToken, getAuthToken } from './guestSession';
 import { errorFromResponse, INVALID_TOKEN_CODE } from './apiError';
 
-const API_BASE_URL = 'http://localhost:8081/api/twobingo';
+// same address as the site: nginx (or Vite in development) forwards /api to the backend
+const API_BASE_URL = '/api/twobingo';
 
 // error of a request sent with a token. When the server does not know this token any more (guest: request
 // rejected, grid deleted, games linked to an account; account: session expired), forget it, so that the

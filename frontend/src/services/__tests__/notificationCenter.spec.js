@@ -16,6 +16,7 @@ describe('NotificationCenter', () => {
     socket = makeSocket()
     io.mockReturnValue(socket)
     localStorage.clear()
+    localStorage.setItem('twobingo:guestToken', 'guest-1')
     center = new NotificationCenter('http://test')
   })
 
@@ -31,6 +32,34 @@ describe('NotificationCenter', () => {
     localStorage.setItem('connectionToken', 'user-1')
     auth(callback)
     expect(callback).toHaveBeenLastCalledWith({ token: 'user-1' })
+  })
+
+  it('uses the address of the site by default', () => {
+    new NotificationCenter().connect()
+
+    expect(io.mock.calls[0][0]).toBe('/')
+  })
+
+  it('opens no socket without a token, then opens it after a login', async () => {
+    localStorage.clear()
+    await center.connect()
+    await center.reconnect()
+    expect(io).not.toHaveBeenCalled()
+
+    localStorage.setItem('connectionToken', 'user-1')
+    center.reconnect()
+
+    expect(io).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes the socket after a logout, without opening it again', () => {
+    center.connect()
+    localStorage.clear()
+
+    center.reconnect()
+
+    expect(socket.disconnect).toHaveBeenCalled()
+    expect(socket.connect).not.toHaveBeenCalled()
   })
 
   it('reconnects an existing socket, or connects a new one', () => {

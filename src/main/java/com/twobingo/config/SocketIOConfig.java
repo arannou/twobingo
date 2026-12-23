@@ -42,6 +42,10 @@ public class SocketIOConfig {
         // the limits above count the compressed bytes: without compression, a small message cannot become a huge one
         config.setWebsocketCompression(false);
         config.setHttpCompression(false);
+        // the site and the sockets share one address, so the browser sends the "io" cookie of the server. By default the
+        // server reuses the session id of this cookie: after a reload, or in a second tab, two sockets had the same id
+        // and lost events (TB-25)
+        config.setRandomSession(true);
 
         socketIOServer = new SocketIOServer(config);
 
