@@ -92,7 +92,7 @@ release notes were searched.
 | Cryptographic Failures | Tracked | Passwords use BCrypt. The connection and guest tokens are hashed in the database (fixed by TB-24). HTTPS is not set up yet (hosting decision). |
 | Injection | OK | JPA queries only. Vue escapes the texts, no `v-html`. |
 | Insecure Design | Fixed, tracked | Input limits added (texts, grid size, number of cells, null values that made a grid unreadable). Login attempts are limited (TB-24). Register and join attempts are limited too. |
-| Security Misconfiguration | Fixed, tracked | Socket messages of 100 MB were accepted before the token check: now 64 KB. The default settings are for development: H2 console, SQL parameters in the logs, stack traces (TB-25). `docker-compose.yml` turns them off. |
+| Security Misconfiguration | Fixed, tracked | Socket messages of 100 MB were accepted before the token check: now 64 KB. The default settings were for development: H2 console, SQL parameters in the logs, stack traces. They are only in the `dev` profile since 2026-12-23 (TB-25). |
 | Vulnerable Components | Fixed, tracked | Spring Boot 3.5.13 to 3.5.16, `ws` and `engine.io-client` updated. `vue-i18n` 10 upgraded to 11: `npm audit --omit=dev` reports nothing on 2026-12-23 (TB-25). |
 | Authentication Failures | Fixed, tracked | Weak passwords refused. Login without a password was an error 500, now 401. Token expiry and login limit added (TB-24). Register tells if a username exists (accepted: the user must choose another one). |
 | Data Integrity Failures | OK | Lockfile used by `npm ci`, no deserialization of untrusted types. |

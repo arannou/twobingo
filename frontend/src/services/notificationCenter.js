@@ -3,7 +3,8 @@ import { ref } from 'vue';
 import { getAuthToken } from './guestSession';
 
 export class NotificationCenter {
-  constructor(url = 'http://localhost:9092') {
+  // '/' = same address as the site: nginx (or Vite in development) forwards /socket.io to the Socket.io server
+  constructor(url = '/') {
     this.socket = null;
     this.url = url;
     this.isConnected = ref(false);
@@ -12,10 +13,12 @@ export class NotificationCenter {
   }
 
   /**
-   * Initialize and connect to the Socket.io server
+   * Initialize and connect to the Socket.io server.
+   * Nothing happens without a token (no login, no joined grid): the server would refuse the socket.
+   * reconnect() opens it later.
    */
   connect() {
-    if (this.socket) {
+    if (this.socket || !getAuthToken()) {
       return Promise.resolve();
     }
 
@@ -61,7 +64,7 @@ export class NotificationCenter {
           reject(error);
         });
 
-        // e.g. no token yet: the app works without real-time updates until reconnect()
+        // e.g. expired token: the app works without real-time updates until reconnect()
         this.socket.on('connect_error', (error) => {
           console.warn('NotificationCenter connection refused:', error?.message);
           this.isConnected.value = false;
@@ -126,14 +129,16 @@ export class NotificationCenter {
 
   /**
    * Connect again, with the current token. Called when the user logs in or out,
-   * or joins a grid as an anonymous player.
+   * or joins a grid as an anonymous player. Without a token (logout), the socket stays closed.
    */
   reconnect() {
     if (!this.socket) {
       return this.connect();
     }
     this.socket.disconnect();
-    this.socket.connect();
+    if (getAuthToken()) {
+      this.socket.connect();
+    }
     return Promise.resolve();
   }
 
@@ -172,7 +177,7 @@ export class NotificationCenter {
 // Create a singleton instance
 let instance = null;
 
-export function useNotificationCenter(url = 'http://localhost:9092') {
+export function useNotificationCenter(url = '/') {
   if (!instance) {
     instance = new NotificationCenter(url);
   }

@@ -33,22 +33,11 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the .env file}
       # frontend origins allowed by CORS (TB-19)
       TWOBINGO_CORS_ALLOWED_ORIGINS: ${TWOBINGO_CORS_ALLOWED_ORIGINS:-http://localhost}
-      # application.properties has development settings: turn them off in the container
-      SPRING_H2_CONSOLE_ENABLED: "false"
-      SPRING_MVC_LOG_REQUEST_DETAILS: "false"
-      LOGGING_LEVEL_COM_TWOBINGO: INFO
-      LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB: INFO
-      LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB_SERVLET_DISPATCHERSERVLET: INFO
-      LOGGING_LEVEL_ORG_HIBERNATE_SQL: INFO
-      LOGGING_LEVEL_ORG_HIBERNATE_TYPE_DESCRIPTOR_SQL_BASICBINDER: INFO
-      LOGGING_LEVEL_WEB: INFO
-      LOGGING_LEVEL_HTTP: INFO
-      SERVER_ERROR_INCLUDE_STACKTRACE: never
-    # the browser calls the API (8081) and the Socket.io server (9092) directly,
-    # see frontend/src/services/api.js and notificationCenter.js
-    ports:
-      - "${BACKEND_PORT:-8081}:8081"
-      - "${SOCKET_PORT:-9092}:9092"
+      # behind nginx: the address of the client comes from X-Forwarded-For, trusted only from the frontend container
+      # (TB-24, see "Reverse proxy" in docs/technical/deployment.md)
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES: 172\.28\.0\.10
+    # no public port: the browser uses the address of the frontend, nginx forwards /api and /socket.io (nginx.conf)
 
   frontend:
     build: ./frontend
@@ -58,6 +47,18 @@ services:
         condition: service_healthy
     ports:
       - "${FRONTEND_PORT:-80}:80"
+    networks:
+      default:
+        # fixed: the backend trusts this address, see SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES
+        ipv4_address: 172.28.0.10
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+          # the other containers get their address here, so they never take the one of the frontend
+          ip_range: 172.28.0.128/25
 
 volumes:
   postgres-data:
