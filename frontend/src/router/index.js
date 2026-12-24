@@ -4,6 +4,9 @@ import GridEditor from '../components/GridComponents/GridEditor.vue'
 import GridPlayer from '../components/GridComponents/GridPlayer.vue'
 import JoinGrid from '../components/GridComponents/JoinGrid.vue'
 import Login from '../components/UserComponents/Login.vue'
+import AboutPage from '../components/StaticPages/AboutPage.vue'
+import LegalPage from '../components/StaticPages/LegalPage.vue'
+import ContactPage from '../components/StaticPages/ContactPage.vue'
 
 const routes = [
     {
@@ -46,11 +49,28 @@ const routes = [
         component: Login,
         props: { mode: 'register' },
     },
+    {
+        path: '/about',
+        name: 'About',
+        component: AboutPage,
+    },
+    {
+        path: '/legal',
+        name: 'Legal',
+        component: LegalPage,
+    },
+    {
+        path: '/contact',
+        name: 'Contact',
+        component: ContactPage,
+    },
 ]
 
 const router = createRouter({
     history: createWebHistory(),
     routes,
+    // the footer links are at the bottom: show the new page from its top
+    scrollBehavior: (to, from, savedPosition) => savedPosition || { top: 0 },
 })
 
 export default router

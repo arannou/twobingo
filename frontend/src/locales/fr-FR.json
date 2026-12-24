@@ -61,6 +61,80 @@
         "yes": "Oui",
         "no": "Non"
     },
+    "staticPages": {
+        "footer": {
+            "label": "Informations sur le site",
+            "about": "À propos",
+            "legal": "Mentions légales",
+            "contact": "Contact"
+        },
+        "about": {
+            "title": "À propos de Twobingo",
+            "concept": {
+                "title": "Un bingo sans numéros",
+                "text": "Créez une grille avec les événements que vous attendez, puis jouez avec vos amis sur la même grille. Le but est de montrer que certaines choses sont faciles à prévoir, et que vous êtes doué pour cela.",
+                "examples": "Quelques idées :",
+                "match": "Pendant un match de tennis : le joueur A gagne, le joueur B casse une raquette, le score est de 4-2 dans le premier set.",
+                "trip": "Pendant un long trajet en voiture : un champ avec des vaches, un vieux camion, un panneau stop."
+            },
+            "play": {
+                "title": "Comment jouer",
+                "create": "Créer : il faut un compte, avec un nom d'utilisateur et un mot de passe. Choisissez la taille de la grille (3x3, 4x4 ou 5x5), sa couleur et son thème, puis écrivez un événement dans chaque case.",
+                "join": "Rejoindre : ouvrez le lien d'invitation d'une grille et choisissez un pseudo. Vous n'avez pas besoin de compte. Le créateur peut choisir de valider chaque nouveau joueur.",
+                "check": "Jouer : quand vous voyez un événement, cochez sa case. Vous pouvez aussi la décocher. La grille change pour tous les joueurs en temps réel.",
+                "win": "Gagner : quand toutes les cases sont cochées, tous les joueurs gagnent ensemble.",
+                "archive": "Archiver : le créateur peut archiver une grille. Elle est alors en lecture seule, et les joueurs peuvent encore la voir."
+            }
+        },
+        "legal": {
+            "title": "Mentions légales",
+            "publisher": {
+                "title": "Éditeur",
+                "text": "Sur ce site, le propriétaire de Twobingo est appelé « L'éditeur »."
+            },
+            "hosting": {
+                "title": "Hébergement",
+                "text": "Ce site est hébergé par : [HOSTING_PROVIDER]"
+            },
+            "data": {
+                "title": "Données personnelles",
+                "intro": "Voici les données que Twobingo utilise pour fonctionner.",
+                "account": {
+                    "title": "Votre compte",
+                    "text": "Si vous créez un compte, le serveur enregistre votre nom d'utilisateur, l'avatar choisi pour vous, la date de création du compte et la date de votre dernière connexion. Votre mot de passe n'est pas enregistré tel que vous l'avez écrit : le serveur enregistre seulement une empreinte, un code qui sert à le vérifier."
+                },
+                "session": {
+                    "title": "Votre session",
+                    "text": "Quand vous vous connectez, votre navigateur reçoit un jeton secret. Le serveur enregistre une empreinte de ce jeton et la date de sa dernière utilisation. Le jeton ne fonctionne plus quand vous vous déconnectez, ou après 30 jours sans utilisation."
+                },
+                "games": {
+                    "title": "Vos parties",
+                    "text": "Le serveur enregistre les grilles que vous créez : leurs textes, leurs réglages et les cases cochées. Pour chaque grille que vous rejoignez, avec ou sans compte, il enregistre votre pseudo, votre couleur, le statut de votre demande et sa date. Si vous jouez sans compte, il enregistre aussi une empreinte du jeton qui reconnaît votre navigateur. Ce jeton n'a pas de date de fin."
+                },
+                "visibility": {
+                    "title": "Ce que voient les autres joueurs",
+                    "text": "Le créateur d'une grille voit votre pseudo quand vous demandez à la rejoindre. Les joueurs acceptés voient les pseudos des autres joueurs acceptés. Le nom d'utilisateur du créateur est envoyé aux joueurs de la grille."
+                },
+                "browser": {
+                    "title": "Dans votre navigateur",
+                    "text": "Le stockage de votre navigateur garde votre jeton, la langue que vous avez choisie, votre dernier pseudo si vous jouez sans compte, la dernière invitation que vous avez ouverte, et si le serveur était en ligne."
+                },
+                "security": {
+                    "title": "Sécurité",
+                    "text": "Pour limiter les tentatives répétées de connexion, d'inscription ou de participation à une grille, le serveur garde des adresses IP et des noms d'utilisateur dans sa mémoire. Son journal contient le nom d'utilisateur et l'adresse IP des connexions échouées et bloquées, et l'adresse IP des inscriptions bloquées et des demandes bloquées pour rejoindre une grille."
+                },
+                "deletion": {
+                    "title": "Suppression",
+                    "text": "Le créateur d'une grille peut la supprimer : ses cases et sa liste de joueurs sont supprimées avec elle. Vous ne pouvez pas supprimer votre compte depuis le site, et les anciens comptes ne sont pas supprimés automatiquement."
+                }
+            }
+        },
+        "contact": {
+            "title": "Contact",
+            "text": "Pour une question, un problème ou une demande sur vos données, écrivez à l'éditeur :",
+            "address": "[CONTACT_EMAIL]"
+        }
+    },
     "gridCard": {
         "confirmDelete": "Êtes-vous sûr ?",
         "copySuccess": "Lien copié avec succès !",
