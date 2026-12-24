@@ -61,6 +61,80 @@
         "yes": "Yes",
         "no": "No"
     },
+    "staticPages": {
+        "footer": {
+            "label": "Information about the site",
+            "about": "About",
+            "legal": "Legal notice",
+            "contact": "Contact"
+        },
+        "about": {
+            "title": "About Twobingo",
+            "concept": {
+                "title": "A bingo without numbers",
+                "text": "Create a grid with the events that you expect, then play with your friends on the same grid. The goal is to show that some things are easy to predict, and that you are good at it.",
+                "examples": "Some ideas:",
+                "match": "During a tennis match: player A wins, player B breaks a racket, the score is 4-2 in the first set.",
+                "trip": "On a long road trip: a field with cows, an old truck, a stop sign."
+            },
+            "play": {
+                "title": "How to play",
+                "create": "Create: you need an account, with a username and a password. Choose the size of the grid (3x3, 4x4 or 5x5), its color and its theme, then write an event in each cell.",
+                "join": "Join: open the invitation link of a grid and choose a pseudo. You do not need an account. The creator can choose to approve each new player.",
+                "check": "Play: when you see an event, check its cell. You can also uncheck it. The grid changes for all the players in real time.",
+                "win": "Win: when all the cells are checked, all the players win together.",
+                "archive": "Archive: the creator can archive a grid. It is then read-only, and the players can still see it."
+            }
+        },
+        "legal": {
+            "title": "Legal notice",
+            "publisher": {
+                "title": "Publisher",
+                "text": "On this site, the owner of Twobingo is called \"The publisher\"."
+            },
+            "hosting": {
+                "title": "Hosting",
+                "text": "This site is hosted by: [HOSTING_PROVIDER]"
+            },
+            "data": {
+                "title": "Personal data",
+                "intro": "This is the data that Twobingo uses to work.",
+                "account": {
+                    "title": "Your account",
+                    "text": "If you create an account, the server saves your username, the avatar chosen for you, the creation date of the account and the date of your last login. Your password is not saved as you typed it: the server only saves a hash, a code used to check it."
+                },
+                "session": {
+                    "title": "Your session",
+                    "text": "When you log in, your browser receives a secret token. The server saves a hash of this token and the date of its last use. The token stops working when you log out, or after 30 days without use."
+                },
+                "games": {
+                    "title": "Your games",
+                    "text": "The server saves the grids that you create: their texts, their settings and the checked cells. For each grid that you join, with or without an account, it saves your pseudo, your color, the status of your request and its date. If you play without an account, it also saves a hash of the token that recognizes your browser. This token has no end date."
+                },
+                "visibility": {
+                    "title": "What the other players see",
+                    "text": "The creator of a grid sees your pseudo when you ask to join it. The approved players see the pseudos of the other approved players. The username of the creator is sent to the players of the grid."
+                },
+                "browser": {
+                    "title": "In your browser",
+                    "text": "The storage of your browser keeps your token, the language that you chose, your last pseudo if you play without an account, the last invitation that you opened, and if the server was online."
+                },
+                "security": {
+                    "title": "Security",
+                    "text": "To limit repeated attempts to log in, to register or to join a grid, the server keeps IP addresses and usernames in its memory. Its log contains the username and the IP address of failed and blocked logins, and the IP address of blocked registrations and blocked requests to join a grid."
+                },
+                "deletion": {
+                    "title": "Deletion",
+                    "text": "The creator of a grid can delete it: its cells and its list of players are deleted with it. You cannot delete your account from the site, and old accounts are not deleted automatically."
+                }
+            }
+        },
+        "contact": {
+            "title": "Contact",
+            "text": "For a question, a problem or a request about your data, write to the publisher:",
+            "address": "[CONTACT_EMAIL]"
+        }
+    },
     "gridCard": {
         "confirmDelete": "Are you sure?",
         "copySuccess": "Link copied successfully!",

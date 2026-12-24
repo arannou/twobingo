@@ -33,3 +33,11 @@ Decisions 2026-12-23:
 - About, Legal and Contact pages are reachable from the footer on every page.
 - Content is reviewed and approved before release (placeholder text is not acceptable for release: the placeholders
   above must be replaced before the site is online).
+
+# Implementation
+
+- Routes `/about`, `/legal` and `/contact`, linked from `AppFooter.vue`, which is displayed on every page.
+- The texts are in the `staticPages` block of the two locale files. The placeholders are there too, once per language.
+- The "Personal data" part of the legal notice describes what the code does today. Update it when the saved data changes,
+  above all with TB-16 (automatic deletion).
+- Still to do before going online: replace the placeholders and approve the texts.

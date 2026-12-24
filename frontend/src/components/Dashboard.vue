@@ -40,7 +40,6 @@
           <input
             type="checkbox"
             v-model="gridStore.filterOwner"
-            @change="gridStore.toggleOwnerFilter"
           />
           {{ t('dashboard.ownerOnly') }}
         </label>
@@ -120,8 +119,11 @@ const loadGrids = async () => {
 }
 
 
+// the "owner only" filter is hidden without an account: it must not hide the games of a guest (TBBUG-017)
 const gridsList = computed(() => {
-  return gridStore.grids
+  const username = userStore.currentUser.username
+  if (!username || !gridStore.filterOwner) return gridStore.grids
+  return gridStore.grids.filter((grid) => grid.creatorUsername === username)
 })
 // Load items on component mount
 onMounted(() => {

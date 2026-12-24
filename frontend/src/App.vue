@@ -9,6 +9,7 @@ import { useUserStore } from "./stores/user";
 import UserThumbnail from "./components/UserComponents/UserThumbnail.vue";
 import LoadingScreen from "./components/LoadingScreen.vue";
 import NotificationDisplay from "./components/NotificationDisplay.vue";
+import AppFooter from "./components/AppFooter.vue";
 
 const notificationStore = useNotificationStore();
 const serverStore = useServerStore();
@@ -121,6 +122,7 @@ onUnmounted(() => {
       <main>
         <router-view v-if="!serverStore.isStarting" />
       </main>
+      <AppFooter />
       <NotificationDisplay />
     </div>
   </div>

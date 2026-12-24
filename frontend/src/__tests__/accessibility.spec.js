@@ -66,6 +66,8 @@ describe('Accessibility audit (TB-11)', () => {
     localStorage.clear()
     sessionStorage.clear()
     vi.spyOn(console, 'log').mockImplementation(() => {})
+    // jsdom cannot scroll
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
     // axe draws text to find icon fonts, jsdom cannot
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   })
@@ -83,6 +85,9 @@ describe('Accessibility audit (TB-11)', () => {
     ['play, archived grid', '/play/1', { gridState: { selectedGrid: grid({ isArchived: true }) } }, '.info-message'],
     ['join as a guest', '/join/share-1', { username: null }, '#join-pseudo'],
     ['toast', '/', { toasts: [{ id: 1, type: 'error', message: 'Failed' }] }, '.toast-error'],
+    ['about', '/about', { username: null }, '.static-page li'],
+    ['legal notice', '/legal', { username: null }, '.static-page h4'],
+    ['contact', '/contact', { username: null }, '.static-page p'],
     ['play in French', '/play/1', { locale: 'fr-FR', gridState: { selectedGrid: grid() } }, '.check-input'],
   ])('finds no problem: %s', async (_, path, options, expected) => {
     const wrapper = await openPage(path, options)

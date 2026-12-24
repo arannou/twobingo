@@ -54,6 +54,10 @@ describe('grid store', () => {
     store = useGridStore()
   })
 
+  it('does not filter on the owner by default (TBBUG-017)', () => {
+    expect(store.filterOwner).toBe(false)
+  })
+
   describe('fetchForUser', () => {
     it('loads the grids of the current filter', async () => {
       twobingoApi.getGridsForUser.mockResolvedValue({ grids: [makeGrid(1), makeGrid(2)] })
