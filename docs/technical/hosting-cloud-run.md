@@ -105,6 +105,10 @@ VITE_BACKEND_URL=$BACKEND_URL npm run build
 npx firebase-tools deploy --only hosting --project $PROJECT_ID
 ```
 
+## 5. Backup
+
+Follow [backup.md](./backup.md) before inviting players.
+
 ## What costs money
 
 - The server runs, and is billed, while a player has the **play page** open. The other pages do not keep it running, and a
@@ -116,7 +120,7 @@ npx firebase-tools deploy --only hosting --project $PROJECT_ID
 - **Pause**: the first visitor sees "The server is starting". In a container with 1 CPU and 1 GB, the backend is ready in
   about **8 seconds**; the first page is displayed after 10. Add the time of Cloud Run and Neon, to measure.
 - **Attempt limits** (TB-24) are in memory: they restart from zero when the server stops.
-- **Backups**: Neon free keeps only 6 hours of history. A daily `pg_dump` is still to do.
+- **Backups**: Neon free keeps only 6 hours of history. A daily copy is kept 7 days, see [backup.md](./backup.md).
 
 ## Checks after the first deployment
 
