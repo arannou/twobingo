@@ -37,6 +37,7 @@ profile; the packaged jar and Docker do not. In an IDE, set `SPRING_PROFILES_ACT
 
 The frontend calls `/api/...` and `/socket.io/` on its own address (decision 2026-12-23). nginx (`frontend/nginx.conf`)
 or, in development, Vite (`vite.config.js`) forwards them to the ports 8081 and 9092 of the backend.
+With another address for the backend (Cloud Run), build the frontend with `VITE_BACKEND_URL=https://...` (TB-26).
 `TWOBINGO_CORS_ALLOWED_ORIGINS` must still contain the address of the site: the Socket.io handshake checks it.
 
 ## Reverse proxy
@@ -119,7 +120,8 @@ the login page and the dashboard (with the new grid) worked.
 
 ## Hosting online
 
-Options and costs to put the application online: [hosting-study.md](./hosting-study.md).
+Chosen on 2026-12-23: Firebase Hosting, Cloud Run and Neon, see [hosting-cloud-run.md](./hosting-cloud-run.md). Options and
+costs: [hosting-study.md](./hosting-study.md).
 
 ## Out of scope
 

@@ -23,6 +23,7 @@
 
 ## In progress
 
+* TB-26_hosting-firebase-cloud-run.md : put the application online, with a backend billed by use
 * TB-05_play-grid.md
     - view
     - update isChecked

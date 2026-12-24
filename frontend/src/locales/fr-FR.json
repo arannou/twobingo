@@ -4,6 +4,13 @@
         "nav": {},
         "language": "Langue"
     },
+    "loadingScreen": {
+        "title": "Le serveur démarre",
+        "message": "Il se met en pause quand personne ne joue. Cela peut prendre jusqu'à 30 secondes.",
+        "failedTitle": "Le serveur ne répond pas",
+        "failedMessage": "Vérifiez votre connexion internet, ou réessayez dans quelques minutes.",
+        "retry": "Réessayer"
+    },
     "userThumbnail": {
         "altProfilePicture": "Photo de profil",
         "guest": "Invité",
@@ -141,6 +148,7 @@
         "orUseAccount": "Ou utilisez un compte pour retrouver vos parties sur tous vos appareils :"
     },
     "errors": {
+        "server-unavailable": "Le serveur ne répond pas. Veuillez réessayer.",
         "generic": "Une erreur est survenue. Veuillez réessayer.",
         "E000-internal-error": "Une erreur est survenue sur le serveur. Veuillez réessayer plus tard.",
         "E001-invalid-token": "Votre session n'est plus valide. Veuillez vous reconnecter.",
