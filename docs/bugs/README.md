@@ -11,9 +11,7 @@ A bug file contains:
 
 ## Open
 
-| Id | Title |
-|----|-------|
-| [TBBUG-017](./TBBUG-017_owner-filter-does-nothing.md) | The "owner only" filter of the dashboard does nothing |
+None.
 
 ## Fixed
 
@@ -35,3 +33,4 @@ A bug file contains:
 | [TBBUG-014](./done/TBBUG-014_update-grid-takes-cells-of-other-grids.md) | Updating a grid can change the cells of another grid |
 | [TBBUG-015](./done/TBBUG-015_avatar-broken-outside-dashboard.md) | The avatar is broken on the play page and in the production build |
 | [TBBUG-016](./done/TBBUG-016_grid-edit-loses-checks.md) | Saving a grid in the editor undoes the checks of the players |
+| [TBBUG-017](./done/TBBUG-017_owner-filter-does-nothing.md) | The "owner only" filter of the dashboard does nothing |
