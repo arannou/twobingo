@@ -2,6 +2,7 @@ package com.twobingo.service;
 
 import com.twobingo.exceptions.AuthException;
 import com.twobingo.exceptions.ErrorCode;
+import com.twobingo.exceptions.ForbiddenException;
 import com.twobingo.model.TokenHasher;
 import com.twobingo.model.User;
 import com.twobingo.repository.ParticipationRepository;
@@ -72,6 +73,15 @@ public class AccessService {
     public Requester resolveHeader(String authorizationHeader) throws AuthException {
         return resolveToken(stripBearer(authorizationHeader))
                 .orElseThrow(() -> new AuthException(ErrorCode.INVALID_TOKEN));
+    }
+
+    /** Resolve the Authorization header of an administration request (TB-16): only the admin account is accepted. */
+    public User resolveAdmin(String authorizationHeader) throws AuthException, ForbiddenException {
+        Requester requester = resolveHeader(authorizationHeader);
+        if (requester.isGuest() || !requester.user().isAdmin()) {
+            throw new ForbiddenException(ErrorCode.ADMIN_ONLY);
+        }
+        return requester.user();
     }
 
     public static String stripBearer(String authorizationHeader) {

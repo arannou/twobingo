@@ -94,6 +94,15 @@ curl $BACKEND_URL/api/twobingo/health
 `TWOBINGO_CORS_ALLOWED_ORIGINS` in `service.yaml` must be the exact address of the site. Change it when you add a domain name.
 Firebase also gives a second address, `https://twobingo.firebaseapp.com`: add it, with a comma, if you use it.
 
+### Admin account (optional)
+
+The admin account (TB-16) gives access to the cleanup page. Create two secrets, `twobingo-admin-username` and
+`twobingo-admin-password`, like the ones of the database, allow the service to read them, and remove the `#` of their lines
+in `service.yaml`.
+
+The old data is deleted automatically, see [deployment.md](./deployment.md#admin-account-and-cleanup). Set up the backups first,
+or set `TWOBINGO_CLEANUP_ENABLED` to `false`.
+
 ## 4. Site
 
 The address of the backend is written in the site when it is built:

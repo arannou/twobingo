@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -92,14 +93,33 @@ public class UserService {
             "baseball", "superman", "trustno1", "welcome1", "letmein1", "admin123", "motdepasse", "motdepasse1",
             "doudou12", "twobingo");
 
-    /** Rules for a new password (TB-19). The passwords of existing accounts are not checked. */
-    private static void checkNewPassword(String username, String password) throws ValidationException {
+    /**
+     * The frontend sends the password in Base64 (stores/user.js): this is the text that is hashed.
+     * The strength rules are for the password typed by the user (TBBUG-018).
+     */
+    private static String typedPassword(String sentPassword) {
+        try {
+            byte[] decoded = Base64.getDecoder().decode(sentPassword);
+            return new String(decoded, StandardCharsets.ISO_8859_1);
+        } catch (IllegalArgumentException e) {
+            return sentPassword;
+        }
+    }
+
+    private static boolean isWeak(String username, String password) {
+        return password.length() < MIN_PASSWORD_LENGTH
+                || COMMON_PASSWORDS.contains(password.toLowerCase(Locale.ROOT))
+                || password.equalsIgnoreCase(username);
+    }
+
+    /**
+     * Rules for a new password (TB-19), as sent by the frontend. The passwords of existing accounts are not checked.
+     */
+    static void checkNewPassword(String username, String password) throws ValidationException {
         if (password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
             throw new ValidationException(ErrorCode.PASSWORD_TOO_LONG);
         }
-        if (password.length() < MIN_PASSWORD_LENGTH
-                || COMMON_PASSWORDS.contains(password.toLowerCase(Locale.ROOT))
-                || password.equalsIgnoreCase(username)) {
+        if (isWeak(username, password) || isWeak(username, typedPassword(password))) {
             throw new ValidationException(ErrorCode.PASSWORD_TOO_WEAK);
         }
     }
@@ -182,18 +202,6 @@ public class UserService {
                 .map(Participation::getGrid)
                 .filter(grid -> grid != null)
                 .collect(Collectors.toList());
-    }
-
-    /** Find all users created more that 2 years ago with no participations */
-    public List<User> getInactiveUsers() {
-        java.time.LocalDateTime twoYearsAgo = java.time.LocalDateTime.now().minusYears(2);
-        List<User> oldUsers = userRepository.findByCreatedAtBefore(twoYearsAgo);
-        List<Participation> theirParticipations = participationRepository.findByUseraccountIn(oldUsers);
-        // if no participations, then they are inactive
-        return oldUsers.stream()
-                .filter(user -> theirParticipations.stream().noneMatch(p -> p.getUser().equals(user)))
-                .collect(Collectors.toList());
-
     }
 
     /**

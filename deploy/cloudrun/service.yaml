@@ -48,3 +48,14 @@ spec:
                 secretKeyRef:
                   name: twobingo-db-password
                   key: latest
+            # admin account (TB-16), optional: create the two secrets first
+            # - name: TWOBINGO_ADMIN_USERNAME
+            #   valueFrom:
+            #     secretKeyRef:
+            #       name: twobingo-admin-username
+            #       key: latest
+            # - name: TWOBINGO_ADMIN_PASSWORD
+            #   valueFrom:
+            #     secretKeyRef:
+            #       name: twobingo-admin-password
+            #       key: latest

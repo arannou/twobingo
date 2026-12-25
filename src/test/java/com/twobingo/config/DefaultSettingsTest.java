@@ -24,6 +24,9 @@ class DefaultSettingsTest {
         assertThat(settings.getProperty("spring.mvc.log-request-details", "false")).isEqualTo("false");
         assertThat(settings.getProperty("server.error.include-stacktrace")).isEqualTo("never");
         assertThat(settings.getProperty("spring.profiles.active")).isNull();
+        // TB-16: no admin account without the variables
+        assertThat(settings.getProperty("twobingo.admin.username")).isEqualTo("${TWOBINGO_ADMIN_USERNAME:}");
+        assertThat(settings.getProperty("twobingo.admin.password")).isEqualTo("${TWOBINGO_ADMIN_PASSWORD:}");
         assertThat(settings.stringPropertyNames().stream().filter(name -> name.startsWith("logging.level."))
                 .map(settings::getProperty)).isNotEmpty().doesNotContain("DEBUG", "TRACE");
     }

@@ -22,10 +22,23 @@ Environment variables already read by the backend:
 | `DB_USERNAME` | `spring.datasource.username` | `postgres` |
 | `DB_PASSWORD` | `spring.datasource.password` | `1234` (local only, always set it outside of local development) |
 | `TWOBINGO_CORS_ALLOWED_ORIGINS` | `twobingo.cors.allowed-origins` | `http://localhost:5173,http://localhost,http://localhost:80` |
+| `TWOBINGO_ADMIN_USERNAME` | `twobingo.admin.username` | none: no admin account |
+| `TWOBINGO_ADMIN_PASSWORD` | `twobingo.admin.password` | none: no admin account |
+| `TWOBINGO_CLEANUP_ENABLED` | `twobingo.cleanup.enabled` | `true` |
 
 `TWOBINGO_CORS_ALLOWED_ORIGINS` is the comma separated list of the frontend origins (scheme, host and port, for
 example `https://twobingo.example.com`). It is used for the REST API and for the Socket.io handshake, see
 [security.md](./security.md#transport--configuration).
+
+### Admin account and cleanup
+
+The admin account (TB-16) needs both variables. The application does not start when the password is weak (same rules as the
+other passwords, 54 characters or less) or when a normal user already has the username. To change the password, change the
+variable and restart. The admin opens `/admin/cleanup` from the user menu.
+
+Every day at 4:00 and at start, at most once per day, the archived grids without activity for 12 months and the accounts
+without activity for 2 years are **deleted permanently**, with all the grids of these accounts.
+`TWOBINGO_CLEANUP_ENABLED=false` turns it off.
 
 ### Profiles
 
@@ -103,6 +116,8 @@ Set in `.env` (see `.env.example`):
 | `POSTGRES_USER` | `twobingo` | Database user. |
 | `FRONTEND_PORT` | `80` | Port of the web site on the host. |
 | `TWOBINGO_CORS_ALLOWED_ORIGINS` | `http://localhost` | Frontend origins allowed to call the API (TB-19). It must match the URL opened in the browser. |
+| `TWOBINGO_ADMIN_USERNAME`, `TWOBINGO_ADMIN_PASSWORD` | empty | Admin account (TB-16). In `.env`, write a password with a `$` between single quotes. |
+| `TWOBINGO_CLEANUP_ENABLED` | `true` | Automatic cleanup of the old data (TB-16). |
 
 `docker-compose.yml` gives the database settings to the backend with the standard Spring Boot variables
 `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD`. Spring Boot reads them

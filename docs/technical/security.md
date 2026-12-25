@@ -12,7 +12,8 @@ agentic coding assistant.
 - Passwords must never be stored in plain text. Use a strong, salted hashing algorithm (e.g. BCrypt).
 - Reject weak passwords at registration (minimum length, no common passwords). `UserService.checkNewPassword`:
   8 characters or more, 72 bytes or less (BCrypt limit), not a very common password, not the username.
-  Passwords of existing accounts still work.
+  Passwords of existing accounts still work. The frontend sends the password in Base64, which is not a protection: only
+  HTTPS protects it. The rules are checked on the decoded password (TBBUG-018).
 - Session/token handling must avoid leaking identifiers in URLs or logs.
 - Login limit (TB-24, `AttemptLimitService`): after 5 failed logins for the same username from the same IP address,
   this pair gets 429 `E037-too-many-login-attempts` for 15 minutes, also with the right password. Other addresses can
@@ -47,8 +48,9 @@ agentic coding assistant.
 - Kick and ban (TB-22) are creator-only. A banned player can never join the grid again (403
   `E018-player-removed`). The ban is linked to the account or to the guest token: an anonymous player can get a new
   guest token by clearing the browser storage (see [participation.md](./participation.md#banned-players)).
-- Administrative features (see `TB-16_auto-cleanup-admin.md`) must be restricted to an admin role, not
-  merely hidden from the UI.
+- Administrative features (TB-16) are restricted to the admin account, not merely hidden from the UI: each endpoint of
+  `AdminController` starts with `AccessService.resolveAdmin` (403 `E041-admin-only`). The admin account only comes from
+  `TWOBINGO_ADMIN_USERNAME` and `TWOBINGO_ADMIN_PASSWORD` (`AdminAccountService`); no endpoint can create one.
 
 ## Input validation & injection prevention
 

@@ -21,6 +21,7 @@
 * TB-11_accessibility.md : labels, keyboard, focus, colour contrast (WCAG 2.1 AA)
 * TB-20_cell-order-mode.md : cells in a fixed order, or in a random order for each player
 * TB-17_about-legal-contact.md : about, legal notice and contact pages (placeholders to replace before going online)
+* TB-16_auto-cleanup-admin.md : automatic cleanup of the old data, and its admin page
 
 ## In progress
 
@@ -42,7 +43,6 @@
 * TB-10_handle-unregistered-users.md : handle un-registred users
 ### Priority low
 * TB-13_add-tests.md : add tests
-* TB-16_auto-cleanup-admin.md : add auto-clean up and management interface (ready)
 * TB-25_production-settings-and-dependencies.md : safe default settings, scan of the Java dependencies (vue-i18n 11 is done)
 
 ## Future Enhancements (AI generated, not priorized)

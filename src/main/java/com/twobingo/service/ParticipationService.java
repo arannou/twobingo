@@ -25,6 +25,7 @@ import com.twobingo.repository.GridRepository;
 import com.twobingo.repository.ParticipationRepository;
 import com.twobingo.service.AttemptLimitService.Action;
 
+import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -85,6 +86,7 @@ public class ParticipationService {
             participation.setColor(nextColor(participation.getGrid()));
         }
         Participation saved = participationRepository.save(participation);
+        gridRepository.updateLastActivityAt(participation.getGrid().getId(), LocalDateTime.now());
         gridSyncService.notifyGridUpdated(participation.getGrid().getId());
         return saved;
     }
@@ -274,6 +276,7 @@ public class ParticipationService {
         Grid grid = participation.getGrid();
         participation.setStatus(statusForJoinMode(grid));
         Participation saved = participationRepository.save(participation);
+        gridRepository.updateLastActivityAt(grid.getId(), LocalDateTime.now());
         logger.info("Kicked participation {} joins grid {} again with status {}",
                 saved.getId(), grid.getId(), saved.getStatus());
         gridSyncService.notifyGridUpdated(grid.getId());
@@ -348,6 +351,7 @@ public class ParticipationService {
         Participation participation = getPendingForCreator(gridId, participationId, user);
         participation.setStatus(ParticipationStatus.APPROVED);
         Participation saved = participationRepository.save(participation);
+        gridRepository.updateLastActivityAt(gridId, LocalDateTime.now());
         gridSyncService.notifyGridUpdated(gridId);
         return saved;
     }

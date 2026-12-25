@@ -24,6 +24,8 @@ Tests use the same changelog on H2.
   work. Adds `connection_token_used_at`. An older version of the application cannot run on the database after this:
   make a backup before the update.
 - `009-*`: `grid.cell_order` (TB-20). The existing grids get `FIXED`.
+- `010-*`: `useraccount.is_admin`, `grid.last_activity_at` and the table `cleanup_run` (TB-16). The last activity of the
+  existing grids is the date of the migration.
 
 ## Tables
 
@@ -41,6 +43,8 @@ Tests use the same changelog on H2.
 - `cellOrder` — `FIXED` | `RANDOM`, order of the cells for the players (TB-20, see
   [participation.md](./participation.md#order-of-the-cells)). The random order itself is not stored.
 - `shareURL` — random UUID used for invitations
+- `lastActivityAt` — last checked cell, new player, archive or restore (TB-16). Only
+  `GridRepository.updateLastActivityAt` changes it
 ### User
 - `id` — primary key
 - `username` — user name
@@ -48,9 +52,11 @@ Tests use the same changelog on H2.
 - `password` — BCrypt hash of the password, never the plain text (TB-14)
 - `createdAt` — creation timestamp
 - `lastLoginAt` — date of the last successful login, `null` if the user never logged in (TB-15). Registration
-  does not set it. It will help to find inactive accounts (TB-16)
+  does not set it. Used to find inactive accounts (TB-16)
 - `connectionTokenHash` — SHA-256 hash of the session token, `null` when logged out (TB-24)
-- `connectionTokenUsedAt` — last use of the token: it expires 30 days later (TB-24)
+- `connectionTokenUsedAt` — last use of the token: it expires 30 days later (TB-24). Kept after a logout, as the last
+  activity of the account (TB-16)
+- `isAdmin` — the admin account, only set by `AdminAccountService` (TB-16)
 ### Cell
 - `id` — primary key
 - `grid_id` — reference to the grid
@@ -72,3 +78,9 @@ Tests use the same changelog on H2.
   `is_approved` column is dropped by changeset `004-drop-participation-is-approved`)
 - `guestTokenHash` — SHA-256 hash of the secret of the browser of an anonymous player (TB-24), null for registered users (TB-10)
 - `createdAt` — creation timestamp
+### CleanupRun
+One row per run of the cleanup (TB-16).
+- `id` — primary key
+- `runAt` — date of the run
+- `isAutomatic` — `true` for the daily job, `false` when the admin started it
+- `deletedGrids`, `deletedAccounts`, `failures` — result of the run

@@ -64,7 +64,9 @@ public enum ErrorCode {
             "Too many attempts to join this grid, please try again in 15 minutes"),
     // TB-20: the order of the cells never changes during a game
     CELL_ORDER_LOCKED("E040-cell-order-locked", HttpStatus.CONFLICT,
-            "The game has started: the order of the cells cannot change");
+            "The game has started: the order of the cells cannot change"),
+    // TB-16: cleanup page
+    ADMIN_ONLY("E041-admin-only", HttpStatus.FORBIDDEN, "Only the administrator can do this action");
 
     private final String code;
     private final HttpStatus status;

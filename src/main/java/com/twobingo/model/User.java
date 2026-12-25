@@ -32,13 +32,20 @@ public class User {
     @Column(name = "connection_token_hash")
     private String connectionTokenHash;
 
-    /** Date of the last use of the connection token: it expires after 30 days without use (TB-24). */
+    /**
+     * Date of the last use of the connection token: it expires after 30 days without use (TB-24).
+     * It is kept after a logout, to know the last activity of the account (TB-16).
+     */
     @Column(name = "connection_token_used_at")
     private LocalDateTime connectionTokenUsedAt;
 
     // date of the last successful login (TB-15), null if the user never logged in
     @Column(name = "last_login_at")
     private LocalDateTime lastLoginAt;
+
+    /** The admin account of TWOBINGO_ADMIN_USERNAME (TB-16). Only AdminAccountService sets it. */
+    @Column(name = "is_admin", nullable = false)
+    private boolean admin;
 
     @OneToMany(mappedBy = "useraccount", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Participation> participations;
@@ -105,11 +112,11 @@ public class User {
         return connectionToken;
     }
 
-    /** Set a new token and its hash; null closes the session. */
+    /** Set a new token and its hash; null closes the session. Both are an activity of the user (TB-16). */
     public void setConnectionToken(String connectionToken) {
         this.connectionToken = connectionToken;
         this.connectionTokenHash = TokenHasher.hash(connectionToken);
-        this.connectionTokenUsedAt = connectionToken == null ? null : LocalDateTime.now();
+        this.connectionTokenUsedAt = LocalDateTime.now();
     }
 
     public String getConnectionTokenHash() {
@@ -130,6 +137,14 @@ public class User {
 
     public void setLastLoginAt(LocalDateTime lastLoginAt) {
         this.lastLoginAt = lastLoginAt;
+    }
+
+    public boolean isAdmin() {
+        return admin;
+    }
+
+    public void setAdmin(boolean admin) {
+        this.admin = admin;
     }
 
     @PrePersist

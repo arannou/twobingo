@@ -271,7 +271,8 @@ class UserServiceTest {
         userService.logout("token-1");
 
         assertThat(user.getConnectionTokenHash()).isNull();
-        assertThat(user.getConnectionTokenUsedAt()).isNull();
+        // TB-16: the date stays, it is the last activity of the account
+        assertThat(user.getConnectionTokenUsedAt()).isNotNull();
         verify(userRepository).save(user);
     }
 
@@ -312,6 +313,20 @@ class UserServiceTest {
                             e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PASSWORD_TOO_WEAK));
         }
         verify(userRepository, never()).save(any(User.class));
+    }
+
+    /** TBBUG-018: the frontend sends the password in Base64, the rules are for the password typed by the user. */
+    @Test
+    void createUser_withWeakPasswordSentInBase64_isRejected() {
+        for (String weak : List.of("secret", "password", "Password123", "long-username")) {
+            User user = new User();
+            user.setUsername("long-username");
+            user.setPassword(java.util.Base64.getEncoder().encodeToString(weak.getBytes()));
+            assertThatThrownBy(() -> userService.createUser(user))
+                    .isInstanceOf(ValidationException.class)
+                    .extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_TOO_WEAK);
+        }
+        verify(userRepository, never()).save(any());
     }
 
     @Test

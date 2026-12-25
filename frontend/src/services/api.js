@@ -218,6 +218,19 @@ export const twobingoApi = {
     async rejectParticipation(gridId, participationId) {
         return authFetch(`/grids/${gridId}/participations/${participationId}`, 'DELETE', undefined,
             'Failed to reject participant');
+    },
+
+
+    /* -------------- ADMIN (TB-16) --------------*/
+
+    // admin-only: cleanup rules, grids and accounts that a cleanup would delete now, and the last run
+    async getCleanupStatus() {
+        return authFetch('/admin/cleanup', 'GET', undefined, 'Failed to fetch the cleanup');
+    },
+
+    // admin-only: run the cleanup now; returns the run (date, number of deleted grids and accounts, failures)
+    async runCleanup() {
+        return authFetch('/admin/cleanup', 'POST', undefined, 'Failed to run the cleanup');
     }
 
 };

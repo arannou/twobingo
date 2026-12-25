@@ -33,6 +33,10 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the .env file}
       # frontend origins allowed by CORS (TB-19)
       TWOBINGO_CORS_ALLOWED_ORIGINS: ${TWOBINGO_CORS_ALLOWED_ORIGINS:-http://localhost}
+      # admin account and automatic cleanup (TB-16)
+      TWOBINGO_ADMIN_USERNAME: ${TWOBINGO_ADMIN_USERNAME:-}
+      TWOBINGO_ADMIN_PASSWORD: ${TWOBINGO_ADMIN_PASSWORD:-}
+      TWOBINGO_CLEANUP_ENABLED: ${TWOBINGO_CLEANUP_ENABLED:-true}
       # behind nginx: the address of the client comes from X-Forwarded-For, trusted only from the frontend container
       # (TB-24, see "Reverse proxy" in docs/technical/deployment.md)
       SERVER_FORWARD_HEADERS_STRATEGY: native
