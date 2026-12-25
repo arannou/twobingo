@@ -43,7 +43,7 @@ Tests use the same changelog on H2.
 - `cellOrder` — `FIXED` | `RANDOM`, order of the cells for the players (TB-20, see
   [participation.md](./participation.md#order-of-the-cells)). The random order itself is not stored.
 - `shareURL` — random UUID used for invitations
-- `lastActivityAt` — last checked cell, new player, archive or restore (TB-16). Only
+- `lastActivityAt` — creation, last checked cell or new player (TB-16). Archiving does not change it. Only
   `GridRepository.updateLastActivityAt` changes it
 ### User
 - `id` — primary key

@@ -37,7 +37,7 @@ public class Grid {
     private LocalDateTime createdAt;
 
     /**
-     * Last checked cell, new player or archiving (TB-16). Not updatable here: only
+     * Creation, last checked cell or new player (TB-16). Not updatable here: only
      * GridRepository.updateLastActivityAt changes it, so saving an older copy of the grid cannot restore an old date.
      */
     @Column(name = "last_activity_at", updatable = false)

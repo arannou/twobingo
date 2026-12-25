@@ -74,7 +74,7 @@ start, at most once per day.
 |------|-------|
 | Rules and deletions | `CleanupService`. One transaction per grid or account; the rule is checked again, with a lock, just before the deletion |
 | Every day at 4:00 (time of the server), and at start | `CleanupScheduler`. One automatic run per day, saved in the table `cleanup_run` |
-| Last activity of a grid | `grid.last_activity_at`: creation, checked cell, player who joins or is approved, archive or restore |
+| Last activity of a grid | `grid.last_activity_at`: creation, checked cell, player who joins or is approved. Not the archiving (decision 2026-12-25) |
 | Admin account | `AdminAccountService`, before the application accepts requests |
 | API | `GET` and `POST /api/twobingo/admin/cleanup`, 403 `E041-admin-only` |
 | Page | `/admin/cleanup`, linked in the user menu of the admin |

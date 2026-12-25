@@ -277,7 +277,7 @@ class CleanupApiTest {
     // --- last activity ---
 
     @Test
-    void checkJoinAndArchive_areAnActivityOfTheGrid() throws Exception {
+    void checkAndJoin_areAnActivityOfTheGrid() throws Exception {
         long creator = account(NOW, null, null);
         String token = openSession(creator);
         long gridId = grid(creator, false, OLD_GRID);
@@ -287,13 +287,30 @@ class CleanupApiTest {
 
         List<MockHttpServletRequestBuilder> requests = List.of(
                 json(put(API + "/cells/" + cellId), "{\"checked\":true}").header("Authorization", token),
-                json(post(API + "/join/" + shareUrl), "{\"pseudo\":\"Zoe\"}"),
-                json(put(API + "/grids/" + gridId + "/archive"), "{\"archived\":true}").header("Authorization", token));
+                json(post(API + "/join/" + shareUrl), "{\"pseudo\":\"Zoe\"}"));
         for (MockHttpServletRequestBuilder request : requests) {
             jdbc.update("UPDATE grid SET last_activity_at = ? WHERE id = ?", OLD_GRID, gridId);
             mockMvc.perform(request).andExpect(status().is2xxSuccessful());
             assertThat(lastActivity(gridId)).isAfter(NOW.minusMinutes(5));
         }
+    }
+
+    /** Decision 2026-12-25: archiving does not start the 12 months again. */
+    @Test
+    void archive_isNotAnActivity_soAnOldGridIsDeletedByTheNextCleanup() throws Exception {
+        long creator = account(NOW, null, null);
+        String token = openSession(creator);
+        long gridId = grid(creator, false, OLD_GRID);
+        LocalDateTime before = lastActivity(gridId);
+
+        for (boolean archived : new boolean[] { true, false, true }) {
+            mockMvc.perform(json(put(API + "/grids/" + gridId + "/archive"), "{\"archived\":" + archived + "}")
+                    .header("Authorization", token)).andExpect(status().isOk());
+            assertThat(lastActivity(gridId)).isEqualTo(before);
+        }
+        runCleanup();
+
+        assertThat(count("grid", "id", gridId)).isZero();
     }
 
     /** A user with a long session does not log in for years: the logout must not make the account look old. */

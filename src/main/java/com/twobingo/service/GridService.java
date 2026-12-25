@@ -235,14 +235,13 @@ public class GridService {
 
     /**
      * Archive or unarchive a grid. Only the grid creator is allowed to do it.
-     * Cells and participations are kept untouched.
+     * Cells and participations are kept untouched. This is not an activity of the grid (decision 2026-12-25): a grid
+     * not played for 12 months is deleted by the next cleanup after it is archived (TB-16).
      */
     public Grid setArchived(@NonNull Long gridId, User user, boolean archived)
             throws ForbiddenException, NotFoundException {
         Grid grid = getGridForCreator(gridId, user);
         grid.setIsArchived(archived);
-        // TB-16: the 12 months before the deletion of an archived grid start at the earliest when it is archived
-        gridRepository.updateLastActivityAt(gridId, LocalDateTime.now());
         Grid saved = gridRepository.save(grid);
         gridSyncService.notifyGridUpdated(gridId);
         return saved;
