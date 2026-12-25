@@ -72,6 +72,7 @@ onMounted(() => {
                 <!-- these pages do not exist yet -->
                 <button type="button" class="dropdown-item" disabled>{{ t('userThumbnail.profile') }}</button>
                 <button type="button" class="dropdown-item" disabled>{{ t('userThumbnail.settings') }}</button>
+                <RouterLink v-if="store.currentUser.admin" to="/admin/cleanup" class="dropdown-item">{{ t('userThumbnail.cleanup') }}</RouterLink>
                 <button type="button" class="dropdown-item" @click="logout()">{{ t('userThumbnail.logout') }}</button>
             </template>
         </div>

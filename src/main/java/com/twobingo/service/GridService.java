@@ -21,6 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -234,7 +235,8 @@ public class GridService {
 
     /**
      * Archive or unarchive a grid. Only the grid creator is allowed to do it.
-     * Cells and participations are kept untouched.
+     * Cells and participations are kept untouched. This is not an activity of the grid (decision 2026-12-25): a grid
+     * not played for 12 months is deleted by the next cleanup after it is archived (TB-16).
      */
     public Grid setArchived(@NonNull Long gridId, User user, boolean archived)
             throws ForbiddenException, NotFoundException {
@@ -318,6 +320,7 @@ public class GridService {
         }
         boolean wasChecked = Boolean.TRUE.equals(cell.getIsChecked());
         cell.setIsChecked(Boolean.TRUE.equals(checked));
+        gridRepository.updateLastActivityAt(grid.getId(), LocalDateTime.now());
         Cell saved = cellRepository.save(cell);
         gridSyncService.notifyCellChanged(saved);
         // only the check that completes the grid sends the event, not a second check of the same cell

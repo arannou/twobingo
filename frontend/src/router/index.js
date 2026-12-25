@@ -7,6 +7,7 @@ import Login from '../components/UserComponents/Login.vue'
 import AboutPage from '../components/StaticPages/AboutPage.vue'
 import LegalPage from '../components/StaticPages/LegalPage.vue'
 import ContactPage from '../components/StaticPages/ContactPage.vue'
+import CleanupPage from '../components/AdminComponents/CleanupPage.vue'
 
 const routes = [
     {
@@ -63,6 +64,11 @@ const routes = [
         path: '/contact',
         name: 'Contact',
         component: ContactPage,
+    },
+    {
+        path: '/admin/cleanup',
+        name: 'AdminCleanup',
+        component: CleanupPage,
     },
 ]
 

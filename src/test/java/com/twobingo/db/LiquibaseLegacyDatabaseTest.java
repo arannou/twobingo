@@ -98,6 +98,15 @@ class LiquibaseLegacyDatabaseTest {
                 assertThat(rows.getString(1)).isEqualTo("FIXED");
             }
 
+            // TB-16: the 12 months of the old grids start at the migration, and no old account is an admin
+            try (Statement sql = check.createStatement();
+                    ResultSet rows = sql.executeQuery("SELECT last_activity_at, (SELECT COUNT(*) FROM useraccount"
+                            + " WHERE is_admin) FROM grid")) {
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getTimestamp(1)).isNotNull();
+                assertThat(rows.getInt(2)).isZero();
+            }
+
             try (ResultSet columns = check.getMetaData().getColumns(null, null, "PARTICIPATION", "IS_APPROVED")) {
                 assertThat(columns.next()).as("is_approved column is dropped").isFalse();
             }

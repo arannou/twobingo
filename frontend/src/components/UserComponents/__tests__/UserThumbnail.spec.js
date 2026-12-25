@@ -59,6 +59,18 @@ describe('UserThumbnail menu (TB-11)', () => {
       .toEqual(['userThumbnail.profile', 'userThumbnail.settings'])
   })
 
+  it('links to the cleanup page for the admin (TB-16)', () => {
+    const { wrapper } = mountThumbnail({ username: 'root', admin: true })
+
+    expect(wrapper.findAllComponents(RouterLinkStub).map((link) => link.props('to'))).toEqual(['/admin/cleanup'])
+  })
+
+  it.each([{ username: 'ann', admin: false }, { username: 'ann' }, {}])('has no cleanup link for %o (TB-16)', (user) => {
+    const { wrapper } = mountThumbnail(user)
+
+    expect(wrapper.text()).not.toContain('userThumbnail.cleanup')
+  })
+
   it('logs out and goes home', async () => {
     const { wrapper, toggle } = mountThumbnail({ username: 'ann' })
     useUserStore().logout.mockResolvedValue()

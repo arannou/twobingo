@@ -23,8 +23,6 @@ public interface ParticipationRepository extends JpaRepository<Participation, Lo
 
     List<Participation> findByUseraccount(User user);
 
-    List<Participation> findByUseraccountIn(List<User> oldUsers);
-
     // anonymous players (TB-10)
 
     boolean existsByGuestTokenHash(String guestTokenHash);

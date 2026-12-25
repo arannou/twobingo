@@ -1,0 +1,22 @@
+# 25 dec 2026
+
+## Done
+
+| Item | Result |
+|------|--------|
+| TB-16 cleanup and admin page | Old archived grids and inactive accounts are deleted every day. The admin account sees them on `/admin/cleanup` and can run the cleanup. In review. See [TB-16](../features/review/TB-16_auto-cleanup-admin.md). |
+| TBBUG-018 | The rules of weak passwords work on the password typed by the user. See [TBBUG-018](../../bugs/done/TBBUG-018_weak-password-check-on-base64.md). |
+
+## Decisions
+
+1. **TB-16: is archiving an activity of the grid?** Answer: no, archiving a grid does not reset its inactivity counter.
+
+   **Applied:** only a checked cell and a new player count, as in the specification. A grid not played for 12 months is
+   deleted by the next cleanup after it is archived.
+2. **TB-16: existing grids.** Their last activity is not known: their 12 months start at the update of the database.
+   Answer: yes.
+3. **TB-16: warning.** Nobody is warned before a deletion, only the legal notice says it. Is it enough? Answer: yes.
+
+## Decisions needed
+
+Still open from [2026-12-24](./decisions-2026-12-24.md): the legal text and the placeholders of TB-17.

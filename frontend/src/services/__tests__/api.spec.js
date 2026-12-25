@@ -232,3 +232,37 @@ describe('twobingoApi.banParticipation (TB-22)', () => {
     })
   })
 })
+
+describe('twobingoApi and the cleanup of the admin (TB-16)', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    localStorage.setItem('connectionToken', 'admin-1')
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it.each([
+    ['getCleanupStatus', 'GET'],
+    ['runCleanup', 'POST'],
+  ])('%s sends the account token without a body', async (method, httpMethod) => {
+    mockResponse(200, JSON.stringify({ failures: 0 }))
+
+    expect(await twobingoApi[method]()).toEqual({ failures: 0 })
+
+    const [url, options] = fetch.mock.calls[0]
+    expect(url).toMatch(/\/admin\/cleanup$/)
+    expect(options).toMatchObject({ method: httpMethod, headers: { Authorization: 'Bearer admin-1' } })
+    expect(options.body).toBeUndefined()
+  })
+
+  it.each(['getCleanupStatus', 'runCleanup'])('%s translates the refusal for a normal user', async (method) => {
+    mockResponse(403, JSON.stringify({ code: 'E041-admin-only', message: 'backend text' }))
+
+    await expect(twobingoApi[method]()).rejects.toMatchObject({
+      code: 'E041-admin-only', status: 403, message: 'Only the administrator can do this.',
+    })
+    expect(localStorage.getItem('connectionToken')).toBe('admin-1')
+  })
+})

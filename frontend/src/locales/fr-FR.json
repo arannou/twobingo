@@ -19,7 +19,8 @@
         "profile": "Profil",
         "settings": "Paramètres",
         "logout": "Déconnexion",
-        "menu": "Menu utilisateur"
+        "menu": "Menu utilisateur",
+        "cleanup": "Nettoyage"
     },
     "login": {
         "noAccount": "Pas de compte ? S'inscrire ici",
@@ -60,6 +61,47 @@
     "answer": {
         "yes": "Oui",
         "no": "Non"
+    },
+    "cleanup": {
+        "title": "Nettoyage des anciennes données",
+        "adminOnly": "Cette page est réservée à l'administrateur.",
+        "loading": "Chargement...",
+        "refresh": "Actualiser",
+        "run": "Lancer maintenant",
+        "rules": {
+            "title": "Règles",
+            "grids": "Une grille archivée est supprimée après {months} mois sans activité.",
+            "accounts": "Un compte est supprimé après {years} ans sans activité, avec toutes les grilles qu'il a créées.",
+            "automaticOn": "Le nettoyage automatique est activé.",
+            "automaticOff": "Le nettoyage automatique est désactivé. Vous pouvez quand même lancer le nettoyage depuis cette page."
+        },
+        "lastRun": {
+            "title": "Dernier nettoyage",
+            "never": "Le nettoyage n'a jamais été lancé.",
+            "automatic": "{date}, automatique",
+            "manual": "{date}, lancé par l'administrateur"
+        },
+        "deleted": "Grilles supprimées : {grids}. Comptes supprimés : {accounts}.",
+        "failures": "Suppressions échouées : {count}. Consultez le journal du serveur.",
+        "finished": "Le nettoyage est terminé.",
+        "candidates": {
+            "title": "Données à supprimer",
+            "grids": "Grilles archivées à supprimer",
+            "noGrids": "Aucune grille archivée à supprimer.",
+            "accounts": "Comptes à supprimer",
+            "noAccounts": "Aucun compte à supprimer.",
+            "gridName": "Grille",
+            "creator": "Créateur",
+            "noCreator": "Inconnu",
+            "username": "Nom d'utilisateur",
+            "gridCount": "Grilles créées",
+            "lastActivity": "Dernière activité"
+        },
+        "confirm": {
+            "text": "Supprimer maintenant les anciennes grilles et les anciens comptes ? La suppression est définitive. Toutes les grilles créées par les comptes supprimés sont aussi supprimées, même si d'autres joueurs les utilisent.",
+            "yes": "Supprimer définitivement",
+            "no": "Annuler"
+        }
     },
     "staticPages": {
         "footer": {
@@ -109,7 +151,7 @@
                 },
                 "games": {
                     "title": "Vos parties",
-                    "text": "Le serveur enregistre les grilles que vous créez : leurs textes, leurs réglages et les cases cochées. Pour chaque grille que vous rejoignez, avec ou sans compte, il enregistre votre pseudo, votre couleur, le statut de votre demande et sa date. Si vous jouez sans compte, il enregistre aussi une empreinte du jeton qui reconnaît votre navigateur. Ce jeton n'a pas de date de fin."
+                    "text": "Le serveur enregistre les grilles que vous créez : leurs textes, leurs réglages, les cases cochées et la date de la dernière activité. Pour chaque grille que vous rejoignez, avec ou sans compte, il enregistre votre pseudo, votre couleur, le statut de votre demande et sa date. Si vous jouez sans compte, il enregistre aussi une empreinte du jeton qui reconnaît votre navigateur. Ce jeton n'a pas de date de fin."
                 },
                 "visibility": {
                     "title": "Ce que voient les autres joueurs",
@@ -125,7 +167,7 @@
                 },
                 "deletion": {
                     "title": "Suppression",
-                    "text": "Le créateur d'une grille peut la supprimer : ses cases et sa liste de joueurs sont supprimées avec elle. Vous ne pouvez pas supprimer votre compte depuis le site, et les anciens comptes ne sont pas supprimés automatiquement."
+                    "text": "Le créateur d'une grille peut la supprimer : ses cases et sa liste de joueurs sont supprimées avec elle. Une grille archivée est supprimée automatiquement après 12 mois sans activité. Un compte qui n'est pas utilisé pendant 2 ans est supprimé automatiquement, avec toutes les grilles qu'il a créées et ses participations aux autres grilles. L'éditeur peut désactiver ce nettoyage automatique. Vous ne pouvez pas supprimer votre compte depuis le site."
                 }
             }
         },
@@ -199,7 +241,7 @@
         "archivedReadonly": "Cette grille est archivée et en lecture seule.",
         "completed": "Grille terminée ! Toutes les cases sont cochées : vous avez gagné ensemble.",
         "emptyCells": "Cette grille a des cases vides. On ne peut pas y jouer tant que le créateur n'a pas rempli toutes les cases.",
-        "gridDeleted": "La grille « {name} » a été supprimée par son créateur.",
+        "gridDeleted": "La grille « {name} » a été supprimée.",
         "notAllowed": "Vous ne pouvez pas ouvrir cette grille : votre demande est en attente, ou vous en avez été retiré ou banni.",
         "creator": "créateur",
         "kickConfirm": "Retirer {pseudo} de cette grille ? Ce joueur perdra tout de suite l'accès à la grille.",
@@ -264,7 +306,8 @@
         "E037-too-many-login-attempts": "Trop de connexions échouées. Veuillez réessayer dans 15 minutes.",
         "E038-too-many-register-attempts": "Trop de créations de compte. Veuillez réessayer dans 15 minutes.",
         "E039-too-many-join-attempts": "Trop de tentatives pour rejoindre cette grille. Veuillez réessayer dans 15 minutes.",
-        "E040-cell-order-locked": "La partie a commencé. L'ordre des cases ne peut plus changer."
+        "E040-cell-order-locked": "La partie a commencé. L'ordre des cases ne peut plus changer.",
+        "E041-admin-only": "Seul l'administrateur peut faire cela."
     },
     "cell": {
         "label": "Case {position}",

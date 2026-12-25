@@ -345,7 +345,8 @@ public class TwobingoController {
         Map<String, Object> response = Map.of(
                 "username", user.getUsername(),
                 "avatarImagePath", user.getAvatarImagePath(),
-                "connectionToken", user.getConnectionToken());
+                "connectionToken", user.getConnectionToken(),
+                "admin", user.isAdmin());
         return ResponseEntity.ok(response);
     }
 
@@ -367,7 +368,8 @@ public class TwobingoController {
         User user = getValidUserFromToken(token);
         Map<String, Object> response = Map.of(
                 "username", user.getUsername(),
-                "avatarImagePath", user.getAvatarImagePath());
+                "avatarImagePath", user.getAvatarImagePath(),
+                "admin", user.isAdmin());
         return ResponseEntity.ok(response);
     }
 

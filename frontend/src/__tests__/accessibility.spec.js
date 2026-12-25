@@ -33,14 +33,24 @@ const participations = {
   pending: [{ id: 3, pseudo: 'Carl', color: '#81c784', status: 'PENDING', creator: false }],
 }
 
-const openPage = async (path, { username = 'ann', gridState = {}, toasts = [], locale = 'en-US' } = {}) => {
+const cleanupRun = { runAt: '2026-12-24T03:00:00', automatic: true, deletedGrids: 1, deletedAccounts: 0, failures: 1 }
+
+const cleanup = {
+  automatic: true, archivedGridMonths: 12, inactiveAccountYears: 2,
+  grids: [{ id: 1, name: 'Old grid', lastActivityAt: '2025-01-02T03:04:05' }],
+  accounts: [{ id: 2, username: 'bob', lastActivityAt: '2024-01-02T03:04:05', gridCount: 3 }],
+  lastRun: cleanupRun,
+}
+
+const openPage = async (path, { username = 'ann', admin = false, gridState = {}, adminState = {}, toasts = [], locale = 'en-US' } = {}) => {
   await router.push(path)
   const i18n = createI18n({ legacy: false, locale, messages: { 'en-US': enUS, 'fr-FR': frFR } })
   const pinia = createTestingPinia({
     createSpy: vi.fn,
     initialState: {
-      user: { currentUser: username ? { username, avatarImagePath: 'mint.svg' } : {} },
+      user: { currentUser: username ? { username, admin, avatarImagePath: 'mint.svg' } : {} },
       grid: { participations, ...gridState },
+      admin: adminState,
       toast: { toasts },
     },
   })
@@ -88,11 +98,22 @@ describe('Accessibility audit (TB-11)', () => {
     ['about', '/about', { username: null }, '.static-page li'],
     ['legal notice', '/legal', { username: null }, '.static-page h4'],
     ['contact', '/contact', { username: null }, '.static-page p'],
+    ['cleanup', '/admin/cleanup', { admin: true, adminState: { status: cleanup, lastResult: cleanupRun, error: 'Failed' } }, 'table'],
+    ['cleanup, nothing to delete', '/admin/cleanup', { admin: true, adminState: { status: { ...cleanup, grids: [], accounts: [] } } }, '.no-candidates'],
+    ['cleanup, not the admin', '/admin/cleanup', {}, '.admin-only'],
     ['play in French', '/play/1', { locale: 'fr-FR', gridState: { selectedGrid: grid() } }, '.check-input'],
   ])('finds no problem: %s', async (_, path, options, expected) => {
     const wrapper = await openPage(path, options)
     // the page is really displayed: an empty page has no problem
     expect(wrapper.find(expected).exists()).toBe(true)
+
+    expect(await audit(wrapper)).toEqual([])
+  })
+
+  it('finds no problem: cleanup confirmation', async () => {
+    const wrapper = await openPage('/admin/cleanup', { admin: true, adminState: { status: cleanup } })
+    await wrapper.find('.run-button').trigger('click')
+    expect(wrapper.find('.cleanup-confirmation').exists()).toBe(true)
 
     expect(await audit(wrapper)).toEqual([])
   })

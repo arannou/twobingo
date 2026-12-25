@@ -36,6 +36,13 @@ public class Grid {
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
+    /**
+     * Creation, last checked cell or new player (TB-16). Not updatable here: only
+     * GridRepository.updateLastActivityAt changes it, so saving an older copy of the grid cannot restore an old date.
+     */
+    @Column(name = "last_activity_at", updatable = false)
+    private LocalDateTime lastActivityAt;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "join_mode", length = 20)
     private JoinMode joinMode = JoinMode.OPEN;
@@ -152,6 +159,14 @@ public class Grid {
         this.createdAt = createdAt;
     }
 
+    public LocalDateTime getLastActivityAt() {
+        return lastActivityAt;
+    }
+
+    public void setLastActivityAt(LocalDateTime lastActivityAt) {
+        this.lastActivityAt = lastActivityAt;
+    }
+
     public JoinMode getJoinMode() {
         return joinMode;
     }
@@ -208,6 +223,7 @@ public class Grid {
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
+        lastActivityAt = createdAt;
         if (shareURL == null) {
             shareURL = UUID.randomUUID().toString();
         }

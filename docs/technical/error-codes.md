@@ -77,6 +77,7 @@ All errors of the REST API have the same JSON body:
 | `E038-too-many-register-attempts` | 429 | Register after 10 attempts from the same IP address. It ends 15 minutes after the last accepted attempt (TB-24). |
 | `E039-too-many-join-attempts` | 429 | Join the same grid after 3 attempts of the same player. It ends 15 minutes after the last accepted attempt (TB-24). |
 | `E040-cell-order-locked` | 409 | Change the cell order of a grid, or the size of a random grid, when at least one cell is checked (TB-20). |
+| `E041-admin-only` | 403 | A user or a guest calls an administration endpoint (TB-16). |
 
 The Socket.io connection is not concerned: a refused socket still receives `connect_error` with the message
 `Unauthorized` (see `NOTIFICATIONCENTER.md`).

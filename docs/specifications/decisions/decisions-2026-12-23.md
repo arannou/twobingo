@@ -41,7 +41,7 @@
 4. **TB-16: admin account.** Answer: its username and password are environment variables; the tests can use
    `admin` / `admin`.
 
-   **Applied:** written in [TB-16](../features/ready/TB-16_auto-cleanup-admin.md). Not implemented yet.
+   **Applied:** written in [TB-16](../features/review/TB-16_auto-cleanup-admin.md). Implemented on 2026-12-25.
 5. **TB-16: cleanup rules.** Answer: accounts are deleted after 2 years of inactivity, archived grids after 12 months. It
    is automatic by default, with an environment variable to change it.
 

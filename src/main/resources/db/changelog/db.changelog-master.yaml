@@ -324,3 +324,40 @@ databaseChangeLog:
             tableName: grid
             columns:
               - column: { name: cell_order, type: VARCHAR(20), defaultValue: FIXED, constraints: { nullable: false } }
+
+  # ---------------------------------------------------------------------------
+  # 010 - TB-16: cleanup of the old data. The last activity of the existing grids is not known: their 12 months start now.
+  # ---------------------------------------------------------------------------
+  - changeSet:
+      id: 010-useraccount-is-admin
+      author: twobingo
+      changes:
+        - addColumn:
+            tableName: useraccount
+            columns:
+              - column: { name: is_admin, type: BOOLEAN, defaultValueBoolean: false, constraints: { nullable: false } }
+
+  - changeSet:
+      id: 010-grid-last-activity-at
+      author: twobingo
+      changes:
+        - addColumn:
+            tableName: grid
+            columns:
+              - column: { name: last_activity_at, type: TIMESTAMP }
+        - sql:
+            sql: UPDATE grid SET last_activity_at = CURRENT_TIMESTAMP
+
+  - changeSet:
+      id: 010-cleanup-run
+      author: twobingo
+      changes:
+        - createTable:
+            tableName: cleanup_run
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, nullable: false } }
+              - column: { name: run_at, type: TIMESTAMP, constraints: { nullable: false } }
+              - column: { name: is_automatic, type: BOOLEAN, constraints: { nullable: false } }
+              - column: { name: deleted_grids, type: INT, constraints: { nullable: false } }
+              - column: { name: deleted_accounts, type: INT, constraints: { nullable: false } }
+              - column: { name: failures, type: INT, constraints: { nullable: false } }

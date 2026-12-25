@@ -19,7 +19,8 @@
         "profile": "Profile",
         "settings": "Settings",
         "logout": "Logout",
-        "menu": "User menu"
+        "menu": "User menu",
+        "cleanup": "Cleanup"
     },
     "login": {
         "noAccount": "Don't have an account? Register here",
@@ -60,6 +61,47 @@
     "answer": {
         "yes": "Yes",
         "no": "No"
+    },
+    "cleanup": {
+        "title": "Cleanup of old data",
+        "adminOnly": "This page is reserved for the administrator.",
+        "loading": "Loading...",
+        "refresh": "Refresh",
+        "run": "Run now",
+        "rules": {
+            "title": "Rules",
+            "grids": "An archived grid is deleted after {months} months without activity.",
+            "accounts": "An account is deleted after {years} years without activity, with all the grids it created.",
+            "automaticOn": "The automatic cleanup is on.",
+            "automaticOff": "The automatic cleanup is off. You can still run the cleanup from this page."
+        },
+        "lastRun": {
+            "title": "Last cleanup",
+            "never": "The cleanup never ran.",
+            "automatic": "{date}, automatic",
+            "manual": "{date}, started by the administrator"
+        },
+        "deleted": "Deleted grids: {grids}. Deleted accounts: {accounts}.",
+        "failures": "Failed deletions: {count}. See the server log.",
+        "finished": "The cleanup is finished.",
+        "candidates": {
+            "title": "Data to delete",
+            "grids": "Archived grids to delete",
+            "noGrids": "No archived grid to delete.",
+            "accounts": "Accounts to delete",
+            "noAccounts": "No account to delete.",
+            "gridName": "Grid",
+            "creator": "Creator",
+            "noCreator": "Unknown",
+            "username": "Username",
+            "gridCount": "Created grids",
+            "lastActivity": "Last activity"
+        },
+        "confirm": {
+            "text": "Delete the old grids and accounts now? The deletion is permanent. All the grids created by the deleted accounts are deleted too, even if other players use them.",
+            "yes": "Delete permanently",
+            "no": "Cancel"
+        }
     },
     "staticPages": {
         "footer": {
@@ -109,7 +151,7 @@
                 },
                 "games": {
                     "title": "Your games",
-                    "text": "The server saves the grids that you create: their texts, their settings and the checked cells. For each grid that you join, with or without an account, it saves your pseudo, your color, the status of your request and its date. If you play without an account, it also saves a hash of the token that recognizes your browser. This token has no end date."
+                    "text": "The server saves the grids that you create: their texts, their settings, the checked cells and the date of the last activity. For each grid that you join, with or without an account, it saves your pseudo, your color, the status of your request and its date. If you play without an account, it also saves a hash of the token that recognizes your browser. This token has no end date."
                 },
                 "visibility": {
                     "title": "What the other players see",
@@ -125,7 +167,7 @@
                 },
                 "deletion": {
                     "title": "Deletion",
-                    "text": "The creator of a grid can delete it: its cells and its list of players are deleted with it. You cannot delete your account from the site, and old accounts are not deleted automatically."
+                    "text": "The creator of a grid can delete it: its cells and its list of players are deleted with it. An archived grid is deleted automatically after 12 months without activity. An account that is not used for 2 years is deleted automatically, with all the grids it created and its participations in the other grids. The publisher can turn off this automatic cleanup. You cannot delete your account from the site."
                 }
             }
         },
@@ -199,7 +241,7 @@
         "archivedReadonly": "This grid is archived and read-only.",
         "completed": "Grid complete! All the cells are checked: you won together.",
         "emptyCells": "This grid has empty cells. It cannot be played until the creator fills all the cells.",
-        "gridDeleted": "The grid \"{name}\" was deleted by its creator.",
+        "gridDeleted": "The grid \"{name}\" was deleted.",
         "notAllowed": "You cannot open this grid: your request is pending, or you were removed or banned from it.",
         "creator": "creator",
         "kickConfirm": "Remove {pseudo} from this grid? They will lose access to the grid at once.",
@@ -264,7 +306,8 @@
         "E037-too-many-login-attempts": "Too many failed logins. Please try again in 15 minutes.",
         "E038-too-many-register-attempts": "Too many registrations. Please try again in 15 minutes.",
         "E039-too-many-join-attempts": "Too many attempts to join this grid. Please try again in 15 minutes.",
-        "E040-cell-order-locked": "The game has started. The order of the cells cannot change."
+        "E040-cell-order-locked": "The game has started. The order of the cells cannot change.",
+        "E041-admin-only": "Only the administrator can do this."
     },
     "cell": {
         "label": "Cell {position}",
