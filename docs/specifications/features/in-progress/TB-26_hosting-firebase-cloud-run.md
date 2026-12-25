@@ -28,7 +28,7 @@ screen.
 | Waiting message | Done: loading screen, with "Try again" after 90 seconds |
 | Sleeping database | Done: `cloudrun` profile |
 | Deploy on Firebase and Cloud Run | Files and [guide](../../../technical/hosting-cloud-run.md) done. **The first deployment is to do**, with the accounts of the owner |
-| Backups | To do |
+| Backups | Done: daily copy, last 7 kept, see the [guide](../../../technical/backup.md). To set up with the accounts of the owner |
 
 # Acceptance criterias
 
@@ -40,4 +40,5 @@ screen.
   missed changes are displayed.
 - The database can sleep while the backend runs, and a cut connection gives no error to the user.
 - A client cannot choose the address used by the attempt limits (TB-24).
+- The database is copied every day. A failed copy never deletes a good one, and a copy was restored once.
 - The checks of the guide pass on the real services.
