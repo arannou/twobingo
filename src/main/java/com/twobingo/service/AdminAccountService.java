@@ -89,7 +89,7 @@ public class AdminAccountService implements SmartInitializingSingleton {
         }
         if (!StandardCharsets.ISO_8859_1.newEncoder().canEncode(password)) {
             throw new IllegalStateException(
-                    "TWOBINGO_ADMIN_PASSWORD has a character that the login page cannot send");
+                    "TWOBINGO_ADMIN_PASSWORD has a character that is not accepted: use Latin-1 characters only");
         }
         String sentPassword = Base64.getEncoder().encodeToString(password.getBytes(StandardCharsets.ISO_8859_1));
         // the tests use admin / admin (decision 2026-12-23)

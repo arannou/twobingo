@@ -224,6 +224,30 @@ describe('user store', () => {
     })
   })
 
+  describe('password with special characters (TBBUG-021)', () => {
+    it.each([
+      ['p€ss', 'cOKCrHNz'],
+      ['cœur', 'Y8WTdXI='],
+      ['🎲', '8J+Osg=='],
+      ['\ud83c', '77+9'], // lone surrogate: replaced by TextEncoder
+      ['é€', 'w6nigqw='],
+      // Latin-1 only: the value of the existing accounts
+      ['pâssé£ÿ', btoa('pâssé£ÿ')],
+    ])('registers and logs in with %j', async (password, encoded) => {
+      twobingoApi.register.mockResolvedValue(user)
+      twobingoApi.login.mockResolvedValue(user)
+
+      await store.register('ann', password, password)
+      expect(twobingoApi.register).toHaveBeenCalledWith('ann', encoded)
+      expect(store.loading).toBe(false)
+
+      await store.login('ann', password)
+      expect(twobingoApi.login).toHaveBeenCalledWith('ann', encoded)
+      expect(store.loading).toBe(false)
+      expect(store.error).toBeNull()
+    })
+  })
+
   describe('logout', () => {
     it('clears the user and the token', async () => {
       localStorage.setItem('connectionToken', 'token-1')
