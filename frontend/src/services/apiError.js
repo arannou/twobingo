@@ -27,6 +27,13 @@ export function translateError(code, backendMessage, locale = currentLocale()) {
     return backendMessage || errors.generic;
 }
 
+// error of an account session that is over, without an answer of the backend (TBBUG-022)
+export function invalidTokenError() {
+    const error = new Error(translateError(INVALID_TOKEN_CODE));
+    error.code = INVALID_TOKEN_CODE;
+    return error;
+}
+
 // build the Error to throw for a failed response. With a code, the message is the translated text
 // and error.code is set. Without a code (old or unexpected answer), the raw text is kept.
 export async function errorFromResponse(response, fallbackMessage) {
