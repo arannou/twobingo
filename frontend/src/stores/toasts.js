@@ -30,7 +30,12 @@ export const useToastStore = defineStore('toast', () => {
     };
 
     const success = (message, duration) => show('success', message, duration);
-    const error = (message, duration) => show('error', message, duration);
+    // the same error is on screen only once: the new toast replaces the old one (TBBUG-022)
+    const error = (message, duration) => {
+        const same = toasts.value.find((toast) => toast.type === 'error' && toast.message === message);
+        if (same) dismiss(same.id);
+        return show('error', message, duration);
+    };
 
     const clear = () => {
         timers.forEach((timer) => clearTimeout(timer));

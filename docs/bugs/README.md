@@ -35,3 +35,5 @@ None.
 | [TBBUG-016](./done/TBBUG-016_grid-edit-loses-checks.md) | Saving a grid in the editor undoes the checks of the players |
 | [TBBUG-017](./done/TBBUG-017_owner-filter-does-nothing.md) | The "owner only" filter of the dashboard does nothing |
 | [TBBUG-018](./done/TBBUG-018_weak-password-check-on-base64.md) | Weak passwords are accepted at registration |
+| [TBBUG-022](./done/TBBUG-022_ended-session-looks-logged-in.md) | An ended session still looks logged in |
+| [TBBUG-023](./done/TBBUG-023_late-answer-replaces-dashboard-list.md) | A late answer replaces the list of the dashboard |

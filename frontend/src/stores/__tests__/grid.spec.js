@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { useGridStore, isGridComplete, isGridFull } from '../grid'
+import { useUserStore } from '../user'
 import { twobingoApi } from '../../services/api'
 
 vi.mock('../../services/api', () => ({
@@ -85,6 +86,53 @@ describe('grid store', () => {
 
       expect(store.error).toBe('boom')
       expect(store.loading).toBe(false)
+    })
+
+    it('ignores the late answer of an older request (TBBUG-023)', async () => {
+      const [older, latest] = [deferred(), deferred()]
+      twobingoApi.getGridsForUser.mockReturnValueOnce(older.promise).mockReturnValueOnce(latest.promise)
+      const first = store.fetchForUser()
+      const second = store.fetchForUser()
+
+      older.resolve({ grids: [makeGrid(1)] })
+      await first
+      expect(store.grids).toEqual([])
+      expect(store.loading).toBe(true)
+
+      latest.resolve({ grids: [makeGrid(2)] })
+      await second
+      expect(store.grids.map((g) => g.id)).toEqual([2])
+      expect(store.loading).toBe(false)
+    })
+
+    it('ignores the late error of an older request (TBBUG-023)', async () => {
+      const older = deferred()
+      twobingoApi.getGridsForUser.mockReturnValueOnce(older.promise).mockResolvedValueOnce({ grids: [makeGrid(2)] })
+      const first = store.fetchForUser()
+      await store.fetchForUser()
+
+      older.reject(new Error('boom'))
+      await first
+
+      expect(store.error).toBeNull()
+      expect(store.grids.map((g) => g.id)).toEqual([2])
+    })
+
+    it('forgets the list and the running request at the logout (TBBUG-023)', async () => {
+      const userStore = useUserStore()
+      userStore.currentUser = { username: 'ann' }
+      store.grids = [makeGrid(1)]
+      const running = deferred()
+      twobingoApi.getGridsForUser.mockReturnValueOnce(running.promise)
+      const request = store.fetchForUser()
+
+      userStore.currentUser = {}
+      expect(store.grids).toEqual([])
+      expect(store.loading).toBe(false)
+      running.resolve({ grids: [makeGrid(1)] })
+      await request
+
+      expect(store.grids).toEqual([])
     })
   })
 
