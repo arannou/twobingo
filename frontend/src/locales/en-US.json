@@ -242,6 +242,7 @@
         "completed": "Grid complete! All the cells are checked: you won together.",
         "emptyCells": "This grid has empty cells. It cannot be played until the creator fills all the cells.",
         "gridDeleted": "The grid \"{name}\" was deleted.",
+        "accessLost": "You no longer have access to the grid \"{name}\".",
         "notAllowed": "You cannot open this grid: your request is pending, or you were removed or banned from it.",
         "creator": "creator",
         "kickConfirm": "Remove {pseudo} from this grid? They will lose access to the grid at once.",

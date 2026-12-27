@@ -463,6 +463,197 @@ describe('grid store', () => {
       expect(store.selectedGrid.id).toBe(1)
       expect(store.error).toBe('offline')
     })
+
+    it('keeps the error for the page (TBBUG-025)', async () => {
+      store.selectedGrid = makeGrid(1)
+      const refused = Object.assign(new Error('refused'), { status: 403 })
+      twobingoApi.getGridById.mockRejectedValue(refused)
+
+      await expect(store.refreshGrid(1)).resolves.toBeNull()
+
+      expect(store.refreshError.gridId).toBe(1)
+      expect(store.refreshError.error.status).toBe(403)
+    })
+  })
+
+  describe('late grid answers (TBBUG-024)', () => {
+    let loads
+
+    beforeEach(() => {
+      loads = []
+      twobingoApi.getGridById.mockImplementation(() => {
+        loads.push(deferred())
+        return loads.at(-1).promise
+      })
+    })
+
+    it('keeps a change received during the reload', async () => {
+      store.selectedGrid = makeGrid(1)
+      const done = store.refreshGrid(1)
+      store.applyCellChange({ gridId: 1, cellId: 10, isChecked: true })
+      store.applyCellChange({ gridId: 1, cellId: 11, isChecked: false })
+
+      loads[0].resolve({ ...makeGrid(1), name: 'New name' })
+      await done
+
+      expect(store.selectedGrid.name).toBe('New name')
+      expect(cell(store, 10).isChecked).toBe(true)
+      expect(cell(store, 11).isChecked).toBe(false)
+    })
+
+    it('keeps a change received during the first load, for this grid only', async () => {
+      const done = store.fetchGridById(1)
+      store.applyCellChange({ gridId: 1, cellId: 10, isChecked: true })
+      store.applyCellChange({ gridId: 2, cellId: 11, isChecked: false })
+
+      loads[0].resolve(makeGrid(1))
+      const grid = await done
+
+      expect(grid.cells[0].isChecked).toBe(true)
+      expect(cell(store, 10).isChecked).toBe(true)
+      expect(cell(store, 11).isChecked).toBe(true)
+    })
+
+    it('keeps a local toggle that ended during the reload', async () => {
+      store.selectedGrid = makeGrid(1)
+      twobingoApi.updateCell.mockResolvedValue({})
+      const done = store.refreshGrid(1)
+      await store.toggleCell(10, true)
+
+      loads[0].resolve(makeGrid(1))
+      await done
+
+      expect(cell(store, 10).isChecked).toBe(true)
+    })
+
+    it('keeps a newer change of another player after a local toggle', async () => {
+      store.selectedGrid = makeGrid(1)
+      const request = deferred()
+      twobingoApi.updateCell.mockReturnValue(request.promise)
+      const done = store.refreshGrid(1)
+      const toggled = store.toggleCell(10, true)
+      store.applyCellChange({ gridId: 1, cellId: 10, isChecked: true })
+      store.applyCellChange({ gridId: 1, cellId: 10, isChecked: false })
+      request.resolve({})
+      await toggled
+
+      loads[0].resolve({ ...makeGrid(1), cells: [{ id: 10, isChecked: true }] })
+      await done
+
+      expect(cell(store, 10).isChecked).toBe(false)
+    })
+
+    it('keeps the optimistic value of a toggle in flight', async () => {
+      store.selectedGrid = makeGrid(1)
+      const request = deferred()
+      twobingoApi.updateCell.mockReturnValue(request.promise)
+      const toggled = store.toggleCell(10, true)
+      const done = store.refreshGrid(1)
+      loads[0].resolve(makeGrid(1))
+      await done
+      expect(cell(store, 10).isChecked).toBe(true)
+
+      request.resolve({})
+      await toggled
+      expect(cell(store, 10).isChecked).toBe(true)
+    })
+
+    it('reverts a failed toggle to the value of the grid loaded meanwhile', async () => {
+      store.selectedGrid = makeGrid(1)
+      const request = deferred()
+      twobingoApi.updateCell.mockReturnValue(request.promise)
+      // cell 11 is shown checked, but another player un-checked it and the event was missed
+      const toggled = store.toggleCell(11, false)
+      const again = store.toggleCell(11, true)
+      const done = store.refreshGrid(1)
+      loads[0].resolve({ ...makeGrid(1), cells: [{ id: 11, isChecked: false }] })
+      await done
+      expect(cell(store, 11).isChecked).toBe(true)
+
+      request.reject(new Error('offline'))
+      await Promise.all([toggled, again])
+      expect(cell(store, 11).isChecked).toBe(false)
+    })
+
+    it('ignores an older answer that arrives after a newer one', async () => {
+      store.selectedGrid = makeGrid(1)
+      const older = store.refreshGrid(1)
+      const newer = store.refreshGrid(1)
+      loads[1].resolve({ ...makeGrid(1), name: 'newer' })
+      await newer
+      loads[0].resolve({ ...makeGrid(1), name: 'older' })
+      await older
+
+      expect(store.selectedGrid.name).toBe('newer')
+    })
+
+    it('uses the older answer when the newer reload fails', async () => {
+      store.selectedGrid = makeGrid(1)
+      const older = store.refreshGrid(1)
+      const newer = store.refreshGrid(1)
+      loads[1].reject(new Error('offline'))
+      await newer
+      loads[0].resolve({ ...makeGrid(1), name: 'older' })
+      await older
+
+      expect(store.selectedGrid.name).toBe('older')
+    })
+
+    it('ignores the failure of an older reload', async () => {
+      store.selectedGrid = makeGrid(1)
+      const older = store.refreshGrid(1)
+      const newer = store.refreshGrid(1)
+      loads[1].resolve(makeGrid(1))
+      await newer
+      loads[0].reject(Object.assign(new Error('refused'), { status: 403 }))
+      await older
+
+      expect(store.refreshError).toBeNull()
+      expect(store.error).toBeNull()
+    })
+
+    it('does not select the grid of a late first load, but returns it', async () => {
+      const first = store.fetchGridById(1)
+      const second = store.fetchGridById(2)
+      loads[0].resolve(makeGrid(1))
+
+      expect((await first).id).toBe(1)
+      expect(store.selectedGrid).toBeNull()
+      expect(store.loading).toBe(true)
+
+      loads[1].resolve(makeGrid(2))
+      await second
+      expect(store.selectedGrid.id).toBe(2)
+      expect(store.loading).toBe(false)
+    })
+
+    it('ignores the late failure of the first load', async () => {
+      const first = store.fetchGridById(1)
+      const second = store.fetchGridById(2)
+      loads[1].resolve(makeGrid(2))
+      await second
+      loads[0].reject(new Error('not found'))
+      await first
+
+      expect(store.error).toBeNull()
+    })
+
+    it('keeps a grid opened from the dashboard during a load', async () => {
+      const first = store.fetchGridById(1)
+      store.selectedGrid = makeGrid(2)
+      loads[0].resolve(makeGrid(1))
+      await first
+
+      expect(store.selectedGrid.id).toBe(2)
+      expect(store.loading).toBe(false)
+    })
+
+    it('forgets the previous grid during the load of another one', () => {
+      store.selectedGrid = makeGrid(2)
+      store.fetchGridById(1)
+
+      expect(store.selectedGrid).toBeNull()
+    })
   })
 })
 

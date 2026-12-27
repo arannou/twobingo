@@ -35,3 +35,5 @@ None.
 | [TBBUG-016](./done/TBBUG-016_grid-edit-loses-checks.md) | Saving a grid in the editor undoes the checks of the players |
 | [TBBUG-017](./done/TBBUG-017_owner-filter-does-nothing.md) | The "owner only" filter of the dashboard does nothing |
 | [TBBUG-018](./done/TBBUG-018_weak-password-check-on-base64.md) | Weak passwords are accepted at registration |
+| [TBBUG-024](./done/TBBUG-024_late-answer-undoes-checks.md) | A late grid answer undoes checks, or shows the wrong grid |
+| [TBBUG-025](./done/TBBUG-025_play-page-stays-after-lost-access.md) | The play page stays open after the access to the grid is lost |

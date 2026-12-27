@@ -32,6 +32,8 @@ export const useGridStore = defineStore('grid', () => {
     const participations = ref({ approved: [], pending: [] });
     // message shown once on the dashboard (e.g. the played grid was deleted)
     const infoMessage = ref(null);
+    // last failed reload of the selected grid: { gridId, error }. The play page leaves the grid if the access is lost
+    const refreshError = ref(null);
 
     const updateCellContent = (cellIndex, content) => {
 
@@ -65,16 +67,25 @@ export const useGridStore = defineStore('grid', () => {
 
 
     const fetchGridById = async (id) => {
+        const load = startLoad(id);
+        latestFetchNumber = load.number;
+        if (!isSelectedGrid(id)) {
+            selectedGrid.value = null;
+        }
+        // false when another grid was opened during the request (TBBUG-024)
+        const isCurrent = () =>
+            load.number === latestFetchNumber && (!selectedGrid.value || isSelectedGrid(id));
         loading.value = true;
         error.value = null;
         try {
-            selectedGrid.value = await twobingoApi.getGridById(id);
-            return selectedGrid.value;
+            const grid = await twobingoApi.getGridById(id);
+            return isCurrent() && applyLoad(load, grid) ? selectedGrid.value : grid;
         } catch (err) {
-            error.value = err.message;
+            if (isCurrent()) error.value = err.message;
             console.error('Error fetching grid:', err);
         } finally {
-            loading.value = false;
+            loadsInFlight.delete(load);
+            if (load.number === latestFetchNumber) loading.value = false;
         }
     };
 
@@ -158,8 +169,44 @@ export const useGridStore = defineStore('grid', () => {
     // ---- real-time grid sync (TB-09) ----
 
     // cells with a local toggle request in flight, by cell id:
-    // { pending, succeeded, ignored, lastIgnored } (see toggleCell and applyCellChange)
+    // { gridId, pending, succeeded, ignored, lastIgnored, shown, serverValue }
+    // (see toggleCell, applyCellChange and applyLoad)
     const pendingCellToggles = new Map();
+
+    // requests of a whole grid in flight: { gridId, number, changes }. The answer can be older than the changes
+    // received during the request, so they are kept (cell id -> isChecked) and put on the answer (TBBUG-024).
+    // If the answer is newer than a kept change, the event of the newer change is still to come.
+    const loadsInFlight = new Set();
+    let lastLoadNumber = 0;
+    let appliedLoadNumber = 0;
+    let latestFetchNumber = 0;
+
+    const startLoad = (gridId) => {
+        const load = { gridId, number: ++lastLoadNumber, changes: new Map() };
+        loadsInFlight.add(load);
+        return load;
+    };
+
+    const recordCellChange = (gridId, cellId, isChecked) => {
+        loadsInFlight.forEach((load) => {
+            if (String(load.gridId) === String(gridId)) load.changes.set(String(cellId), Boolean(isChecked));
+        });
+    };
+
+    // select the loaded grid, except if a newer load is already applied
+    const applyLoad = (load, grid) => {
+        if (load.number < appliedLoadNumber) return false;
+        appliedLoadNumber = load.number;
+        const cells = grid?.cells?.map((cell) => {
+            const key = String(cell.id);
+            const serverValue = load.changes.get(key) ?? Boolean(cell.isChecked);
+            const toggle = pendingCellToggles.get(key);
+            if (toggle) toggle.serverValue = serverValue;
+            return { ...cell, isChecked: toggle ? toggle.shown : serverValue };
+        });
+        selectedGrid.value = cells ? { ...grid, cells } : grid;
+        return true;
+    };
 
     const isSelectedGrid = (gridId) =>
         gridId != null && selectedGrid.value != null && String(selectedGrid.value.id) === String(gridId);
@@ -188,19 +235,23 @@ export const useGridStore = defineStore('grid', () => {
         const key = String(cellId);
         let toggle = pendingCellToggles.get(key);
         if (!toggle) {
-            toggle = { pending: 0, succeeded: 0, ignored: 0, lastIgnored: null };
+            toggle = { gridId: selectedGrid.value?.id, pending: 0, succeeded: 0, ignored: 0, lastIgnored: null };
             pendingCellToggles.set(key, toggle);
         }
         toggle.pending += 1;
+        toggle.shown = Boolean(isChecked);
         error.value = null;
         try {
             await twobingoApi.updateCell(cellId, { checked: isChecked });
             toggle.succeeded += 1;
+            toggle.serverValue = undefined;
             return true;
         } catch (err) {
             error.value = err.message;
             console.error('Error updating cell:', err);
-            setCellChecked(cellId, previous);
+            // a grid loaded during the request is newer than the previous value
+            toggle.shown = Boolean(toggle.serverValue ?? previous);
+            setCellChecked(cellId, toggle.shown);
             return false;
         } finally {
             toggle.pending -= 1;
@@ -208,6 +259,8 @@ export const useGridStore = defineStore('grid', () => {
                 pendingCellToggles.delete(key);
                 if (toggle.ignored > 0 && toggle.ignored >= toggle.succeeded) {
                     applyCellChange(toggle.lastIgnored);
+                } else if (toggle.succeeded > 0) {
+                    recordCellChange(toggle.gridId, cellId, toggle.shown);
                 }
             }
         }
@@ -216,7 +269,10 @@ export const useGridStore = defineStore('grid', () => {
     // 'cell:changed' event. Ignored for other grids. While a local toggle of the same cell is in flight, the event
     // is kept for later (it may be the server echo of our own optimistic toggle, see toggleCell).
     const applyCellChange = (event) => {
-        if (!event || !isSelectedGrid(event.gridId)) return false;
+        if (!event) return false;
+        // first of all: the grid may be loading and not selected yet
+        recordCellChange(event.gridId, event.cellId, event.isChecked);
+        if (!isSelectedGrid(event.gridId)) return false;
         const toggle = pendingCellToggles.get(String(event.cellId));
         if (toggle) {
             toggle.ignored += 1;
@@ -229,16 +285,23 @@ export const useGridStore = defineStore('grid', () => {
     // 'grid:updated' event and reconnection: reload the selected grid without the loading state
     const refreshGrid = async (gridId) => {
         if (!isSelectedGrid(gridId)) return null;
+        const load = startLoad(gridId);
         try {
             const grid = await twobingoApi.getGridById(gridId);
             if (isSelectedGrid(gridId)) {
-                selectedGrid.value = grid;
+                applyLoad(load, grid);
             }
             return grid;
         } catch (err) {
-            error.value = err.message;
             console.error('Error refreshing grid:', err);
+            // too late: another grid is open, or a newer load worked
+            if (isSelectedGrid(gridId) && load.number > appliedLoadNumber) {
+                error.value = err.message;
+                refreshError.value = { gridId, error: err };
+            }
             return null;
+        } finally {
+            loadsInFlight.delete(load);
         }
     };
 
@@ -365,6 +428,7 @@ export const useGridStore = defineStore('grid', () => {
         filterOwner,
         participations,
         infoMessage,
+        refreshError,
 
         // Computed
         selectedGridComplete,

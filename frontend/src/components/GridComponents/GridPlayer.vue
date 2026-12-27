@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useUserStore } from '../../stores/user'
 import { useGridStore, isGridComplete, isGridFull } from '../../stores/grid'
 import { useNotificationStore } from '../../stores/notifications';
+import { INVALID_TOKEN_CODE } from '../../services/apiError'
 import CellComponent from './CellComponent.vue'
 import GridParticipants from './GridParticipants.vue'
 
@@ -51,9 +52,8 @@ const hasDisplayOrder = (grid) => {
 // the grid cannot be opened: not found, or the player is pending / removed (TBBUG-008)
 const loadFailed = ref(false)
 
-const openGrid = async (gridId) => {
-  if (!gridId) return
-  loadFailed.value = false
+// select the grid in the store if needed; false when it cannot be loaded
+const loadGrid = async (gridId) => {
   const selected = gridStore.selectedGrid
   // the responses of write requests have no display order: a random grid must then be fetched again (TB-20)
   const isOrderMissing = selected?.cellOrder === 'RANDOM' && !hasDisplayOrder(selected)
@@ -61,9 +61,23 @@ const openGrid = async (gridId) => {
     const gridToPlay = await gridStore.fetchGridById(gridId)
     if (!gridToPlay) {
       console.warn('No grid found with id from route:', gridId)
-      loadFailed.value = true
+      return false
     }
   }
+  return true
+}
+
+// the grid opening in progress, or null; a late end of an older one is ignored (TBBUG-024)
+let opening = null
+
+const openGrid = (gridId) => {
+  loadFailed.value = false
+  const current = loadGrid(gridId).then((isLoaded) => {
+    if (opening !== current) return
+    opening = null
+    loadFailed.value = !isLoaded
+  })
+  opening = current
 }
 
 // the displayed grid follows the store, which receives the real-time changes
@@ -91,47 +105,79 @@ const leaveRoom = () => {
   roomGridId = null
 }
 
+// reload the grid of the room. The store only reloads a selected grid, so wait for the end of the first load
+const resync = async () => {
+  const gridId = roomGridId
+  if (gridId === null) return
+  if (opening) {
+    await opening
+    if (roomGridId !== gridId) return
+  }
+  gridStore.refreshGrid(gridId)
+}
+
+const isRoomGrid = (gridId) => roomGridId !== null && String(gridId) === String(roomGridId)
+
+// back to the dashboard with a message. The room is left at once, so this is done only once
+const exitGrid = (messageKey) => {
+  gridStore.infoMessage = t(messageKey, { name: playedGrid.value.name })
+  leaveRoom()
+  router.push('/')
+}
+
 const onCellChanged = (event) => {
   gridStore.applyCellChange(event)
 }
 
 const onGridUpdated = (event) => {
-  if (event && roomGridId !== null && String(event.gridId) === String(roomGridId)) {
-    gridStore.refreshGrid(roomGridId)
-  }
+  if (isRoomGrid(event?.gridId)) resync()
 }
 
 // the creator deleted the grid: tell the player and go back to the dashboard
 const onGridDeleted = (event) => {
-  if (!event || roomGridId === null || String(event.gridId) !== String(roomGridId)) return
+  if (!isRoomGrid(event?.gridId)) return
   gridStore.removeDeletedGrid(event.gridId)
-  gridStore.infoMessage = t('gridPlayer.gridDeleted', { name: playedGrid.value.name })
-  router.push('/')
+  exitGrid('gridPlayer.gridDeleted')
 }
 
 // the creator kicked or banned this player (TB-22): the server already took the socket out of the
 // room; tell the player and go back to the dashboard
 const leaveRemovedGrid = (event, messageKey) => {
-  if (!event || roomGridId === null || String(event.gridId) !== String(roomGridId)) return
+  if (!isRoomGrid(event?.gridId)) return
   gridStore.leaveKickedGrid(event.gridId)
-  gridStore.infoMessage = t(messageKey, { name: playedGrid.value.name })
-  router.push('/')
+  exitGrid(messageKey)
 }
 const onGridKicked = (event) => leaveRemovedGrid(event, 'gridPlayer.kicked')
 const onGridBanned = (event) => leaveRemovedGrid(event, 'gridPlayer.banned')
 
 // all the cells are checked (TB-21): the banner follows the cells, so resync them in case an event was missed
 const onGridCompleted = (event) => {
-  if (event && roomGridId !== null && String(event.gridId) === String(roomGridId)) {
-    gridStore.refreshGrid(roomGridId)
-  }
+  if (isRoomGrid(event?.gridId)) resync()
 }
+
+// the deletion or the kick happened while the socket was closed: the reload is refused (TBBUG-025).
+// Other errors (network, server) do not close the grid
+watch(() => gridStore.refreshError, (failure) => {
+  if (!failure) return
+  const { gridId, error } = failure
+  if (error.status === 404) {
+    onGridDeleted({ gridId })
+  } else if (error.status === 401 || error.status === 403 || error.code === INVALID_TOKEN_CODE) {
+    leaveRemovedGrid({ gridId }, 'gridPlayer.accessLost')
+  }
+})
 
 // first connection or reconnection: join the room again and resync over REST
 const onSocketConnect = () => {
   if (roomGridId === null) return
   notificationStore.joinGridRoom(roomGridId)
-  gridStore.refreshGrid(roomGridId)
+  resync()
+}
+
+// the server refuses the token, e.g. of a guest whose only grid was deleted: 'connect' never comes.
+// Other connection errors (server down) are retried by the socket
+const onSocketRefused = (error) => {
+  if (error?.message === 'Unauthorized') resync()
 }
 
 onMounted(() => {
@@ -142,6 +188,7 @@ onMounted(() => {
   notificationStore.onEvent('grid:banned', onGridBanned)
   notificationStore.onEvent('grid:completed', onGridCompleted)
   notificationStore.onEvent('connect', onSocketConnect)
+  notificationStore.onEvent('connect_error', onSocketRefused)
   if (routeGridId.value) {
     enterRoom(routeGridId.value)
     openGrid(routeGridId.value)
@@ -167,6 +214,7 @@ onBeforeUnmount(() => {
   notificationStore.offEvent('grid:banned', onGridBanned)
   notificationStore.offEvent('grid:completed', onGridCompleted)
   notificationStore.offEvent('connect', onSocketConnect)
+  notificationStore.offEvent('connect_error', onSocketRefused)
 })
 
 const isCreator = computed(() =>
