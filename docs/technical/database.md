@@ -26,6 +26,8 @@ Tests use the same changelog on H2.
 - `009-*`: `grid.cell_order` (TB-20). The existing grids get `FIXED`.
 - `010-*`: `useraccount.is_admin`, `grid.last_activity_at` and the table `cleanup_run` (TB-16). The last activity of the
   existing grids is the date of the migration.
+- `011-*`: unique constraint `uk_useraccount_username` (TBBUG-026). Of the accounts with the same username, the oldest
+  keeps it and the others become `<username>#<id>`.
 
 ## Tables
 
@@ -47,7 +49,7 @@ Tests use the same changelog on H2.
   `GridRepository.updateLastActivityAt` changes it
 ### User
 - `id` — primary key
-- `username` — user name
+- `username` — user name, unique (`uk_useraccount_username`), upper and lower case are different
 - `avatarImagePath` — optional avatar path
 - `password` — BCrypt hash of the password, never the plain text (TB-14)
 - `createdAt` — creation timestamp

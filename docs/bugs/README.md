@@ -35,3 +35,5 @@ None.
 | [TBBUG-016](./done/TBBUG-016_grid-edit-loses-checks.md) | Saving a grid in the editor undoes the checks of the players |
 | [TBBUG-017](./done/TBBUG-017_owner-filter-does-nothing.md) | The "owner only" filter of the dashboard does nothing |
 | [TBBUG-018](./done/TBBUG-018_weak-password-check-on-base64.md) | Weak passwords are accepted at registration |
+| [TBBUG-026](./done/TBBUG-026_username-unique-no-db-constraint.md) | Two accounts can get the same username |
+| [TBBUG-027](./done/TBBUG-027_long-username-cannot-create-grid.md) | A user with a long username cannot create a grid |

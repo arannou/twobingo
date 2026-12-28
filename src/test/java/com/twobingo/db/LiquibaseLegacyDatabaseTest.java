@@ -51,6 +51,9 @@ class LiquibaseLegacyDatabaseTest {
             // TBBUG-013: old rows with the same pseudo in a grid, saved before the unique constraint
             sql.execute("INSERT INTO participation (id, grid_id, pseudo, is_approved)"
                     + " VALUES (3, 1, 'toto', TRUE), (4, 1, ' TOTO', TRUE)");
+            // TBBUG-026: old accounts with the same username, saved before the unique constraint
+            sql.execute("INSERT INTO useraccount (id, username, password) VALUES (3, 'dup', 'x'), (4, 'dup', 'x'),"
+                    + " (5, 'dup', 'x'), (6, 'Dup', 'x'), (7, REPEAT('u', 255), 'x'), (12, REPEAT('u', 255), 'x')");
         }
 
         Database database = DatabaseFactory.getInstance()
@@ -78,6 +81,18 @@ class LiquibaseLegacyDatabaseTest {
                 }
             }
             assertThat(keyById).containsEntry(1L, "alice").containsEntry(3L, "toto").containsEntry(4L, "toto#4");
+
+            // TBBUG-026: the oldest account keeps its username, the others get "<username>#<id>"
+            Map<Long, String> usernameById = new HashMap<>();
+            try (Statement sql = check.createStatement();
+                    ResultSet rows = sql.executeQuery("SELECT id, username FROM useraccount")) {
+                while (rows.next()) {
+                    usernameById.put(rows.getLong("id"), rows.getString("username"));
+                }
+            }
+            assertThat(usernameById).containsOnly(Map.entry(1L, "alice"), Map.entry(2L, "bob"),
+                    Map.entry(3L, "dup"), Map.entry(4L, "dup#4"), Map.entry(5L, "dup#5"), Map.entry(6L, "Dup"),
+                    Map.entry(7L, "u".repeat(255)), Map.entry(12L, "u".repeat(252) + "#12"));
 
             // TB-24: an open session stays open, only the hash of its token is saved
             try (Statement sql = check.createStatement();

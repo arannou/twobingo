@@ -14,6 +14,7 @@ import com.twobingo.service.AttemptLimitService.Action;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -78,6 +79,9 @@ public class UserService {
 
     /** Same as the length of the useraccount.username column. */
     static final int MAX_USERNAME_LENGTH = 255;
+
+    /** Unique constraint on useraccount.username, see changeset 011 (TBBUG-026). */
+    static final String USERNAME_UNIQUE_CONSTRAINT = "uk_useraccount_username";
 
     static final int MIN_PASSWORD_LENGTH = 8;
 
@@ -146,7 +150,21 @@ public class UserService {
         user.setConnectionToken(token); // created user is auto connected
         user.setPassword(passwordEncoder.encode(user.getPassword()));
         user.setAvatarImagePath(getRandomAvatar());
-        return userRepository.save(user);
+        try {
+            return userRepository.save(user);
+        } catch (DataIntegrityViolationException e) {
+            // another account took the same username between the check above and the insert (TBBUG-026)
+            if (isUsernameUniqueViolation(e)) {
+                logger.info("A username was taken at the same moment by another registration");
+                throw new ValidationException(ErrorCode.USERNAME_USED);
+            }
+            throw e;
+        }
+    }
+
+    private static boolean isUsernameUniqueViolation(DataIntegrityViolationException e) {
+        String message = e.getMostSpecificCause().getMessage();
+        return message != null && message.toLowerCase(Locale.ROOT).contains(USERNAME_UNIQUE_CONSTRAINT);
     }
 
     /**
