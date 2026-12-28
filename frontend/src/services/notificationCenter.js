@@ -1,21 +1,74 @@
 import { io } from 'socket.io-client';
 import { ref } from 'vue';
 import { getAuthToken } from './guestSession';
+import { BACKEND_URL } from './backend';
+
+// '/' = same address as the site: nginx (or Vite in development) forwards /socket.io to the Socket.io server
+const SOCKET_URL = BACKEND_URL || '/';
+
+// a hidden tab closes its socket after this time, in milliseconds: an open socket keeps the server running,
+// and billed (TB-26)
+export const HIDDEN_DELAY = 5 * 60 * 1000;
 
 export class NotificationCenter {
-  constructor(url = 'http://localhost:9092') {
+  constructor(url = SOCKET_URL) {
     this.socket = null;
     this.url = url;
     this.isConnected = ref(false);
     this.userId = null;
     this.listeners = new Map();
+    // true between start() and stop()
+    this.active = false;
+    // true when the socket was closed because the tab is hidden
+    this.paused = false;
+    this.hiddenTimer = null;
+    this.onVisibilityChange = this.onVisibilityChange.bind(this);
   }
 
   /**
-   * Initialize and connect to the Socket.io server
+   * Open the socket and keep it open while the tab is visible. Used by the play page only (TB-26).
+   */
+  start() {
+    if (this.active) return Promise.resolve();
+    this.active = true;
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
+    // e.g. opened in a background tab
+    this.onVisibilityChange();
+    return this.reconnect();
+  }
+
+  /**
+   * Close the socket until the next start()
+   */
+  stop() {
+    this.active = false;
+    this.paused = false;
+    clearTimeout(this.hiddenTimer);
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    this.disconnect();
+  }
+
+  onVisibilityChange() {
+    clearTimeout(this.hiddenTimer);
+    if (document.hidden) {
+      this.hiddenTimer = setTimeout(() => {
+        this.paused = true;
+        this.disconnect();
+      }, HIDDEN_DELAY);
+    } else if (this.paused) {
+      this.paused = false;
+      // the 'connect' listeners join the grid room again and load the missed changes
+      this.reconnect();
+    }
+  }
+
+  /**
+   * Initialize and connect to the Socket.io server.
+   * Nothing happens without a token (no login, no joined grid): the server would refuse the socket.
+   * reconnect() opens it later.
    */
   connect() {
-    if (this.socket) {
+    if (this.socket || !getAuthToken()) {
       return Promise.resolve();
     }
 
@@ -28,7 +81,7 @@ export class NotificationCenter {
           reconnection: true,
           reconnectionDelay: 1000,
           reconnectionDelayMax: 5000,
-          reconnectionAttempts: 5,
+          // no limit of attempts: the server can need 30 seconds to start
         });
 
         // attach the listeners registered before the socket existed
@@ -61,7 +114,7 @@ export class NotificationCenter {
           reject(error);
         });
 
-        // e.g. no token yet: the app works without real-time updates until reconnect()
+        // e.g. expired token: the app works without real-time updates until reconnect()
         this.socket.on('connect_error', (error) => {
           console.warn('NotificationCenter connection refused:', error?.message);
           this.isConnected.value = false;
@@ -126,14 +179,20 @@ export class NotificationCenter {
 
   /**
    * Connect again, with the current token. Called when the user logs in or out,
-   * or joins a grid as an anonymous player.
+   * or joins a grid as an anonymous player. Without a token (logout), or outside of
+   * the play page, the socket stays closed.
    */
   reconnect() {
+    if (!this.active || this.paused) {
+      return Promise.resolve();
+    }
     if (!this.socket) {
       return this.connect();
     }
     this.socket.disconnect();
-    this.socket.connect();
+    if (getAuthToken()) {
+      this.socket.connect();
+    }
     return Promise.resolve();
   }
 
@@ -172,7 +231,7 @@ export class NotificationCenter {
 // Create a singleton instance
 let instance = null;
 
-export function useNotificationCenter(url = 'http://localhost:9092') {
+export function useNotificationCenter(url = SOCKET_URL) {
   if (!instance) {
     instance = new NotificationCenter(url);
   }

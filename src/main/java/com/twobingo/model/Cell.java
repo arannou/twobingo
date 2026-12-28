@@ -103,11 +103,10 @@ public class Cell {
     }
 
     public Map<String, Object> toResponseMap() {
-        System.out.println("Converting Cell to response map: " + this.toString());
         return Map.of(
                 "id", id,
                 "content", content != null ? content : "",
-                "isChecked", isChecked,
+                "isChecked", Boolean.TRUE.equals(isChecked),
                 "createdAt", createdAt,
                 "position", position != null ? position : -1);
     }

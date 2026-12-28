@@ -44,11 +44,16 @@ public class Participation {
     private LocalDateTime createdAt;
 
     /**
-     * Secret of the browser of an anonymous player (TB-10). Null for registered users,
-     * and after the participation is linked to an account.
+     * Secret of the browser of an anonymous player (TB-10). It is only known when it is created, never saved (TB-24).
      */
-    @Column(name = "guest_token", length = 36)
+    @Transient
     private String guestToken;
+
+    /**
+     * Hash of the guest token. Null for registered users, and after the participation is linked to an account.
+     */
+    @Column(name = "guest_token_hash", length = 64)
+    private String guestTokenHash;
 
     public Participation() {
     }
@@ -128,8 +133,19 @@ public class Participation {
         return guestToken;
     }
 
+    /** Set a new token and its hash; null removes both. */
     public void setGuestToken(String guestToken) {
         this.guestToken = guestToken;
+        this.guestTokenHash = TokenHasher.hash(guestToken);
+    }
+
+    public String getGuestTokenHash() {
+        return guestTokenHash;
+    }
+
+    /** For a guest who already has a token: only its hash is known. */
+    public void setGuestTokenHash(String guestTokenHash) {
+        this.guestTokenHash = guestTokenHash;
     }
 
     public boolean isAnonymous() {

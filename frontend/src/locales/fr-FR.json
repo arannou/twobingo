@@ -1,7 +1,15 @@
 {
     "app": {
         "title": "Twobingo",
-        "nav": {}
+        "nav": {},
+        "language": "Langue"
+    },
+    "loadingScreen": {
+        "title": "Le serveur démarre",
+        "message": "Il se met en pause quand personne ne joue. Cela peut prendre jusqu'à 30 secondes.",
+        "failedTitle": "Le serveur ne répond pas",
+        "failedMessage": "Vérifiez votre connexion internet, ou réessayez dans quelques minutes.",
+        "retry": "Réessayer"
     },
     "userThumbnail": {
         "altProfilePicture": "Photo de profil",
@@ -10,7 +18,9 @@
         "register": "S'inscrire",
         "profile": "Profil",
         "settings": "Paramètres",
-        "logout": "Déconnexion"
+        "logout": "Déconnexion",
+        "menu": "Menu utilisateur",
+        "cleanup": "Nettoyage"
     },
     "login": {
         "noAccount": "Pas de compte ? S'inscrire ici",
@@ -20,6 +30,7 @@
         "cancel": "Annuler",
         "haveAccount": "Déjà un compte ? Se connecter ici",
         "repeatPassword": "Répéter le mot de passe",
+        "passwordHint": "Utilisez au moins 8 caractères.",
         "register": "S'inscrire",
         "linkGames": "Lier les parties jouées sans compte, avec ce pseudo :",
         "linkPseudo": "Pseudo utilisé dans vos parties"
@@ -51,6 +62,121 @@
         "yes": "Oui",
         "no": "Non"
     },
+    "cleanup": {
+        "title": "Nettoyage des anciennes données",
+        "adminOnly": "Cette page est réservée à l'administrateur.",
+        "loading": "Chargement...",
+        "refresh": "Actualiser",
+        "run": "Lancer maintenant",
+        "rules": {
+            "title": "Règles",
+            "grids": "Une grille archivée est supprimée après {months} mois sans activité.",
+            "accounts": "Un compte est supprimé après {years} ans sans activité, avec toutes les grilles qu'il a créées.",
+            "automaticOn": "Le nettoyage automatique est activé.",
+            "automaticOff": "Le nettoyage automatique est désactivé. Vous pouvez quand même lancer le nettoyage depuis cette page."
+        },
+        "lastRun": {
+            "title": "Dernier nettoyage",
+            "never": "Le nettoyage n'a jamais été lancé.",
+            "automatic": "{date}, automatique",
+            "manual": "{date}, lancé par l'administrateur"
+        },
+        "deleted": "Grilles supprimées : {grids}. Comptes supprimés : {accounts}.",
+        "failures": "Suppressions échouées : {count}. Consultez le journal du serveur.",
+        "finished": "Le nettoyage est terminé.",
+        "candidates": {
+            "title": "Données à supprimer",
+            "grids": "Grilles archivées à supprimer",
+            "noGrids": "Aucune grille archivée à supprimer.",
+            "accounts": "Comptes à supprimer",
+            "noAccounts": "Aucun compte à supprimer.",
+            "gridName": "Grille",
+            "creator": "Créateur",
+            "noCreator": "Inconnu",
+            "username": "Nom d'utilisateur",
+            "gridCount": "Grilles créées",
+            "lastActivity": "Dernière activité"
+        },
+        "confirm": {
+            "text": "Supprimer maintenant les anciennes grilles et les anciens comptes ? La suppression est définitive. Toutes les grilles créées par les comptes supprimés sont aussi supprimées, même si d'autres joueurs les utilisent.",
+            "yes": "Supprimer définitivement",
+            "no": "Annuler"
+        }
+    },
+    "staticPages": {
+        "footer": {
+            "label": "Informations sur le site",
+            "about": "À propos",
+            "legal": "Mentions légales",
+            "contact": "Contact"
+        },
+        "about": {
+            "title": "À propos de Twobingo",
+            "concept": {
+                "title": "Un bingo sans numéros",
+                "text": "Créez une grille avec les événements que vous attendez, puis jouez avec vos amis sur la même grille. Le but est de montrer que certaines choses sont faciles à prévoir, et que vous êtes doué pour cela.",
+                "examples": "Quelques idées :",
+                "match": "Pendant un match de tennis : le joueur A gagne, le joueur B casse une raquette, le score est de 4-2 dans le premier set.",
+                "trip": "Pendant un long trajet en voiture : un champ avec des vaches, un vieux camion, un panneau stop."
+            },
+            "play": {
+                "title": "Comment jouer",
+                "create": "Créer : il faut un compte, avec un nom d'utilisateur et un mot de passe. Choisissez la taille de la grille (3x3, 4x4 ou 5x5), sa couleur et son thème, puis écrivez un événement dans chaque case.",
+                "join": "Rejoindre : ouvrez le lien d'invitation d'une grille et choisissez un pseudo. Vous n'avez pas besoin de compte. Le créateur peut choisir de valider chaque nouveau joueur.",
+                "check": "Jouer : quand vous voyez un événement, cochez sa case. Vous pouvez aussi la décocher. La grille change pour tous les joueurs en temps réel.",
+                "win": "Gagner : quand toutes les cases sont cochées, tous les joueurs gagnent ensemble.",
+                "archive": "Archiver : le créateur peut archiver une grille. Elle est alors en lecture seule, et les joueurs peuvent encore la voir."
+            }
+        },
+        "legal": {
+            "title": "Mentions légales",
+            "publisher": {
+                "title": "Éditeur",
+                "text": "Sur ce site, le propriétaire de Twobingo est appelé « L'éditeur »."
+            },
+            "hosting": {
+                "title": "Hébergement",
+                "text": "Ce site est hébergé par : [HOSTING_PROVIDER]"
+            },
+            "data": {
+                "title": "Données personnelles",
+                "intro": "Voici les données que Twobingo utilise pour fonctionner.",
+                "account": {
+                    "title": "Votre compte",
+                    "text": "Si vous créez un compte, le serveur enregistre votre nom d'utilisateur, l'avatar choisi pour vous, la date de création du compte et la date de votre dernière connexion. Votre mot de passe n'est pas enregistré tel que vous l'avez écrit : le serveur enregistre seulement une empreinte, un code qui sert à le vérifier."
+                },
+                "session": {
+                    "title": "Votre session",
+                    "text": "Quand vous vous connectez, votre navigateur reçoit un jeton secret. Le serveur enregistre une empreinte de ce jeton et la date de sa dernière utilisation. Le jeton ne fonctionne plus quand vous vous déconnectez, ou après 30 jours sans utilisation."
+                },
+                "games": {
+                    "title": "Vos parties",
+                    "text": "Le serveur enregistre les grilles que vous créez : leurs textes, leurs réglages, les cases cochées et la date de la dernière activité. Pour chaque grille que vous rejoignez, avec ou sans compte, il enregistre votre pseudo, votre couleur, le statut de votre demande et sa date. Si vous jouez sans compte, il enregistre aussi une empreinte du jeton qui reconnaît votre navigateur. Ce jeton n'a pas de date de fin."
+                },
+                "visibility": {
+                    "title": "Ce que voient les autres joueurs",
+                    "text": "Le créateur d'une grille voit votre pseudo quand vous demandez à la rejoindre. Les joueurs acceptés voient les pseudos des autres joueurs acceptés. Le nom d'utilisateur du créateur est envoyé aux joueurs de la grille."
+                },
+                "browser": {
+                    "title": "Dans votre navigateur",
+                    "text": "Le stockage de votre navigateur garde votre jeton, la langue que vous avez choisie, votre dernier pseudo si vous jouez sans compte, la dernière invitation que vous avez ouverte, et si le serveur était en ligne."
+                },
+                "security": {
+                    "title": "Sécurité",
+                    "text": "Pour limiter les tentatives répétées de connexion, d'inscription ou de participation à une grille, le serveur garde des adresses IP et des noms d'utilisateur dans sa mémoire. Son journal contient le nom d'utilisateur et l'adresse IP des connexions échouées et bloquées, et l'adresse IP des inscriptions bloquées et des demandes bloquées pour rejoindre une grille."
+                },
+                "deletion": {
+                    "title": "Suppression",
+                    "text": "Le créateur d'une grille peut la supprimer : ses cases et sa liste de joueurs sont supprimées avec elle. Une grille archivée est supprimée automatiquement après 12 mois sans activité. Un compte qui n'est pas utilisé pendant 2 ans est supprimé automatiquement, avec toutes les grilles qu'il a créées et ses participations aux autres grilles. L'éditeur peut désactiver ce nettoyage automatique. Vous ne pouvez pas supprimer votre compte depuis le site."
+                }
+            }
+        },
+        "contact": {
+            "title": "Contact",
+            "text": "Pour une question, un problème ou une demande sur vos données, écrivez à l'éditeur :",
+            "address": "[CONTACT_EMAIL]"
+        }
+    },
     "gridCard": {
         "confirmDelete": "Êtes-vous sûr ?",
         "copySuccess": "Lien copié avec succès !",
@@ -59,13 +185,30 @@
         "pending": "En attente",
         "kicked": "Retiré",
         "banned": "Banni",
-        "pendingMessage": "Votre demande attend la validation du créateur de la grille. Rechargez cette page une fois validée."
+        "pendingMessage": "Votre demande attend la validation du créateur de la grille. Rechargez cette page une fois validée.",
+        "actions": {
+            "play": "Jouer à la grille « {name} »",
+            "share": "Partager le lien de la grille « {name} »",
+            "edit": "Modifier la grille « {name} »",
+            "delete": "Supprimer la grille « {name} »",
+            "archive": "Archiver la grille « {name} »",
+            "unarchive": "Désarchiver la grille « {name} »",
+            "confirmDelete": "Oui, supprimer la grille « {name} »",
+            "cancelDelete": "Non, garder la grille « {name} »"
+        }
     },
     "gridEditor": {
         "joinMode": "Mode d'accès",
         "joinModes": {
             "OPEN": "Ouvert (toute personne ayant le lien)",
             "APPROVAL": "Sur validation"
+        },
+        "cellOrder": "Ordre des cases",
+        "orderLocked": "La partie a commencé : l'ordre des cases ne peut plus changer.",
+        "orderAndSizeLocked": "La partie a commencé : l'ordre des cases et la taille ne peuvent plus changer.",
+        "cellOrders": {
+            "FIXED": "Fixe (le même pour tous les joueurs)",
+            "RANDOM": "Aléatoire (différent pour chaque joueur)"
         },
         "name": "Nom de la grille",
         "description": "Description",
@@ -98,13 +241,19 @@
         "archivedReadonly": "Cette grille est archivée et en lecture seule.",
         "completed": "Grille terminée ! Toutes les cases sont cochées : vous avez gagné ensemble.",
         "emptyCells": "Cette grille a des cases vides. On ne peut pas y jouer tant que le créateur n'a pas rempli toutes les cases.",
-        "gridDeleted": "La grille « {name} » a été supprimée par son créateur.",
+        "gridDeleted": "La grille « {name} » a été supprimée.",
         "notAllowed": "Vous ne pouvez pas ouvrir cette grille : votre demande est en attente, ou vous en avez été retiré ou banni.",
         "creator": "créateur",
         "kickConfirm": "Retirer {pseudo} de cette grille ? Ce joueur perdra tout de suite l'accès à la grille.",
         "kicked": "Le créateur de la grille « {name} » vous a retiré de cette grille.",
         "banConfirm": "Bannir {pseudo} de cette grille ? Ce joueur perdra tout de suite l'accès et ne pourra jamais revenir.",
-        "banned": "Le créateur de la grille « {name} » vous a banni de cette grille."
+        "banned": "Le créateur de la grille « {name} » vous a banni de cette grille.",
+        "actions": {
+            "approve": "Accepter {pseudo}",
+            "reject": "Refuser {pseudo}",
+            "kick": "Retirer {pseudo}",
+            "ban": "Bannir {pseudo}"
+        }
     },
     "joinGrid": {
         "title": "Rejoindre une grille",
@@ -115,6 +264,7 @@
         "orUseAccount": "Ou utilisez un compte pour retrouver vos parties sur tous vos appareils :"
     },
     "errors": {
+        "server-unavailable": "Le serveur ne répond pas. Veuillez réessayer.",
         "generic": "Une erreur est survenue. Veuillez réessayer.",
         "E000-internal-error": "Une erreur est survenue sur le serveur. Veuillez réessayer plus tard.",
         "E001-invalid-token": "Votre session n'est plus valide. Veuillez vous reconnecter.",
@@ -138,7 +288,7 @@
         "E019-grid-read-only": "Cette grille est archivée et en lecture seule.",
         "E020-participation-not-pending": "Cette demande a déjà été traitée.",
         "E021-grid-name-required": "Veuillez saisir un nom de grille.",
-        "E022-grid-size-invalid": "La taille de la grille n'est pas valide.",
+        "E022-grid-size-invalid": "La taille de la grille doit être comprise entre 3 et 5.",
         "E023-cells-required": "La grille doit avoir au moins une case.",
         "E024-too-many-cells": "La grille a plus de cases que sa taille ne le permet.",
         "E025-cell-content-required": "Veuillez écrire quelque chose dans au moins une case.",
@@ -149,6 +299,19 @@
         "E030-participation-not-approved": "Seul un joueur accepté peut être retiré.",
         "E031-kick-needs-approval-mode": "Vous pouvez retirer un joueur seulement si la grille est en mode « Sur validation ». Bannissez plutôt ce joueur.",
         "E032-participation-already-banned": "Ce joueur est déjà banni.",
-        "E033-grid-not-full": "Cette grille a des cases vides. On ne peut pas y jouer tant que le créateur n'a pas rempli toutes les cases."
+        "E033-grid-not-full": "Cette grille a des cases vides. On ne peut pas y jouer tant que le créateur n'a pas rempli toutes les cases.",
+        "E034-text-too-long": "Ce texte est trop long. Veuillez le raccourcir.",
+        "E035-password-too-weak": "Ce mot de passe est trop faible. Utilisez au moins 8 caractères et évitez les mots de passe courants et votre nom d'utilisateur.",
+        "E036-password-too-long": "Ce mot de passe est trop long. Veuillez en choisir un plus court.",
+        "E037-too-many-login-attempts": "Trop de connexions échouées. Veuillez réessayer dans 15 minutes.",
+        "E038-too-many-register-attempts": "Trop de créations de compte. Veuillez réessayer dans 15 minutes.",
+        "E039-too-many-join-attempts": "Trop de tentatives pour rejoindre cette grille. Veuillez réessayer dans 15 minutes.",
+        "E040-cell-order-locked": "La partie a commencé. L'ordre des cases ne peut plus changer.",
+        "E041-admin-only": "Seul l'administrateur peut faire cela."
+    },
+    "cell": {
+        "label": "Case {position}",
+        "edit": "Modifier la case {position} : {content}",
+        "editEmpty": "Modifier la case {position}, vide"
     }
 }

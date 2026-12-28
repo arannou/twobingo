@@ -1,7 +1,15 @@
 {
     "app": {
         "title": "Twobingo",
-        "nav": {}
+        "nav": {},
+        "language": "Language"
+    },
+    "loadingScreen": {
+        "title": "The server is starting",
+        "message": "It sleeps when nobody is playing. This can take up to 30 seconds.",
+        "failedTitle": "The server does not answer",
+        "failedMessage": "Please check your internet connection, or try again in a few minutes.",
+        "retry": "Try again"
     },
     "userThumbnail": {
         "altProfilePicture": "Profile picture",
@@ -10,7 +18,9 @@
         "register": "Register",
         "profile": "Profile",
         "settings": "Settings",
-        "logout": "Logout"
+        "logout": "Logout",
+        "menu": "User menu",
+        "cleanup": "Cleanup"
     },
     "login": {
         "noAccount": "Don't have an account? Register here",
@@ -20,6 +30,7 @@
         "cancel": "Cancel",
         "haveAccount": "Already have an account? Login here",
         "repeatPassword": "Repeat Password",
+        "passwordHint": "Use at least 8 characters.",
         "register": "Register",
         "linkGames": "Link the games I played without an account, with this pseudo:",
         "linkPseudo": "Pseudo used in your games"
@@ -51,6 +62,121 @@
         "yes": "Yes",
         "no": "No"
     },
+    "cleanup": {
+        "title": "Cleanup of old data",
+        "adminOnly": "This page is reserved for the administrator.",
+        "loading": "Loading...",
+        "refresh": "Refresh",
+        "run": "Run now",
+        "rules": {
+            "title": "Rules",
+            "grids": "An archived grid is deleted after {months} months without activity.",
+            "accounts": "An account is deleted after {years} years without activity, with all the grids it created.",
+            "automaticOn": "The automatic cleanup is on.",
+            "automaticOff": "The automatic cleanup is off. You can still run the cleanup from this page."
+        },
+        "lastRun": {
+            "title": "Last cleanup",
+            "never": "The cleanup never ran.",
+            "automatic": "{date}, automatic",
+            "manual": "{date}, started by the administrator"
+        },
+        "deleted": "Deleted grids: {grids}. Deleted accounts: {accounts}.",
+        "failures": "Failed deletions: {count}. See the server log.",
+        "finished": "The cleanup is finished.",
+        "candidates": {
+            "title": "Data to delete",
+            "grids": "Archived grids to delete",
+            "noGrids": "No archived grid to delete.",
+            "accounts": "Accounts to delete",
+            "noAccounts": "No account to delete.",
+            "gridName": "Grid",
+            "creator": "Creator",
+            "noCreator": "Unknown",
+            "username": "Username",
+            "gridCount": "Created grids",
+            "lastActivity": "Last activity"
+        },
+        "confirm": {
+            "text": "Delete the old grids and accounts now? The deletion is permanent. All the grids created by the deleted accounts are deleted too, even if other players use them.",
+            "yes": "Delete permanently",
+            "no": "Cancel"
+        }
+    },
+    "staticPages": {
+        "footer": {
+            "label": "Information about the site",
+            "about": "About",
+            "legal": "Legal notice",
+            "contact": "Contact"
+        },
+        "about": {
+            "title": "About Twobingo",
+            "concept": {
+                "title": "A bingo without numbers",
+                "text": "Create a grid with the events that you expect, then play with your friends on the same grid. The goal is to show that some things are easy to predict, and that you are good at it.",
+                "examples": "Some ideas:",
+                "match": "During a tennis match: player A wins, player B breaks a racket, the score is 4-2 in the first set.",
+                "trip": "On a long road trip: a field with cows, an old truck, a stop sign."
+            },
+            "play": {
+                "title": "How to play",
+                "create": "Create: you need an account, with a username and a password. Choose the size of the grid (3x3, 4x4 or 5x5), its color and its theme, then write an event in each cell.",
+                "join": "Join: open the invitation link of a grid and choose a pseudo. You do not need an account. The creator can choose to approve each new player.",
+                "check": "Play: when you see an event, check its cell. You can also uncheck it. The grid changes for all the players in real time.",
+                "win": "Win: when all the cells are checked, all the players win together.",
+                "archive": "Archive: the creator can archive a grid. It is then read-only, and the players can still see it."
+            }
+        },
+        "legal": {
+            "title": "Legal notice",
+            "publisher": {
+                "title": "Publisher",
+                "text": "On this site, the owner of Twobingo is called \"The publisher\"."
+            },
+            "hosting": {
+                "title": "Hosting",
+                "text": "This site is hosted by: [HOSTING_PROVIDER]"
+            },
+            "data": {
+                "title": "Personal data",
+                "intro": "This is the data that Twobingo uses to work.",
+                "account": {
+                    "title": "Your account",
+                    "text": "If you create an account, the server saves your username, the avatar chosen for you, the creation date of the account and the date of your last login. Your password is not saved as you typed it: the server only saves a hash, a code used to check it."
+                },
+                "session": {
+                    "title": "Your session",
+                    "text": "When you log in, your browser receives a secret token. The server saves a hash of this token and the date of its last use. The token stops working when you log out, or after 30 days without use."
+                },
+                "games": {
+                    "title": "Your games",
+                    "text": "The server saves the grids that you create: their texts, their settings, the checked cells and the date of the last activity. For each grid that you join, with or without an account, it saves your pseudo, your color, the status of your request and its date. If you play without an account, it also saves a hash of the token that recognizes your browser. This token has no end date."
+                },
+                "visibility": {
+                    "title": "What the other players see",
+                    "text": "The creator of a grid sees your pseudo when you ask to join it. The approved players see the pseudos of the other approved players. The username of the creator is sent to the players of the grid."
+                },
+                "browser": {
+                    "title": "In your browser",
+                    "text": "The storage of your browser keeps your token, the language that you chose, your last pseudo if you play without an account, the last invitation that you opened, and if the server was online."
+                },
+                "security": {
+                    "title": "Security",
+                    "text": "To limit repeated attempts to log in, to register or to join a grid, the server keeps IP addresses and usernames in its memory. Its log contains the username and the IP address of failed and blocked logins, and the IP address of blocked registrations and blocked requests to join a grid."
+                },
+                "deletion": {
+                    "title": "Deletion",
+                    "text": "The creator of a grid can delete it: its cells and its list of players are deleted with it. An archived grid is deleted automatically after 12 months without activity. An account that is not used for 2 years is deleted automatically, with all the grids it created and its participations in the other grids. The publisher can turn off this automatic cleanup. You cannot delete your account from the site."
+                }
+            }
+        },
+        "contact": {
+            "title": "Contact",
+            "text": "For a question, a problem or a request about your data, write to the publisher:",
+            "address": "[CONTACT_EMAIL]"
+        }
+    },
     "gridCard": {
         "confirmDelete": "Are you sure?",
         "copySuccess": "Link copied successfully!",
@@ -59,13 +185,30 @@
         "pending": "Pending",
         "kicked": "Removed",
         "banned": "Banned",
-        "pendingMessage": "Your request is pending approval by the grid creator. Refresh this page once approved."
+        "pendingMessage": "Your request is pending approval by the grid creator. Refresh this page once approved.",
+        "actions": {
+            "play": "Play the grid \"{name}\"",
+            "share": "Share the link of the grid \"{name}\"",
+            "edit": "Edit the grid \"{name}\"",
+            "delete": "Delete the grid \"{name}\"",
+            "archive": "Archive the grid \"{name}\"",
+            "unarchive": "Unarchive the grid \"{name}\"",
+            "confirmDelete": "Yes, delete the grid \"{name}\"",
+            "cancelDelete": "No, keep the grid \"{name}\""
+        }
     },
     "gridEditor": {
         "joinMode": "Join mode",
         "joinModes": {
             "OPEN": "Open (anyone with the link)",
             "APPROVAL": "On approval"
+        },
+        "cellOrder": "Cell order",
+        "orderLocked": "The game has started: the cell order cannot change.",
+        "orderAndSizeLocked": "The game has started: the cell order and the size cannot change.",
+        "cellOrders": {
+            "FIXED": "Fixed (same for all players)",
+            "RANDOM": "Random (different for each player)"
         },
         "name": "Grid name",
         "description": "Description",
@@ -98,13 +241,19 @@
         "archivedReadonly": "This grid is archived and read-only.",
         "completed": "Grid complete! All the cells are checked: you won together.",
         "emptyCells": "This grid has empty cells. It cannot be played until the creator fills all the cells.",
-        "gridDeleted": "The grid \"{name}\" was deleted by its creator.",
+        "gridDeleted": "The grid \"{name}\" was deleted.",
         "notAllowed": "You cannot open this grid: your request is pending, or you were removed or banned from it.",
         "creator": "creator",
         "kickConfirm": "Remove {pseudo} from this grid? They will lose access to the grid at once.",
         "kicked": "You were removed from the grid \"{name}\" by its creator.",
         "banConfirm": "Ban {pseudo} from this grid? They will lose access at once and can never join again.",
-        "banned": "You were banned from the grid \"{name}\" by its creator."
+        "banned": "You were banned from the grid \"{name}\" by its creator.",
+        "actions": {
+            "approve": "Approve {pseudo}",
+            "reject": "Reject {pseudo}",
+            "kick": "Remove {pseudo}",
+            "ban": "Ban {pseudo}"
+        }
     },
     "joinGrid": {
         "title": "Join a grid",
@@ -115,6 +264,7 @@
         "orUseAccount": "Or use an account to find your games on any device:"
     },
     "errors": {
+        "server-unavailable": "The server does not answer. Please try again.",
         "generic": "Something went wrong. Please try again.",
         "E000-internal-error": "Something went wrong on the server. Please try again later.",
         "E001-invalid-token": "Your session is not valid any more. Please log in again.",
@@ -138,7 +288,7 @@
         "E019-grid-read-only": "This grid is archived and read-only.",
         "E020-participation-not-pending": "This request was already handled.",
         "E021-grid-name-required": "Please enter a grid name.",
-        "E022-grid-size-invalid": "The grid size is not valid.",
+        "E022-grid-size-invalid": "The grid size must be between 3 and 5.",
         "E023-cells-required": "The grid needs at least one cell.",
         "E024-too-many-cells": "The grid has more cells than its size allows.",
         "E025-cell-content-required": "Please write something in at least one cell.",
@@ -149,6 +299,19 @@
         "E030-participation-not-approved": "Only an approved player can be removed.",
         "E031-kick-needs-approval-mode": "You can only remove a player when the grid is in \"On approval\" mode. Ban the player instead.",
         "E032-participation-already-banned": "This player is already banned.",
-        "E033-grid-not-full": "This grid has empty cells. It cannot be played until the creator fills all the cells."
+        "E033-grid-not-full": "This grid has empty cells. It cannot be played until the creator fills all the cells.",
+        "E034-text-too-long": "This text is too long. Please make it shorter.",
+        "E035-password-too-weak": "This password is too weak. Use at least 8 characters, and avoid common passwords and your username.",
+        "E036-password-too-long": "This password is too long. Please choose a shorter one.",
+        "E037-too-many-login-attempts": "Too many failed logins. Please try again in 15 minutes.",
+        "E038-too-many-register-attempts": "Too many registrations. Please try again in 15 minutes.",
+        "E039-too-many-join-attempts": "Too many attempts to join this grid. Please try again in 15 minutes.",
+        "E040-cell-order-locked": "The game has started. The order of the cells cannot change.",
+        "E041-admin-only": "Only the administrator can do this."
+    },
+    "cell": {
+        "label": "Cell {position}",
+        "edit": "Edit cell {position}: {content}",
+        "editEmpty": "Edit cell {position}, empty"
     }
 }

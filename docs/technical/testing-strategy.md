@@ -15,6 +15,8 @@ spec that requires test coverage, to avoid repeating testing scope/tooling in ev
 
 - Unit tests with Vitest for components, stores (Pinia) and services.
 - See `agents/skills/unit-test-vue-pinia/SKILL.md` for detailed patterns used by the agentic assistant.
+- Accessibility: `frontend/src/__tests__/accessibility.spec.js` audits the main pages with axe. Add new pages to it. The
+  colour contrast is not checked, because jsdom does not draw the page.
 
 ## Scope
 

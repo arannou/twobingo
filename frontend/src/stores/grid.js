@@ -26,6 +26,8 @@ export const useGridStore = defineStore('grid', () => {
     const error = ref(null);
     // dashboard view: false = active grids, true = archived grids
     const filterArchived = ref(false);
+    // dashboard view: true = only the grids created by the user (TBBUG-017)
+    const filterOwner = ref(false);
     // participants of the selected grid: { approved: [], pending: [] }
     const participations = ref({ approved: [], pending: [] });
     // message shown once on the dashboard (e.g. the played grid was deleted)
@@ -360,6 +362,7 @@ export const useGridStore = defineStore('grid', () => {
         loading,
         error,
         filterArchived,
+        filterOwner,
         participations,
         infoMessage,
 

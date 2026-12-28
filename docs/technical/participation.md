@@ -11,7 +11,7 @@ See `Participation` entity in [database.md](./database.md). Key fields reused be
 - `user` — nullable reference to a registered `User` (null for anonymous/unregistered players)
 - `pseudo` — display name, always required (even for registered users, it can differ from `username`).
   Unique in a grid, case ignored (TB-10)
-- `guestToken` — secret of the browser of an anonymous player (TB-10); null for registered users
+- `guestTokenHash` — hash of the secret of the browser of an anonymous player (TB-10, TB-24); null for registered users
 - `color` — participant color on the grid
 - `status` — PENDING | APPROVED | KICKED | BANNED = whether the creator approved this participation, removed it
   for now (kick) or removed it forever (ban), see [Moderation](#moderation) (TB-22)
@@ -22,6 +22,23 @@ A grid has a `joinMode`, configured by its creator (see `TB-07_grid-join-setting
 - **OPEN (link)**: anyone with the grid link can join immediately, `status` is set to `APPROVED` automatically.
 - **APPROVAL**: joining creates a `Participation` with `status = PENDING`. The player cannot see/check cells
   until the creator approves the request. The creator can see list of pending requests in the Participant tab of their grid dashboard.
+
+## Order of the cells
+
+A grid has a `cellOrder`, chosen by its creator in the grid editor (TB-20):
+- **FIXED** (default): all the players see the cells in the order of the editor.
+- **RANDOM**: each player, creator included, has their own order in the play page. The editor keeps the fixed order.
+
+The backend computes the order from the id of the `Participation` (`CellShuffler`), so it is the same after a reload, on
+another device and when a guest creates an account. `GET /grids/{id}` and `GET /grids/user` send it as `displayOrder`:
+the first place shows the cell whose `position` is the first value, and so on. It is `null` for a fixed grid. Editing the
+text of a cell does not change the order; changing the size of the grid does.
+
+`cellOrder` is sent with `POST /grids` and `PUT /grids/{id}`. If it is missing, an update keeps the current value. An
+unknown value answers 400.
+
+When a game is started (at least one cell is checked), the cells do not move any more (decision 2026-12-23): changing
+the `cellOrder`, or the size of a random grid, answers 409 `E040-cell-order-locked`. The rest can still be edited.
 
 ## Joining protocol
 
@@ -48,7 +65,7 @@ no account is needed. In that case `Participation.user` is `null`. Anonymous par
 ### Guest token
 
 - `POST /join/{shareURL}` is public. Without `Authorization` header, the backend creates the participation with
-  a new random `guestToken` (UUID) and returns it in the answer (`guestToken` field), only this one time.
+  a new random `guestToken` (UUID) and returns it in the answer (`guestToken` field). The database only has its hash (TB-24). A guest token never expires.
 - The frontend keeps it in localStorage (`twobingo:guestToken`, with the last pseudo in `twobingo:guestPseudo`,
   see `frontend/src/services/guestSession.js`). It sends it as `Authorization: Bearer <guestToken>` when there is
   no account token, also for its next joins: all anonymous games of a browser share one guest token.
@@ -61,7 +78,7 @@ no account is needed. In that case `Participation.user` is `null`. Anonymous par
 - A guest token stops being valid when no participation has it any more: the creator rejected the request, deleted
   the grid, or the games were linked to an account. `POST /join/{shareURL}` handles an unknown token like no token
   (a new guest token is created). The other endpoints answer 401 `Invalid token`, and the frontend (`api.js`
-  `authFetch`) then removes the guest token from localStorage. A refused account token never removes it.
+  `authFetch`) then removes the refused token from localStorage. A refused account token never removes the guest token.
 
 ### Link to an account
 

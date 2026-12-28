@@ -30,17 +30,25 @@ const editedGrid = ref({
       theme: THEMES[0],
       gridColor: COLORS[0],
       joinMode: 'OPEN',
+      cellOrder: 'FIXED',
   })
 
 const JOIN_MODES = ['OPEN', 'APPROVAL']
+// TB-20: RANDOM = each player sees the cells in their own order; the preview always shows the fixed order
+const CELL_ORDERS = ['FIXED', 'RANDOM']
 // join mode as saved in backend, to only call the dedicated endpoint when it changed
 const savedJoinMode = ref(null)
 
-// join mode is a creator-only setting
-const canEditJoinMode = computed(() =>
+// join mode and cell order are creator-only settings
+const canEditCreatorSettings = computed(() =>
   mode.value === 'create' ||
   (!!userStore.currentUser.username && editedGrid.value.creatorUsername === userStore.currentUser.username)
 )
+
+// the cells do not move any more when a game is started (TB-20). Same rule as GridService in the backend:
+// a size change also gives another random order
+const isGameStarted = ref(false)
+const isSizeLocked = ref(false)
 
 onBeforeMount(() => {
   if (gridStore.selectedGrid?.id) {
@@ -68,7 +76,10 @@ onBeforeMount(() => {
 const loadGridData = (data) => {
       editedGrid.value = { ...data };
       editedGrid.value.joinMode = data.joinMode || 'OPEN';
+      editedGrid.value.cellOrder = data.cellOrder || 'FIXED';
       savedJoinMode.value = editedGrid.value.joinMode;
+      isGameStarted.value = (data.cells ?? []).some(cell => cell.isChecked);
+      isSizeLocked.value = isGameStarted.value && editedGrid.value.cellOrder === 'RANDOM';
       // find color object from COLORS array that matches the gridColor name
       const colorObj = COLORS.find(color => color.name === data.color)
       if (colorObj) {
@@ -144,7 +155,7 @@ const submit = () => {
     })
   } else if (mode.value === 'edit') {
     const gridId = gridStore.selectedGrid.id
-    const joinModeChanged = canEditJoinMode.value && editedGrid.value.joinMode !== savedJoinMode.value
+    const joinModeChanged = canEditCreatorSettings.value && editedGrid.value.joinMode !== savedJoinMode.value
     return gridStore.updateGrid(gridId, editedGrid.value).then(() => {
       if (joinModeChanged) {
         return gridStore.setJoinMode(gridId, editedGrid.value.joinMode)
@@ -165,18 +176,19 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="grid-editor">
-    <div class="form">
+    <form class="form" @submit.prevent="submit()">
       <div class="name-input">
         <label for="grid-name">{{ t('gridEditor.name') }}</label>
-        <input type="text" name="grid-name" id="grid-name" v-model="editedGrid.name" :placeholder="t('gridEditor.name')" autocomplete="off">
+        <input type="text" name="grid-name" id="grid-name" maxlength="255" v-model="editedGrid.name" :placeholder="t('gridEditor.name')" autocomplete="off">
       </div>
       <div class="description-input">
         <label for="grid-description">{{ t('gridEditor.description') }}</label>
-        <textarea name="grid-description" id="grid-description" v-model="editedGrid.description" :placeholder="t('gridEditor.descriptionPlaceholder')"></textarea>
+        <textarea name="grid-description" id="grid-description" maxlength="1000" v-model="editedGrid.description" :placeholder="t('gridEditor.descriptionPlaceholder')"></textarea>
       </div>
       <div class="size-selection">
         <label for="grid-size">{{ t('gridEditor.size') }}</label>
-        <select name="grid-size" id="grid-size" v-model="editedGrid.size">
+        <select name="grid-size" id="grid-size" v-model="editedGrid.size" :disabled="isSizeLocked"
+          :aria-describedby="isSizeLocked ? 'cell-order-locked' : null">
           <option value="3">3x3</option>
           <option value="4">4x4</option>
           <option value="5">5x5</option>
@@ -199,7 +211,7 @@ onBeforeUnmount(() => {
         </select>
       </div>
 
-      <div v-if="canEditJoinMode" class="join-mode-selection">
+      <div v-if="canEditCreatorSettings" class="join-mode-selection">
         <label for="grid-join-mode">{{ t('gridEditor.joinMode') }}</label>
         <select name="grid-join-mode" id="grid-join-mode" v-model="editedGrid.joinMode">
           <option v-for="joinMode in JOIN_MODES" :key="joinMode" :value="joinMode">
@@ -208,20 +220,33 @@ onBeforeUnmount(() => {
         </select>
       </div>
 
-      <div class="button-group">
-        <button type="submit" class="primary" @click="submit()">{{ t('gridEditor.save') }}</button>
-        <button type="submit" @click="router.push('/')">{{ t('gridEditor.cancel') }}</button>
+      <div v-if="canEditCreatorSettings" class="cell-order-selection">
+        <label for="grid-cell-order">{{ t('gridEditor.cellOrder') }}</label>
+        <select name="grid-cell-order" id="grid-cell-order" v-model="editedGrid.cellOrder" :disabled="isGameStarted"
+          :aria-describedby="isGameStarted ? 'cell-order-locked' : null">
+          <option v-for="cellOrder in CELL_ORDERS" :key="cellOrder" :value="cellOrder">
+            {{ t('gridEditor.cellOrders.' + cellOrder) }}
+          </option>
+        </select>
+        <small v-if="isGameStarted" id="cell-order-locked">
+          {{ t(isSizeLocked ? 'gridEditor.orderAndSizeLocked' : 'gridEditor.orderLocked') }}
+        </small>
       </div>
-      <div v-if="error" class="banner error-message">{{ t(error) }}</div>
 
-    </div>
+      <div class="button-group">
+        <button type="submit" class="primary">{{ t('gridEditor.save') }}</button>
+        <button type="button" @click="router.push('/')">{{ t('gridEditor.cancel') }}</button>
+      </div>
+      <div v-if="error" class="banner error-message" role="alert">{{ t(error) }}</div>
+
+    </form>
 
     <div class="preview">
-      <h3>{{ t('gridEditor.preview') }}</h3>
+      <h2 class="section-title">{{ t('gridEditor.preview') }}</h2>
       <div class="grid-preview" :class="'theme-' +editedGrid.theme" >
         <div class="grid-container" :class="'size-' +editedGrid.size + ' color-' + editedGrid.gridColor.name.toLowerCase().replace(/\s/g, '-')">
         <div v-for="n in parseInt(editedGrid.size)*parseInt(editedGrid.size)" :key="'row-' + n" class="grid-cell">
-            <CellComponent :data="cellsByPosition[n]" @update:cell="(cellData)  => handleCellUpdate(n, cellData)"/>
+            <CellComponent :data="cellsByPosition[n]" :position="n" @update:cell="(cellData)  => handleCellUpdate(n, cellData)"/>
         </div>
         </div>
       </div>
@@ -296,23 +321,29 @@ onBeforeUnmount(() => {
     grid-template-rows: repeat(5, 1fr);
   }
 
+  .grid-cell {
+    --focus: var(--text-on-light);
+    background-color: var(--cell-bg);
+  }
+
   &.color-black-and-white .grid-cell {
-    background-color: #fff;
+    --cell-bg: #fff;
     color: #000;
   }
 
   &.color-green .grid-cell {
-    background-color: #aaffaa;
+    --cell-bg: #aaffaa;
     color: #000;
   }
 
   &.color-blue .grid-cell {
-    background-color: #aaaaff;
+    --cell-bg: #aaaaff;
     color: #000;
   }
 
   .grid-cell:has(.checked) {
-    opacity: .7;
+    // darker background; the text and the checkbox keep their full contrast
+    background-color: color-mix(in srgb, var(--cell-bg) 70%, #404040);
   }
 }
 

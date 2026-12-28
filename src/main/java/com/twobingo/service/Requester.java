@@ -4,16 +4,16 @@ import com.twobingo.model.User;
 
 /**
  * Who sends a request: a registered user, or an anonymous player known by the guest token
- * of their browser (TB-10). Exactly one of the two values is set.
+ * of their browser (TB-10), as its hash (TB-24). Exactly one of the two values is set.
  */
-public record Requester(User user, String guestToken) {
+public record Requester(User user, String guestTokenHash) {
 
     public static Requester ofUser(User user) {
         return new Requester(user, null);
     }
 
-    public static Requester ofGuest(String guestToken) {
-        return new Requester(null, guestToken);
+    public static Requester ofGuest(String guestTokenHash) {
+        return new Requester(null, guestTokenHash);
     }
 
     public boolean isGuest() {
@@ -29,7 +29,7 @@ public record Requester(User user, String guestToken) {
             return false;
         }
         if (isGuest()) {
-            return guestToken != null && guestToken.equals(other.guestToken());
+            return guestTokenHash != null && guestTokenHash.equals(other.guestTokenHash());
         }
         return user.getId() != null && user.getId().equals(other.user().getId());
     }

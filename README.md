@@ -4,6 +4,17 @@ Twobingo is a app (backend and frontend) for a bingo-style grid application that
 
 ## Getting Started
 
+### With Docker
+
+The quickest way to run the whole application (PostgreSQL, backend and frontend):
+```bash
+cp .env.example .env        # then set POSTGRES_PASSWORD
+docker compose up --build
+```
+Open `http://localhost`. See [docs/technical/deployment.md](docs/technical/deployment.md) for the variables.
+
+### Without Docker
+
 ### Prerequisites
 - Java 25 or higher
 - Maven 3.6+
@@ -16,7 +27,9 @@ mvn clean install
 ```bash
 mvn spring-boot:run
 ```
-Or run the packaged JAR:
+This uses the `dev` profile: SQL logs, H2 console, stack traces.
+
+Or run the packaged JAR, without the development settings:
 ```bash
 java -jar target/twobingo-1.0.0.jar
 ```
@@ -32,7 +45,7 @@ spring.datasource.username=postgres
 spring.datasource.password=1234
 spring.datasource.driver-class-name=org.postgresql.Driver
 spring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect
-spring.jpa.hibernate.ddl-auto=update
+spring.jpa.hibernate.ddl-auto=validate
 ```
 Create the database before running the app:
 ```sql
@@ -47,7 +60,6 @@ spring.datasource.username=sa
 spring.datasource.password=
 spring.jpa.database-platform=org.hibernate.dialect.H2Dialect
 ```
-Enable the H2 console at `/h2-console` if needed.
 
 ## Tests
 
@@ -69,7 +81,7 @@ This produces an executable JAR in the `target/` folder.
 - User and grid relationships are managed through `Participation` entities.
 - The README focuses on backend usage; frontend files are located in the `frontend/` directory.
 1. **Hot Reload**: Press `Ctrl+Shift+F9` in IntelliJ or use DevTools to reload the application
-2. **Database Initialization**: Hibernate can auto-create tables with `spring.jpa.hibernate.ddl-auto=update`
+2. **Database Initialization**: Liquibase creates and updates the tables at startup
 3. **Logging**: Adjust logging levels in `application.properties` for debugging
 
 ## Technologies Used

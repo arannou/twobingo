@@ -4,6 +4,7 @@ import com.google.gson.annotations.Expose;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import com.twobingo.model.CellOrder;
 import com.twobingo.model.JoinMode;
 import com.twobingo.model.User;
 
@@ -25,6 +26,8 @@ public class GridDto {
     private Boolean isArchived = false;
     @Expose
     private JoinMode joinMode;
+    @Expose
+    private CellOrder cellOrder;
     @Expose
     private LocalDateTime createdAt;
     @Expose
@@ -98,6 +101,14 @@ public class GridDto {
 
     public void setJoinMode(JoinMode joinMode) {
         this.joinMode = joinMode;
+    }
+
+    public CellOrder getCellOrder() {
+        return cellOrder;
+    }
+
+    public void setCellOrder(CellOrder cellOrder) {
+        this.cellOrder = cellOrder;
     }
 
     public User getCreator() {

@@ -6,28 +6,31 @@ export const useNotificationStore = defineStore('notification', () => {
     const connectionStatus = ref(false);
     const notificationCenter = useNotificationCenter();
 
+    notificationCenter.on('connect', () => {
+        connectionStatus.value = true;
+    });
+    notificationCenter.on('disconnect', () => {
+        connectionStatus.value = false;
+    });
+
     /**
-     * Initialize notification center
+     * Open the real-time connection. Only the play page needs it: an open socket keeps the server running (TB-26).
      */
-    const initializeNotificationCenter = async (userId) => {
+    const start = async () => {
         try {
-            await notificationCenter.connect();
-            connectionStatus.value = notificationCenter.isSocketConnected();
-
-            // Listen to connection status changes
-            notificationCenter.on('connect', () => {
-                connectionStatus.value = true;
-            });
-
-            notificationCenter.on('disconnect', () => {
-                connectionStatus.value = false;
-            });
-
+            await notificationCenter.start();
         } catch (error) {
-            console.error('Failed to initialize notification center:', error);
+            console.error('Failed to open the real-time connection:', error);
         }
     };
 
+    /**
+     * Close the real-time connection
+     */
+    const stop = () => {
+        notificationCenter.stop();
+        connectionStatus.value = false;
+    };
 
     /**
      * Listen to a custom event
@@ -81,23 +84,15 @@ export const useNotificationStore = defineStore('notification', () => {
         }
     };
 
-    /**
-     * Disconnect notification center
-     */
-    const disconnect = () => {
-        notificationCenter.disconnect();
-        connectionStatus.value = false;
-    };
-
     return {
         connectionStatus,
-        initializeNotificationCenter,
+        start,
+        stop,
         onEvent,
         offEvent,
         emitEvent,
         joinGridRoom,
         leaveGridRoom,
         reconnect,
-        disconnect,
     };
 });

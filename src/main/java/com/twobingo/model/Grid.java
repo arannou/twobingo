@@ -36,9 +36,21 @@ public class Grid {
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
+    /**
+     * Creation, last checked cell or new player (TB-16). Not updatable here: only
+     * GridRepository.updateLastActivityAt changes it, so saving an older copy of the grid cannot restore an old date.
+     */
+    @Column(name = "last_activity_at", updatable = false)
+    private LocalDateTime lastActivityAt;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "join_mode", length = 20)
     private JoinMode joinMode = JoinMode.OPEN;
+
+    // no default value here: null in an update means "not sent" (see GridService.updateGrid)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cell_order", nullable = false, length = 20)
+    private CellOrder cellOrder;
 
     @Column(name = "share_url", length = 36, unique = true, updatable = false)
     private String shareURL;
@@ -147,12 +159,28 @@ public class Grid {
         this.createdAt = createdAt;
     }
 
+    public LocalDateTime getLastActivityAt() {
+        return lastActivityAt;
+    }
+
+    public void setLastActivityAt(LocalDateTime lastActivityAt) {
+        this.lastActivityAt = lastActivityAt;
+    }
+
     public JoinMode getJoinMode() {
         return joinMode;
     }
 
     public void setJoinMode(JoinMode joinMode) {
         this.joinMode = joinMode;
+    }
+
+    public CellOrder getCellOrder() {
+        return cellOrder;
+    }
+
+    public void setCellOrder(CellOrder cellOrder) {
+        this.cellOrder = cellOrder;
     }
 
     public String getShareURL() {
@@ -195,11 +223,15 @@ public class Grid {
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
+        lastActivityAt = createdAt;
         if (shareURL == null) {
             shareURL = UUID.randomUUID().toString();
         }
         if (joinMode == null) {
             joinMode = JoinMode.OPEN;
+        }
+        if (cellOrder == null) {
+            cellOrder = CellOrder.FIXED;
         }
     }
 
@@ -234,6 +266,7 @@ public class Grid {
         map.put("color", color);
         map.put("isArchived", Boolean.TRUE.equals(isArchived));
         map.put("joinMode", joinMode != null ? joinMode.name() : JoinMode.OPEN.name());
+        map.put("cellOrder", cellOrder != null ? cellOrder.name() : CellOrder.FIXED.name());
         map.put("shareURL", shareURL);
         map.put("creatorUsername", creator != null ? creator.getUsername() : "Creator not found");
         map.put("cells", cellsMap);

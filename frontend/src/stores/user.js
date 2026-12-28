@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { twobingoApi } from '../services/api';
 import { guestSession } from '../services/guestSession';
+import { INVALID_TOKEN_CODE } from '../services/apiError';
 
 export const useUserStore = defineStore('user', () => {
     // State
@@ -30,6 +31,10 @@ export const useUserStore = defineStore('user', () => {
         } catch (err) {
             error.value = err.message;
             console.error('Error getting connection', err);
+            // session expired: the API service forgot the token, unless a newer one was stored meanwhile
+            if (err.code === INVALID_TOKEN_CODE && !localStorage.getItem('connectionToken')) {
+                currentUser.value = {};
+            }
         } finally {
             loading.value = false;
         }
@@ -88,7 +93,6 @@ export const useUserStore = defineStore('user', () => {
                 username,
                 encryptedPassword
             );
-            console.log('User logged in:', user);
             currentUser.value = user;
             localStorage.setItem('connectionToken', user.connectionToken);
             return user;

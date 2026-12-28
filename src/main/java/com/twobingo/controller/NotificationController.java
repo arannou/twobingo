@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/notification")
-@CrossOrigin(origins = "*")
 public class NotificationController {
 
     @Autowired

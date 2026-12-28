@@ -9,7 +9,8 @@ button {
 }
 
 button:hover:not(:disabled) {
-    filter: brightness(110%);
+    // darker, so that white text stays readable
+    filter: brightness(90%);
 }
 
 button:disabled {

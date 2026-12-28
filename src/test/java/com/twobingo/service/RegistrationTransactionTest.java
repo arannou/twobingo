@@ -49,8 +49,8 @@ class RegistrationTransactionTest {
 
         User user = new User();
         user.setUsername(username);
-        user.setPassword("pwd");
-        assertThatThrownBy(() -> userService.registerUser(user, "guest-token", "Toto"))
+        user.setPassword("grid-secret-1");
+        assertThatThrownBy(() -> userService.registerUser(user, "guest-token", "Toto", "203.0.113.1"))
                 .isInstanceOf(IllegalStateException.class);
 
         assertThat(userRepository.findByUsername(username)).isEmpty();

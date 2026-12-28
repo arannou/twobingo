@@ -1,10 +1,19 @@
 
 // API Service for Backend Communication
-import { getAuthToken, guestSession } from './guestSession';
+import { forgetToken, getAuthToken } from './guestSession';
 import { errorFromResponse, INVALID_TOKEN_CODE } from './apiError';
+import { backendFetch } from './backend';
 
-const API_BASE_URL = 'http://localhost:8081/api/twobingo';
-
+// error of a request sent with a token. When the server does not know this token any more (guest: request
+// rejected, grid deleted, games linked to an account; account: session expired), forget it, so that the
+// next request does not send it again (review P1-1, TB-24)
+async function authErrorFromResponse(response, errorMessage, token) {
+    const error = await errorFromResponse(response, errorMessage);
+    if (error.code === INVALID_TOKEN_CODE) {
+        forgetToken(token);
+    }
+    return error;
+}
 
 // authenticated request helper; returns parsed JSON, or true for empty responses
 // the token is the account token, or the guest token of an anonymous player (TB-10)
@@ -17,19 +26,13 @@ async function authFetch(path, method, body, errorMessage, { tokenRequired = tru
     if (body !== undefined) {
         headers['Content-Type'] = 'application/json';
     }
-    const response = await fetch(`${API_BASE_URL}${path}`, {
+    const response = await backendFetch(path, {
         method,
         headers,
         body: body !== undefined ? JSON.stringify(body) : undefined,
     });
     if (!response.ok) {
-        const error = await errorFromResponse(response, errorMessage);
-        // the server does not know this guest token any more (request rejected, grid deleted, games linked
-        // to an account): forget it, so the next join creates a new one (review P1-1)
-        if (error.code === INVALID_TOKEN_CODE && token && token === guestSession.getToken()) {
-            guestSession.clear();
-        }
-        throw error;
+        throw await authErrorFromResponse(response, errorMessage, token);
     }
     if (response.status === 204) {
         return true;
@@ -42,7 +45,7 @@ export const twobingoApi = {
     // heathcheck endpoint
     async healthCheck() {
         try {
-            const response = await fetch(`${API_BASE_URL}/health`);
+            const response = await backendFetch('/health');
             if (response.ok) {
                 console.info('API is online');
                 sessionStorage.setItem("twobingo:online", true);
@@ -58,7 +61,7 @@ export const twobingoApi = {
 
     // user login
     async login(username, password) {
-        const response = await fetch(`${API_BASE_URL}/users/login`, {
+        const response = await backendFetch('/users/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ username, password }),
@@ -71,7 +74,7 @@ export const twobingoApi = {
 
     // user logout
     async logout(token) {
-        const response = await fetch(`${API_BASE_URL}/users/logout`, {
+        const response = await backendFetch('/users/logout', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -90,7 +93,7 @@ export const twobingoApi = {
             body.guestToken = guestToken;
             body.pseudo = pseudo;
         }
-        const response = await fetch(`${API_BASE_URL}/users/register`, {
+        const response = await backendFetch('/users/register', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body),
@@ -103,14 +106,14 @@ export const twobingoApi = {
     async validateToken(token) {
         await this.healthCheck();
         // authenticate with token as auth header
-        const response = await fetch(`${API_BASE_URL}/validate-token`, {
+        const response = await backendFetch('/validate-token', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${token}`
             }
         });
-        if (!response.ok) throw await errorFromResponse(response, 'Token validation failed');
+        if (!response.ok) throw await authErrorFromResponse(response, 'Token validation failed', token);
         return response.json();
     },
 
@@ -132,7 +135,7 @@ export const twobingoApi = {
         if (!token) {
             throw new Error('No authentication token found');
         }
-        const response = await fetch(`${API_BASE_URL}/grids`, {
+        const response = await backendFetch('/grids', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -140,7 +143,7 @@ export const twobingoApi = {
             },
             body: JSON.stringify(gridData),
         });
-        if (!response.ok) throw await errorFromResponse(response, 'Failed to create grid');
+        if (!response.ok) throw await authErrorFromResponse(response, 'Failed to create grid', token);
         return response.json();
     },
 
@@ -149,7 +152,7 @@ export const twobingoApi = {
         if (!token) {
             throw new Error('No authentication token found');
         }
-        const response = await fetch(`${API_BASE_URL}/grids/${id}`, {
+        const response = await backendFetch(`/grids/${id}`, {
             method: 'PUT',
             headers: {
                 'Content-Type': 'application/json',
@@ -157,7 +160,7 @@ export const twobingoApi = {
             },
             body: JSON.stringify(gridData),
         });
-        if (!response.ok) throw await errorFromResponse(response, 'Failed to update grid');
+        if (!response.ok) throw await authErrorFromResponse(response, 'Failed to update grid', token);
         return response.json();
     },
 
@@ -215,6 +218,19 @@ export const twobingoApi = {
     async rejectParticipation(gridId, participationId) {
         return authFetch(`/grids/${gridId}/participations/${participationId}`, 'DELETE', undefined,
             'Failed to reject participant');
+    },
+
+
+    /* -------------- ADMIN (TB-16) --------------*/
+
+    // admin-only: cleanup rules, grids and accounts that a cleanup would delete now, and the last run
+    async getCleanupStatus() {
+        return authFetch('/admin/cleanup', 'GET', undefined, 'Failed to fetch the cleanup');
+    },
+
+    // admin-only: run the cleanup now; returns the run (date, number of deleted grids and accounts, failures)
+    async runCleanup() {
+        return authFetch('/admin/cleanup', 'POST', undefined, 'Failed to run the cleanup');
     }
 
 };

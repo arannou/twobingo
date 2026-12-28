@@ -62,3 +62,7 @@ Thumbs.db
 *.sage.json
 *.sublime-workspace
 uploads/images/*
+
+# Firebase
+.firebase/
+.firebaserc

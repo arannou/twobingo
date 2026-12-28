@@ -273,3 +273,91 @@ databaseChangeLog:
             tableName: participation
             columnNames: grid_id, pseudo_key
             constraintName: uk_participation_grid_pseudo_key
+
+
+  # ---------------------------------------------------------------------------
+  # 008 - TB-24: the connection tokens and the guest tokens are stored as SHA-256 hashes (64 characters).
+  # A connection token expires after 30 days without use. The existing sessions stay open: their 30 days start now.
+  # ---------------------------------------------------------------------------
+  - changeSet:
+      id: 008-token-hash-columns
+      author: twobingo
+      changes:
+        - renameColumn:
+            tableName: useraccount
+            oldColumnName: connection_token
+            newColumnName: connection_token_hash
+            columnDataType: VARCHAR(255)
+        - renameColumn:
+            tableName: participation
+            oldColumnName: guest_token
+            newColumnName: guest_token_hash
+            columnDataType: VARCHAR(36)
+        - modifyDataType:
+            tableName: participation
+            columnName: guest_token_hash
+            newDataType: VARCHAR(64)
+        - addColumn:
+            tableName: useraccount
+            columns:
+              - column: { name: connection_token_used_at, type: TIMESTAMP }
+        - sql:
+            sql: >
+              UPDATE useraccount SET connection_token_used_at = CURRENT_TIMESTAMP
+              WHERE connection_token_hash IS NOT NULL
+
+  - changeSet:
+      id: 008-hash-tokens
+      author: twobingo
+      changes:
+        - customChange:
+            class: com.twobingo.db.HashTokens
+
+  # ---------------------------------------------------------------------------
+  # 009 - TB-20: order of the cells for the players (FIXED | RANDOM). The existing grids keep the fixed order.
+  # ---------------------------------------------------------------------------
+  - changeSet:
+      id: 009-grid-cell-order
+      author: twobingo
+      changes:
+        - addColumn:
+            tableName: grid
+            columns:
+              - column: { name: cell_order, type: VARCHAR(20), defaultValue: FIXED, constraints: { nullable: false } }
+
+  # ---------------------------------------------------------------------------
+  # 010 - TB-16: cleanup of the old data. The last activity of the existing grids is not known: their 12 months start now.
+  # ---------------------------------------------------------------------------
+  - changeSet:
+      id: 010-useraccount-is-admin
+      author: twobingo
+      changes:
+        - addColumn:
+            tableName: useraccount
+            columns:
+              - column: { name: is_admin, type: BOOLEAN, defaultValueBoolean: false, constraints: { nullable: false } }
+
+  - changeSet:
+      id: 010-grid-last-activity-at
+      author: twobingo
+      changes:
+        - addColumn:
+            tableName: grid
+            columns:
+              - column: { name: last_activity_at, type: TIMESTAMP }
+        - sql:
+            sql: UPDATE grid SET last_activity_at = CURRENT_TIMESTAMP
+
+  - changeSet:
+      id: 010-cleanup-run
+      author: twobingo
+      changes:
+        - createTable:
+            tableName: cleanup_run
+            columns:
+              - column: { name: id, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, nullable: false } }
+              - column: { name: run_at, type: TIMESTAMP, constraints: { nullable: false } }
+              - column: { name: is_automatic, type: BOOLEAN, constraints: { nullable: false } }
+              - column: { name: deleted_grids, type: INT, constraints: { nullable: false } }
+              - column: { name: deleted_accounts, type: INT, constraints: { nullable: false } }
+              - column: { name: failures, type: INT, constraints: { nullable: false } }

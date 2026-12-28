@@ -1,10 +1,14 @@
-import { describe, it, expect, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { describe, it, expect, afterEach, vi } from 'vitest'
+import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { createTestingPinia } from '@pinia/testing'
 import GridParticipants from '../GridParticipants.vue'
 import { useGridStore } from '../../../stores/grid'
+import enUS from '../../../locales/en-US.json'
+import frFR from '../../../locales/fr-FR.json'
 
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key) => key }) }))
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key, params) => (params ? `${key} ${params.pseudo}` : key) }) }))
+
+enableAutoUnmount(afterEach)
 
 const participations = {
   approved: [
@@ -24,6 +28,7 @@ const mountParticipants = (isCreator, joinMode = 'APPROVAL') => {
   gridStore.banParticipation.mockResolvedValue(participations)
   const wrapper = mount(GridParticipants, {
     props: { gridId: 3, isCreator, joinMode },
+    attachTo: document.body,
     global: { plugins: [pinia] },
   })
   return { wrapper, gridStore }
@@ -145,5 +150,59 @@ describe('GridParticipants ban action (TB-22)', () => {
     await flushPromises()
 
     expect(wrapper.find('.error-message').text()).toBe('This player is already banned.')
+  })
+})
+
+describe('GridParticipants accessibility (TB-11)', () => {
+  it('names the action buttons with the participant', () => {
+    const { wrapper } = mountParticipants(true)
+    const names = (pseudo) => rowOf(wrapper, pseudo).findAll('button').map((button) => button.attributes('aria-label'))
+
+    expect(names('Ann')).toEqual(['gridPlayer.actions.kick Ann', 'gridPlayer.actions.ban Ann'])
+    expect(names('Bob')).toEqual(
+      ['gridPlayer.actions.approve Bob', 'gridPlayer.actions.reject Bob', 'gridPlayer.actions.ban Bob'])
+  })
+
+  it.each([['English', enUS], ['French', frFR]])('keeps the visible text in the button names in %s', (_, texts) => {
+    for (const action of ['approve', 'reject', 'kick', 'ban']) {
+      expect(texts.gridPlayer.actions[action]).toContain(texts.verb[action])
+    }
+  })
+
+  it('moves the focus into the confirmation, and back to the button on Escape', async () => {
+    const { wrapper, gridStore } = mountParticipants(true)
+
+    await rowOf(wrapper, 'Ann').find('.ban-button').trigger('click')
+    await flushPromises()
+    const no = rowOf(wrapper, 'Ann').find('.confirm-no')
+    expect(document.activeElement).toBe(no.element)
+
+    await no.trigger('keydown', { key: 'Escape' })
+    await flushPromises()
+    expect(wrapper.find('.confirm').exists()).toBe(false)
+    expect(document.activeElement).toBe(rowOf(wrapper, 'Ann').find('.ban-button').element)
+    expect(gridStore.banParticipation).not.toHaveBeenCalled()
+  })
+
+  it('does not lose the focus after a confirmed action', async () => {
+    const { wrapper } = mountParticipants(true)
+
+    await rowOf(wrapper, 'Ann').find('.kick-button').trigger('click')
+    await rowOf(wrapper, 'Ann').find('.confirm-yes').trigger('click')
+    await flushPromises()
+
+    expect(document.activeElement).toBe(wrapper.find('h3').element)
+  })
+
+  it('announces an error and gives the focus back to the button', async () => {
+    const { wrapper, gridStore } = mountParticipants(true)
+    gridStore.kickParticipation.mockRejectedValue(new Error('Server error'))
+
+    await rowOf(wrapper, 'Ann').find('.kick-button').trigger('click')
+    await rowOf(wrapper, 'Ann').find('.confirm-yes').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('.error-message').attributes('role')).toBe('alert')
+    expect(document.activeElement).toBe(rowOf(wrapper, 'Ann').find('.kick-button').element)
   })
 })

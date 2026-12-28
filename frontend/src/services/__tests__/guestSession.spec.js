@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { guestSession, getAuthToken } from '../guestSession'
+import { forgetToken, guestSession, getAuthToken } from '../guestSession'
 
 describe('guestSession', () => {
   beforeEach(() => {
@@ -27,6 +27,29 @@ describe('guestSession', () => {
 
     expect(guestSession.getToken()).toBeNull()
     expect(guestSession.getPseudo()).toBeNull()
+  })
+
+  describe('forgetToken', () => {
+    it('forgets the account token and keeps the guest token', () => {
+      guestSession.save('guest-1', 'Toto')
+      localStorage.setItem('connectionToken', 'user-1')
+
+      forgetToken('user-1')
+
+      expect(localStorage.getItem('connectionToken')).toBeNull()
+      expect(getAuthToken()).toBe('guest-1')
+    })
+
+    it('keeps the stored tokens when another token is refused', () => {
+      guestSession.save('guest-1', 'Toto')
+      localStorage.setItem('connectionToken', 'user-2')
+
+      forgetToken('user-1')
+      forgetToken(null)
+
+      expect(localStorage.getItem('connectionToken')).toBe('user-2')
+      expect(guestSession.getToken()).toBe('guest-1')
+    })
   })
 
   describe('getAuthToken', () => {

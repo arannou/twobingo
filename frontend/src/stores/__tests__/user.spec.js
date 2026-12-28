@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { useUserStore } from '../user'
 import { twobingoApi } from '../../services/api'
@@ -12,6 +12,21 @@ vi.mock('../../services/api', () => ({
   },
 }))
 
+// use the real API service on top of a fake fetch, to test the store with real server answers
+async function useRealApi(method, fetchMock) {
+  const actual = await vi.importActual('../../services/api')
+  twobingoApi[method].mockImplementation((...args) => actual.twobingoApi[method](...args))
+  vi.stubGlobal('fetch', fetchMock)
+}
+
+function answer(status, code) {
+  return vi.fn().mockResolvedValue({
+    ok: false,
+    status,
+    text: () => Promise.resolve(JSON.stringify({ code, message: 'backend text' })),
+  })
+}
+
 const user = { id: 1, username: 'ann', connectionToken: 'token-1' }
 
 describe('user store', () => {
@@ -24,6 +39,10 @@ describe('user store', () => {
     localStorage.clear()
     setActivePinia(createPinia())
     store = useUserStore()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
   })
 
   describe('getLoggedUser', () => {
@@ -58,6 +77,49 @@ describe('user store', () => {
 
       expect(store.error).toBe('Invalid token')
       expect(store.loading).toBe(false)
+    })
+  })
+
+  describe('getLoggedUser with an expired session (TB-24)', () => {
+    beforeEach(() => {
+      vi.spyOn(console, 'info').mockImplementation(() => {})
+      localStorage.setItem('connectionToken', 'token-1')
+      store.currentUser = user
+    })
+
+    it('forgets the token and the user on E001', async () => {
+      await useRealApi('validateToken', answer(401, 'E001-invalid-token'))
+
+      await store.getLoggedUser()
+
+      expect(localStorage.getItem('connectionToken')).toBeNull()
+      expect(store.currentUser).toEqual({})
+      expect(store.error).toBe('Your session is not valid any more. Please log in again.')
+    })
+
+    it.each([
+      ['a server error', answer(500, 'E000-internal-error')],
+      ['a network error', vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))],
+    ])('keeps the token and the user on %s', async (_name, fetchMock) => {
+      await useRealApi('validateToken', fetchMock)
+
+      await store.getLoggedUser()
+
+      expect(localStorage.getItem('connectionToken')).toBe('token-1')
+      expect(store.currentUser).toEqual(user)
+      expect(store.error).toBeTruthy()
+    })
+
+    it('keeps the user who logged in while the old token was checked', async () => {
+      await useRealApi('validateToken', vi.fn().mockImplementation(async () => {
+        localStorage.setItem('connectionToken', 'token-2')
+        return answer(401, 'E001-invalid-token')()
+      }))
+
+      await store.getLoggedUser()
+
+      expect(localStorage.getItem('connectionToken')).toBe('token-2')
+      expect(store.currentUser).toEqual(user)
     })
   })
 
@@ -129,6 +191,27 @@ describe('user store', () => {
       expect(twobingoApi.login).toHaveBeenCalledWith('ann', btoa('secret'))
       expect(result).toEqual(user)
       expect(localStorage.getItem('connectionToken')).toBe('token-1')
+    })
+
+    it('does not print the user or the token (TB-24)', async () => {
+      twobingoApi.login.mockResolvedValue(user)
+
+      await store.login('ann', 'secret')
+
+      expect(console.log).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['en-US', 'Too many failed logins. Please try again in 15 minutes.'],
+      ['fr-FR', 'Trop de connexions échouées. Veuillez réessayer dans 15 minutes.'],
+    ])('shows the translated text when the login is blocked, in %s (TB-24)', async (locale, text) => {
+      localStorage.setItem('locale', locale)
+      await useRealApi('login', answer(429, 'E037-too-many-login-attempts'))
+
+      expect(await store.login('ann', 'secret')).toBeUndefined()
+
+      expect(store.error).toBe(text)
+      expect(localStorage.getItem('connectionToken')).toBeNull()
     })
 
     it('stores the error for wrong credentials', async () => {

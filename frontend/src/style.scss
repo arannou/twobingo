@@ -3,15 +3,24 @@
 @use "inputs";
 
 :root {
-  --text: #6b6375;
+  --text: #5c5466;
   --text-h: #08060d;
   --bg: #fff;
   --bg-highlight: #d6d6d6;
+  // text on a coloured background that is the same in both themes
+  --text-on-light: #08060d;
+  --text-on-dark: #fff;
+  --link: #0000ee;
+  // colour of the keyboard focus outline
+  --focus: var(--text-h);
 
-  --accent: #aa3bff;
+  // white text on --accent and --secondary needs a contrast of 4.5:1
+  --accent: #a02df5;
   --accent-bg: rgba(170, 59, 255, 0.1);
   --accent-border: rgba(170, 59, 255, 0.5);
-  --secondary: #667eea;
+  --secondary: #5468d6;
+  --success: #2a802a;
+  --failure: #c62828;
   --red: #c82333;
   --yellow: #f4e948;
   --info: #4687ee;
@@ -43,18 +52,30 @@
     --text-h: #f3f4f6;
     --bg: #16171d;
     --bg-highlight: rgb(85, 87, 100);
-    --accent: #c084fc;
+    --link: #d0d3ff;
     --accent-bg: rgba(192, 132, 252, 0.15);
     --accent-border: rgba(192, 132, 252, 0.5);
     --shadow:
       rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
   }
 
+  ::placeholder {
+    color: #b5b5b5;
+  }
 }
 
 body {
   margin: 0;
   background: var(--bg);
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+a {
+  color: var(--link);
 }
 
 h1,
@@ -83,6 +104,15 @@ h2 {
   }
 }
 
+// h2 inside a page: same look as the text around, only bigger
+h2.section-title {
+  font: inherit;
+  font-size: 1.17em;
+  font-weight: bold;
+  letter-spacing: inherit;
+  margin: 0;
+}
+
 p {
   margin: 0;
 }
@@ -98,7 +128,7 @@ button {
 
   &:hover {
     cursor: pointer;
-    filter: brightness(105%);
+    filter: brightness(90%);
   }
 }
 

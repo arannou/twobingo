@@ -6,6 +6,7 @@ import com.twobingo.exceptions.ForbiddenException;
 import com.twobingo.exceptions.NotFoundException;
 import com.twobingo.exceptions.ValidationException;
 import com.twobingo.model.Cell;
+import com.twobingo.model.CellOrder;
 import com.twobingo.model.Grid;
 import com.twobingo.model.JoinMode;
 import com.twobingo.model.Participation;
@@ -20,8 +21,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -56,11 +60,29 @@ public class GridService {
         return gridRepository.findByCreator(creator);
     }
 
+    /** Biggest grid that the editor can create (5x5). */
+    static final int MAX_GRID_SIZE = 5;
+
+    // same as the length of the columns
+    static final int MAX_NAME_LENGTH = 255;
+    static final int MAX_DESCRIPTION_LENGTH = 1000;
+    static final int MAX_THEME_LENGTH = 100;
+    static final int MAX_COLOR_LENGTH = 50;
+    static final int MAX_CONTENT_LENGTH = 1000;
+
+    /** TB-19: refuse a text that does not fit in its column (it was an error 500). */
+    private static void checkLength(String field, String text, int max) throws ValidationException {
+        if (text != null && text.length() > max) {
+            throw new ValidationException(ErrorCode.TEXT_TOO_LONG,
+                    field + " cannot be longer than " + max + " characters");
+        }
+    }
+
     private Boolean isValidGrid(Grid grid) throws ValidationException {
         if (grid.getName() == null || grid.getName().isEmpty()) {
             throw new ValidationException(ErrorCode.GRID_NAME_REQUIRED);
         }
-        if (grid.getSize() == null || grid.getSize() <= 0) {
+        if (grid.getSize() == null || grid.getSize() <= 0 || grid.getSize() > MAX_GRID_SIZE) {
             throw new ValidationException(ErrorCode.GRID_SIZE_INVALID);
         }
         // TBBUG-001: a grid without a cell list is invalid (it was a NullPointerException)
@@ -76,9 +98,67 @@ public class GridService {
         if (!hasContent) {
             throw new ValidationException(ErrorCode.CELL_CONTENT_REQUIRED);
         }
+        checkLength("Name", grid.getName(), MAX_NAME_LENGTH);
+        checkLength("Description", grid.getDescription(), MAX_DESCRIPTION_LENGTH);
+        checkLength("Theme", grid.getTheme(), MAX_THEME_LENGTH);
+        checkLength("Color", grid.getColor(), MAX_COLOR_LENGTH);
+        for (Cell cell : grid.getCells()) {
+            if (cell != null) {
+                checkLength("Cell content", cell.getContent(), MAX_CONTENT_LENGTH);
+            }
+        }
 
         return true;
     }
+
+    /**
+     * The existing cells of a grid by id, after checking that the update only touches this grid (TBBUG-014):
+     * a cell id of another grid is refused like an unknown id, and new cells cannot make the grid bigger than
+     * its size. Nothing is saved before this check.
+     */
+    private Map<Long, Cell> checkCellsOfGrid(Long gridId, Grid gridDetails)
+            throws ValidationException, NotFoundException {
+        Map<Long, Cell> existingCells = new HashMap<>();
+        for (Cell cell : cellRepository.findByGrid_Id(gridId)) {
+            existingCells.put(cell.getId(), cell);
+        }
+        long newCells = 0;
+        for (Cell cell : gridDetails.getCells()) {
+            if (cell == null) {
+                continue;
+            }
+            if (cell.getId() == null) {
+                newCells++;
+            } else if (!existingCells.containsKey(cell.getId())) {
+                logger.warn("Update refused: cell {} is not in grid {}", cell.getId(), gridId);
+                throw new NotFoundException(ErrorCode.CELL_NOT_FOUND);
+            }
+        }
+        if (newCells > 0 && existingCells.size() + newCells > (long) gridDetails.getSize() * gridDetails.getSize()) {
+            throw new ValidationException(ErrorCode.TOO_MANY_CELLS);
+        }
+        return existingCells;
+    }
+
+    /**
+     * When a game is started (at least one cell is checked), the cells do not move any more for the players
+     * (decision 2026-12-23): the cell order is locked, and also the size of a random grid, because the random order
+     * depends on it (see {@link com.twobingo.model.CellShuffler}).
+     */
+    private static void checkCellOrderNotLocked(Grid grid, Grid gridDetails, Map<Long, Cell> existingCells)
+            throws ConflictException {
+        boolean orderChanges = gridDetails.getCellOrder() != null && gridDetails.getCellOrder() != grid.getCellOrder();
+        boolean shuffleChanges = grid.getCellOrder() == CellOrder.RANDOM
+                && !gridDetails.getSize().equals(grid.getSize());
+        if (!orderChanges && !shuffleChanges) {
+            return;
+        }
+        if (existingCells.values().stream().anyMatch(cell -> Boolean.TRUE.equals(cell.getIsChecked()))) {
+            logger.warn("Update refused: the game of grid {} is started, its cell order is locked", grid.getId());
+            throw new ConflictException(ErrorCode.CELL_ORDER_LOCKED);
+        }
+    }
+
     public Grid createGrid(Grid grid) throws ValidationException {
         isValidGrid(grid);
         // for each cell in grid.cells, create a new Cell object and set its grid
@@ -88,6 +168,7 @@ public class GridService {
             for (Cell cell : grid.getCells()) {
                 if (cell == null)
                     continue;
+                cell.setIsChecked(Boolean.TRUE.equals(cell.getIsChecked()));
                 createdCells.add(cellRepository.save(cell));
             }
         }
@@ -100,11 +181,15 @@ public class GridService {
     }
 
     /**
-     * Update the name, description, size, theme, color and cells of a grid.
+     * Update the name, description, size, theme, color, cell order and cells of a grid.
+     * The cell order does not change if it is not sent (TB-20). The checks of the cells never change (TBBUG-016).
      *
      * @throws ValidationException   if the new grid data is not valid
      * @throws ConflictException     if the grid is archived (GRID_READ_ONLY):
-     *                               archived grids are read-only (TBBUG-010)
+     *                               archived grids are read-only (TBBUG-010);
+     *                               or if the cells would move during a game (CELL_ORDER_LOCKED, TB-20)
+     * @throws NotFoundException     if the grid does not exist, or if a cell id is not a cell of this grid
+     *                               (TBBUG-014)
      */
     public Grid updateGrid(@NonNull Long id, Grid gridDetails) throws ValidationException, NotFoundException, ConflictException {
         isValidGrid(gridDetails);
@@ -115,25 +200,27 @@ public class GridService {
                 logger.warn("Update refused: grid {} is archived", id);
                 throw new ConflictException(ErrorCode.GRID_READ_ONLY);
             }
+            Map<Long, Cell> existingCells = checkCellsOfGrid(id, gridDetails);
+            checkCellOrderNotLocked(grid, gridDetails, existingCells);
             grid.setName(gridDetails.getName());
             grid.setDescription(gridDetails.getDescription());
             grid.setSize(gridDetails.getSize());
             grid.setTheme(gridDetails.getTheme());
             grid.setColor(gridDetails.getColor());
+            if (gridDetails.getCellOrder() != null) {
+                grid.setCellOrder(gridDetails.getCellOrder());
+            }
             // isArchived, joinMode and creator are not editable here: archive and join mode
             // have dedicated creator-only operations, the creator never changes.
             Grid updatedGrid = gridRepository.save(grid);
             for (Cell cellDetails : gridDetails.getCells()) {
-                Long cellId = cellDetails.getId();
-                Cell cell = new Cell();
-                if (cellId != null) {
-                    Optional<Cell> cellOpt = cellRepository.findById(cellId);
-                    if (cellOpt.isPresent()) {
-                        cell = cellOpt.get();
-                    }
+                if (cellDetails == null) {
+                    continue;
                 }
+                Cell cell = cellDetails.getId() != null ? existingCells.get(cellDetails.getId()) : new Cell();
                 cell.setContent(cellDetails.getContent());
-                cell.setIsChecked(cellDetails.getIsChecked());
+                // isChecked is not editable here: the editor may have an old state, and the checks of the players
+                // made since then would be lost (TBBUG-016). See checkCell.
                 cell.setPosition(cellDetails.getPosition());
                 cell.setGrid(updatedGrid);
 
@@ -148,7 +235,8 @@ public class GridService {
 
     /**
      * Archive or unarchive a grid. Only the grid creator is allowed to do it.
-     * Cells and participations are kept untouched.
+     * Cells and participations are kept untouched. This is not an activity of the grid (decision 2026-12-25): a grid
+     * not played for 12 months is deleted by the next cleanup after it is archived (TB-16).
      */
     public Grid setArchived(@NonNull Long gridId, User user, boolean archived)
             throws ForbiddenException, NotFoundException {
@@ -232,6 +320,7 @@ public class GridService {
         }
         boolean wasChecked = Boolean.TRUE.equals(cell.getIsChecked());
         cell.setIsChecked(Boolean.TRUE.equals(checked));
+        gridRepository.updateLastActivityAt(grid.getId(), LocalDateTime.now());
         Cell saved = cellRepository.save(cell);
         gridSyncService.notifyCellChanged(saved);
         // only the check that completes the grid sends the event, not a second check of the same cell

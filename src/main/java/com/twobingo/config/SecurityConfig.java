@@ -37,6 +37,9 @@ public class SecurityConfig {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private AllowedOrigins allowedOrigins;
+
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -45,8 +48,8 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOriginPatterns(
-                Arrays.asList("http://localhost:5173", "http://localhost", "http://localhost:80"));
+        // TB-19: only the configured frontend origins (twobingo.cors.allowed-origins), never "*"
+        configuration.setAllowedOrigins(allowedOrigins.getOrigins());
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
         configuration.setAllowedHeaders(Arrays.asList("*"));
         configuration.setExposedHeaders(Arrays.asList("Authorization"));

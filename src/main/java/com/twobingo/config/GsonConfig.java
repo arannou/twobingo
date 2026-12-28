@@ -2,6 +2,7 @@ package com.twobingo.config;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.twobingo.model.CellOrder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -21,6 +22,7 @@ public class GsonConfig {
                 .serializeNulls()
                 .registerTypeAdapter(LocalDateTime.class, new LocalDateTimeTypeAdapter())
                 .registerTypeAdapter(LocalDate.class, new LocalDateTypeAdapter())
+                .registerTypeAdapter(CellOrder.class, new CellOrderDeserializer())
                 .create();
     }
 }
