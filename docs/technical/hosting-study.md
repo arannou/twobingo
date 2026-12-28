@@ -153,6 +153,19 @@ query, wakes up in 0.5 second to a few seconds. Above the free plan: $0.106 per 
 At the free limit, the database stops until the next month. The connections are cut when it sleeps: the connection pool
 (HikariCP) must accept it. Google Cloud SQL is not billed by use: from about $8 per month, always on.
 
+**Other databases** (compared on 2026-12-24, mostly from search results: check the prices again). Decision: **stay on Neon free,
+with a daily copy** ([backup.md](./backup.md)).
+
+| Database | Cost per month | Backups | Work | Remark |
+|----------|----------------|---------|------|--------|
+| **Neon free + daily copy** (chosen) | about €0 | 6 hours of history + 1 copy per day | Done | Up to one day of data can be lost |
+| Neon Launch | about $2 to $7 for 60 h of play (estimate) | up to 7 days of history | None | The next step if one day is too much |
+| Google Cloud SQL | about $8 + storage | Automatic, billed separately | Settings | Always on |
+| Supabase free | €0 | None | Settings | Stops after one week without use. Paid plan: $25 |
+| CockroachDB Basic | €0 within $15 of free use, card needed | Daily, retention not confirmed | Migrations and queries to test | Not a real PostgreSQL |
+| Firestore | €0 within the free limits | Paid | Large: all the data access | No unique constraint, no Liquibase |
+| SQLite + Litestream | some cents | Continuous copy | Medium | Recent data can be lost when the server stops |
+
 #### What the application must accept
 
 1. **Cold start.** The first visitor waits for Java and the database. Measured in a local container with 1 CPU and 1 GB: the
@@ -202,11 +215,11 @@ client address in the logs.
 | ~~Waiting message~~ (done, TB-26) | "The server is starting" when the first answer is slow, with a new try. | 2 | D |
 | ~~Sleeping database~~ (done, TB-26) | HikariCP settings for a database that cuts the connections; tested with Neon. | 2 | C, D |
 | Deploy on Firebase and Cloud Run (files ready, TB-26) | `firebase.json`, Cloud Run settings (1 instance at most, 60 min timeout, trusted proxy), secrets, budget alert, guide in `deployment.md`. | 5 | D |
-| Backups | Daily `pg_dump` kept 7 days, restore procedure. Neon free only keeps 6 hours of history. | 2 | All |
+| ~~Backups~~ (files ready, TB-26) | Daily `pg_dump` kept 7 days, restore procedure. Neon free only keeps 6 hours of history. | 2 | All |
 | HTTPS with Caddy | Caddy service in a `docker-compose.prod.yml`, domain in `.env`. | 2 | A |
 | Server setup guide | Create the VPS, firewall, Docker, first deploy, update. | 2 | A |
 
-The first deployment and the backups are still to do for option D.
+The first deployment is still to do for option D.
 
 ## 5. Not verified
 

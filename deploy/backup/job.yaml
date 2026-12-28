@@ -1,0 +1,49 @@
+# Cloud Run job of the daily backup (TB-26). Guide: docs/technical/backup.md
+apiVersion: run.googleapis.com/v1
+kind: Job
+metadata:
+  name: twobingo-backup
+spec:
+  template:
+    spec:
+      taskCount: 1
+      template:
+        spec:
+          # its own account: it can only read the database secrets and use the bucket of the copies
+          serviceAccountName: twobingo-backup@PROJECT_ID.iam.gserviceaccount.com
+          maxRetries: 2
+          timeoutSeconds: '900'
+          containers:
+            - image: europe-west1-docker.pkg.dev/PROJECT_ID/twobingo/backup:VERSION
+              resources:
+                limits:
+                  cpu: '1'
+                  memory: 512Mi
+              env:
+                - name: KEEP
+                  value: '7'
+                - name: DB_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: twobingo-db-url
+                      key: latest
+                - name: DB_USERNAME
+                  valueFrom:
+                    secretKeyRef:
+                      name: twobingo-db-username
+                      key: latest
+                - name: DB_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: twobingo-db-password
+                      key: latest
+              volumeMounts:
+                - name: backups
+                  mountPath: /backups
+          volumes:
+            - name: backups
+              csi:
+                driver: gcsfuse.run.googleapis.com
+                readOnly: false
+                volumeAttributes:
+                  bucketName: PROJECT_ID-twobingo-backups
