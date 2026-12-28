@@ -102,6 +102,7 @@ const loadGrids = async () => {
   if (userStore.currentUser.username || guestSession.getToken()) {
     gridStore.fetchForUser()
   } else {
+    gridStore.error = null
     console.log('No user logged in, loading grids from localStorage')
     let lsGrids = localStorage.getItem('grids')
     if (lsGrids) {
@@ -130,8 +131,8 @@ onMounted(() => {
   loadGrids()
 })
 
-// watcher on userStore.currentUser.username to reload grids when user logs in or out
-watch(() => userStore.currentUser.username, (newUsername, oldUsername) => {
+// reload grids when user logs in or out, or when a stored session is refused before the username is known
+watch(() => userStore.currentUser, () => {
   loadGrids()
 })
 

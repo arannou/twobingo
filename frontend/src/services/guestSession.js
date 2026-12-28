@@ -1,3 +1,5 @@
+import { invalidTokenError } from './apiError';
+
 // Anonymous players (TB-10): the browser keeps the guest token returned when joining a grid
 // without an account, and the last pseudo used. The guest token gives access to these games
 // until the player creates an account and links them.
@@ -25,6 +27,19 @@ export const guestSession = {
     },
 };
 
+// { isLoggedIn(), onEnd(message) }: set by the user store, because a service does not import a store (TBBUG-022)
+let accountListener = null;
+
+export function setAccountListener(listener) {
+    accountListener = listener;
+}
+
+// account token of this browser, or null
+export function getAccountToken() {
+    const token = localStorage.getItem(CONNECTION_TOKEN_KEY);
+    return token && token !== 'undefined' ? token : null;
+}
+
 // forget a token that the server does not know any more (guest or account token, TB-24).
 // Only the stored token that was sent is removed: a newer one is kept.
 export function forgetToken(token) {
@@ -34,14 +49,19 @@ export function forgetToken(token) {
     }
     if (token === localStorage.getItem(CONNECTION_TOKEN_KEY)) {
         localStorage.removeItem(CONNECTION_TOKEN_KEY);
+        accountListener?.onEnd(invalidTokenError().message);
     }
+}
+
+// true when the page shows a user but the account token is gone (e.g. logout in another tab):
+// the session of the page is ended too
+export function endLostSession() {
+    if (getAccountToken() || !accountListener?.isLoggedIn()) return false;
+    accountListener.onEnd(invalidTokenError().message);
+    return true;
 }
 
 // token sent to the backend: the account token first, else the guest token, else null
 export function getAuthToken() {
-    const connectionToken = localStorage.getItem(CONNECTION_TOKEN_KEY);
-    if (connectionToken && connectionToken !== 'undefined') {
-        return connectionToken;
-    }
-    return guestSession.getToken();
+    return getAccountToken() ?? guestSession.getToken();
 }

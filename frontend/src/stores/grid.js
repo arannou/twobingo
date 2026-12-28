@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia';
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { twobingoApi } from '../services/api';
+import { INVALID_TOKEN_CODE } from '../services/apiError';
+import { useUserStore } from './user';
 
 // TB-21: the players win together when all the cells are checked, that is size x size checked cells
 // (9 for a 3x3 grid). Same rule as GridService.isGridComplete in the backend.
@@ -47,19 +49,32 @@ export const useGridStore = defineStore('grid', () => {
     //     return Array.from(sups).sort();
     // });
 
+    // number of the latest request of the dashboard list: older answers are ignored (TBBUG-023)
+    let lastFetch = 0;
+
+    // login, logout or end of the session: the list of the previous user must not stay
+    const userStore = useUserStore();
+    watch(() => userStore.currentUser.username, () => {
+        lastFetch++;
+        grids.value = [];
+        loading.value = false;
+        error.value = null;
+    }, { flush: 'sync' });
+
     // Actions
     const fetchForUser = async () => {
+        const current = ++lastFetch;
         loading.value = true;
         error.value = null;
 
         try {
             const gridsMap = await twobingoApi.getGridsForUser(filterArchived.value);
-            grids.value = gridsMap.grids || [];
+            if (current === lastFetch) grids.value = gridsMap.grids || [];
         } catch (err) {
-            error.value = err.message;
+            if (current === lastFetch) error.value = err.message;
             console.error('Error fetching grids:', err);
         } finally {
-            loading.value = false;
+            if (current === lastFetch) loading.value = false;
         }
     };
 
@@ -132,7 +147,8 @@ export const useGridStore = defineStore('grid', () => {
             }
             return true;
         } catch (err) {
-            error.value = err.message;
+            // a toast tells that the session is over: no error on the list of the guest (TBBUG-022)
+            if (err.code !== INVALID_TOKEN_CODE) error.value = err.message;
             console.error('Error deleting grid:', err);
             throw err;
         } finally {
@@ -286,7 +302,7 @@ export const useGridStore = defineStore('grid', () => {
             }
             return updatedGrid;
         } catch (err) {
-            error.value = err.message;
+            if (err.code !== INVALID_TOKEN_CODE) error.value = err.message;
             console.error('Error archiving grid:', err);
             throw err;
         }

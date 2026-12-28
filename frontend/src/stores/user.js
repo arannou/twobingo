@@ -1,7 +1,8 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
+import { useToastStore } from './toasts';
 import { twobingoApi } from '../services/api';
-import { guestSession } from '../services/guestSession';
+import { guestSession, setAccountListener } from '../services/guestSession';
 import { INVALID_TOKEN_CODE } from '../services/apiError';
 
 export const useUserStore = defineStore('user', () => {
@@ -10,6 +11,15 @@ export const useUserStore = defineStore('user', () => {
     const loading = ref(false);
     const error = ref(null);
 
+    // the account token was refused, or removed in another tab (TBBUG-022)
+    const toastStore = useToastStore();
+    setAccountListener({
+        isLoggedIn: () => !!currentUser.value.username,
+        onEnd: (message) => {
+            currentUser.value = {};
+            toastStore.error(message);
+        },
+    });
 
     // Actions
     const getLoggedUser = async () => {
@@ -111,6 +121,9 @@ export const useUserStore = defineStore('user', () => {
 
         try {
             const token = localStorage.getItem('connectionToken');
+            // before the request: a request refused meanwhile must not say that the session expired (TBBUG-022)
+            currentUser.value = {};
+            localStorage.removeItem('connectionToken');
             if (!token) {
                 return false;
             }
@@ -120,8 +133,6 @@ export const useUserStore = defineStore('user', () => {
             error.value = err.message;
         } finally {
             loading.value = false;
-            currentUser.value = {};
-            localStorage.removeItem('connectionToken');
         }
 
     };

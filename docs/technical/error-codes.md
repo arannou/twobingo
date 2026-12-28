@@ -37,7 +37,7 @@ All errors of the REST API have the same JSON body:
 | Code | Status | Meaning |
 |------|--------|---------|
 | `E000-internal-error` | 500 | Unexpected error on the server (a bug). The details are only in the server log. |
-| `E001-invalid-token` | 401 | The token is missing, unknown, or a connection token not used for 30 days (TB-24). The frontend then forgets the token it sent. |
+| `E001-invalid-token` | 401 | The token is missing, unknown, or a connection token not used for 30 days (TB-24). The frontend then forgets the token it sent; for an account token, the page also goes back to the guest state (TBBUG-022). |
 | `E002-account-required` | 401 | A guest (anonymous player) tries an action that needs an account. |
 | `E003-invalid-credentials` | 401 | Wrong username or password at login. |
 | `E004-pseudo-required` | 400 | Join without a pseudo. |

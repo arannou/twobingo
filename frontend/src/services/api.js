@@ -1,7 +1,7 @@
 
 // API Service for Backend Communication
-import { forgetToken, getAuthToken } from './guestSession';
-import { errorFromResponse, INVALID_TOKEN_CODE } from './apiError';
+import { endLostSession, forgetToken, getAccountToken, getAuthToken } from './guestSession';
+import { errorFromResponse, invalidTokenError, INVALID_TOKEN_CODE } from './apiError';
 import { backendFetch } from './backend';
 
 // error of a request sent with a token. When the server does not know this token any more (guest: request
@@ -15,9 +15,25 @@ async function authErrorFromResponse(response, errorMessage, token) {
     return error;
 }
 
+// token of an action that needs an account
+function requireAccountToken() {
+    if (endLostSession()) {
+        throw invalidTokenError();
+    }
+    const token = getAccountToken();
+    if (!token) {
+        throw new Error('No authentication token found');
+    }
+    return token;
+}
+
 // authenticated request helper; returns parsed JSON, or true for empty responses
 // the token is the account token, or the guest token of an anonymous player (TB-10)
 async function authFetch(path, method, body, errorMessage, { tokenRequired = true } = {}) {
+    // the action of a logged-in user must not be sent with the guest token (TBBUG-022)
+    if (endLostSession() && tokenRequired) {
+        throw invalidTokenError();
+    }
     const token = getAuthToken();
     if (!token && tokenRequired) {
         throw new Error('No authentication token found');
@@ -131,10 +147,7 @@ export const twobingoApi = {
     },
 
     async createGrid(gridData) {
-        const token = localStorage.getItem('connectionToken');
-        if (!token) {
-            throw new Error('No authentication token found');
-        }
+        const token = requireAccountToken();
         const response = await backendFetch('/grids', {
             method: 'POST',
             headers: {
@@ -148,10 +161,7 @@ export const twobingoApi = {
     },
 
     async updateGrid(id, gridData) {
-        const token = localStorage.getItem('connectionToken');
-        if (!token) {
-            throw new Error('No authentication token found');
-        }
+        const token = requireAccountToken();
         const response = await backendFetch(`/grids/${id}`, {
             method: 'PUT',
             headers: {
@@ -187,8 +197,14 @@ export const twobingoApi = {
     // join a grid from its invitation link; without any token, the player joins anonymously
     // and the response contains a guestToken (TB-10)
     async joinGrid(shareURL, pseudo) {
-        return authFetch(`/join/${encodeURIComponent(shareURL)}`, 'POST', { pseudo }, 'Failed to join grid',
-            { tokenRequired: false });
+        const accountToken = getAccountToken();
+        const participation = await authFetch(`/join/${encodeURIComponent(shareURL)}`, 'POST', { pseudo },
+            'Failed to join grid', { tokenRequired: false });
+        // the server did not know the account token and joined an anonymous player: the game needs the guest token
+        if (participation.guestToken) {
+            forgetToken(accountToken);
+        }
+        return participation;
     },
 
     // participants of a grid: { approved: [], pending: [] } (pending only for the creator)

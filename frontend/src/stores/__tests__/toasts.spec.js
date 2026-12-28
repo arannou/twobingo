@@ -25,6 +25,16 @@ describe('toasts store (TB-12)', () => {
     ])
   })
 
+  it('shows the same error only once, for the full duration (TBBUG-022)', () => {
+    store.error('Failed')
+    vi.advanceTimersByTime(TOAST_DURATION - 1)
+    store.error('Failed')
+
+    expect(store.toasts).toHaveLength(1)
+    vi.advanceTimersByTime(TOAST_DURATION - 1)
+    expect(store.toasts).toHaveLength(1)
+  })
+
   it('removes a toast after the default duration', () => {
     store.success('Saved')
 
