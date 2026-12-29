@@ -33,10 +33,6 @@ export const useGridStore = defineStore('grid', () => {
     // message shown once on the dashboard (e.g. the played grid was deleted)
     const infoMessage = ref(null);
 
-    const updateCellContent = (cellIndex, content) => {
-
-    };
-
     // const categories = computed(() => {
     //     const cats = new Set(items.value.map((item) => item.category).filter(Boolean));
     //     return Array.from(cats).sort();
@@ -370,7 +366,6 @@ export const useGridStore = defineStore('grid', () => {
         selectedGridComplete,
 
         // Actions
-        updateCellContent,
 
         fetchForUser,
         fetchGridById,

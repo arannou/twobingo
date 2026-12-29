@@ -68,6 +68,8 @@ Run unit tests with:
 mvn test
 ```
 
+The linters and the tests also run on each pull request: see [testing-strategy.md](docs/technical/testing-strategy.md).
+
 ## Build for Production
 
 ```bash

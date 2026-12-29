@@ -1,12 +1,11 @@
 <script setup>
-import { useRouter, useRoute } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useUserStore } from '../../stores/user'
 import { guestSession } from '../../services/guestSession'
 
 const router = useRouter()
-const route = useRoute()
 const userStore = useUserStore()
 const { t } = useI18n()
 

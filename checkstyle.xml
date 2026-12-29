@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+        "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<!-- Only the rules that find mistakes, and the rules of CLAUDE.md: the formatting of the code is not checked. -->
+<module name="Checker">
+    <module name="TreeWalker">
+        <module name="UnusedImports"/>
+        <module name="RedundantImport"/>
+        <module name="EmptyStatement"/>
+        <module name="EmptyCatchBlock"/>
+        <module name="EqualsHashCode"/>
+        <module name="StringLiteralEquality"/>
+        <module name="MissingSwitchDefault"/>
+        <module name="FallThrough"/>
+        <module name="ModifiedControlVariable"/>
+        <module name="NeedBraces">
+            <property name="allowSingleLineStatement" value="true"/>
+        </module>
+        <!-- use the logger -->
+        <module name="RegexpSinglelineJava">
+            <property name="format" value="System\.(out|err)\.|\.printStackTrace\(\)"/>
+            <property name="message" value="Use the logger (SLF4J)."/>
+            <property name="ignoreComments" value="true"/>
+        </module>
+    </module>
+</module>

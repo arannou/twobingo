@@ -59,6 +59,7 @@ Backend:
 
 ```bash
 mvn test
+mvn checkstyle:check
 mvn clean package
 mvn spring-boot:run
 ```
@@ -70,6 +71,7 @@ cd frontend
 npm install
 npm run dev
 npm test
+npm run lint
 npm run build
 ```
 

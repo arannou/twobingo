@@ -197,7 +197,7 @@ onBeforeUnmount(() => {
       <div class="theme-selection">
         <label for="grid-theme">{{ t('gridEditor.theme') }}</label>
         <select name="grid-theme" id="grid-theme" v-model="editedGrid.theme">
-          <option v-for="theme in THEMES" :value="theme">
+          <option v-for="theme in THEMES" :key="theme" :value="theme">
             {{ theme }}
           </option>
         </select>
@@ -205,7 +205,7 @@ onBeforeUnmount(() => {
       <div class="color-selection">
         <label for="grid-color">{{ t('gridEditor.color') }}</label>
         <select name="grid-color" id="grid-color" v-model="editedGrid.gridColor">
-          <option v-for="color in COLORS" :value="color">
+          <option v-for="color in COLORS" :key="color.name" :value="color">
             {{ color.name }}
           </option>
         </select>

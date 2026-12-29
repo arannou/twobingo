@@ -18,6 +18,18 @@ spec that requires test coverage, to avoid repeating testing scope/tooling in ev
 - Accessibility: `frontend/src/__tests__/accessibility.spec.js` audits the main pages with axe. Add new pages to it. The
   colour contrast is not checked, because jsdom does not draw the page.
 
+## Linters and continuous integration (TB-24)
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on each pull request, and on `main`:
+
+| Job | Steps | Same checks on your computer |
+|-----|-------|------------------------------|
+| Backend (Java 25) | Checkstyle, tests, package | `mvn checkstyle:check`, `mvn clean package` |
+| Frontend (Node 25) | ESLint, tests, build | in `frontend/`: `npm run lint`, `npm test`, `npm run build` |
+
+The linters only have the rules that find mistakes, and some rules of `CLAUDE.md` (no `System.out`, no `v-html`). They do not
+check the formatting of the code. The rules are in `checkstyle.xml` and `frontend/eslint.config.js`.
+
 ## Scope
 
 New features should at minimum cover:

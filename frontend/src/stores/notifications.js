@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { ref, computed } from 'vue';
+import { ref } from 'vue';
 import { useNotificationCenter } from '../services/notificationCenter.js';
 
 export const useNotificationStore = defineStore('notification', () => {
