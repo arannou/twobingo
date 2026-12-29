@@ -50,7 +50,7 @@ watch(() => adminStore.isAdmin, (isAdmin) => {
 </script>
 
 <template>
-  <div class="cleanup-page">
+  <div class="panel cleanup-page">
     <h2 ref="title" tabindex="-1">{{ t('cleanup.title') }}</h2>
 
     <template v-if="adminStore.isAdmin">
@@ -72,7 +72,7 @@ watch(() => adminStore.isAdmin, (isAdmin) => {
         @keydown.esc="closeConfirmation()">
         <p :id="confirmTextId">{{ t('cleanup.confirm.text') }}</p>
         <div class="button-group">
-          <button type="button" class="confirm-button" @click="onConfirm()">{{ t('cleanup.confirm.yes') }}</button>
+          <button type="button" class="danger confirm-button" @click="onConfirm()">{{ t('cleanup.confirm.yes') }}</button>
           <button ref="cancelButton" type="button" class="cancel-button" @click="closeConfirmation()">{{ t('cleanup.confirm.no') }}</button>
         </div>
       </div>
@@ -157,14 +157,12 @@ watch(() => adminStore.isAdmin, (isAdmin) => {
 .cleanup-page {
   max-width: 45rem;
   margin: 0 auto;
-  padding: 40px 20px 20px;
   text-align: left;
   overflow-wrap: anywhere;
 }
 
 h2 {
-  font-size: 1.5rem;
-  font-weight: bold;
+  margin-bottom: 1rem;
 }
 
 h3 {
@@ -175,23 +173,15 @@ ul {
   padding-left: 1.5rem;
 }
 
-.button-group {
-  margin: 20px 0;
-}
-
 .cleanup-confirmation {
-  margin: 20px 0;
+  margin: 1.25rem 0;
   padding: 1rem;
-  border: 2px solid var(--failure);
-  border-radius: 4px;
+  border: 3px solid var(--danger);
+  border-radius: var(--radius-small);
 
   .button-group {
-    margin-bottom: 0;
+    margin: 1rem 0 0.25rem;
   }
-}
-
-.confirm-button {
-  background-color: var(--failure);
 }
 
 table {
@@ -202,18 +192,23 @@ table {
 
 caption {
   margin-bottom: 0.5rem;
-  font-weight: bold;
+  font-weight: 700;
   text-align: left;
 }
 
 th,
 td {
-  padding: 8px;
-  border-bottom: 1px solid var(--bg-highlight);
+  padding: 0.5rem;
+  border-bottom: 2px dotted var(--border);
   text-align: left;
 }
 
+// a title of a column stays in one piece on a phone
+thead th {
+  overflow-wrap: break-word;
+}
+
 tbody th {
-  font-weight: normal;
+  font-weight: 400;
 }
 </style>

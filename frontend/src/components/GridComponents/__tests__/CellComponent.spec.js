@@ -41,6 +41,17 @@ describe('CellComponent in play mode (TB-11)', () => {
     expect(wrapper.find('.cell-component').classes()).not.toContain('checked')
   })
 
+  it('uses a smaller text for a long word and for many words (TB-28)', () => {
+    const scaleOf = (content) => Number(
+      mountPlayed({ data: cell({ content }) }).find('.cell-component').element.style.getPropertyValue('--text-scale'))
+
+    expect(scaleOf('Rain')).toBeGreaterThan(scaleOf('Congratulations'))
+    expect(scaleOf('A cow')).toBeGreaterThan(scaleOf('A cow in the middle of the road'))
+    // an empty text and a cell without data keep a valid size
+    expect(scaleOf('')).toBeGreaterThan(0)
+    expect(scaleOf(null)).toBeGreaterThan(0)
+  })
+
   it('cannot be toggled when it is read-only', async () => {
     const wrapper = mountPlayed({ readonly: true })
     expect(wrapper.find('input').element.disabled).toBe(true)

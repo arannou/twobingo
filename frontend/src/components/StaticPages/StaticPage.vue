@@ -9,7 +9,7 @@ defineProps({
 </script>
 
 <template>
-  <article class="static-page">
+  <article class="panel static-page">
     <h2>{{ title }}</h2>
     <slot />
   </article>
@@ -19,13 +19,11 @@ defineProps({
 .static-page {
   max-width: 45rem;
   margin: 0 auto;
-  padding: 40px 20px 20px;
   text-align: left;
   overflow-wrap: break-word;
 
   h2 {
-    font-size: 1.5rem;
-    font-weight: bold;
+    margin-bottom: 1rem;
   }
 
   h3 {

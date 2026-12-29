@@ -125,11 +125,14 @@ describe('GridPlayer real-time sync', () => {
     gridStore.selectedGrid = { id: 1, size: 2, color: 'x', cells: cells(3) }
     await nextTick()
     expect(wrapper.find('.completed-message').exists()).toBe(false)
+    expect(wrapper.find('.confetti').exists()).toBe(false)
     expect(wrapper.find('[role="status"]').exists()).toBe(true)
 
     gridStore.selectedGrid = { id: 1, size: 2, color: 'x', cells: cells(4) }
     await nextTick()
     expect(wrapper.find('.completed-message').text()).toBe('gridPlayer.completed')
+    // only decoration: not read by a screen reader
+    expect(wrapper.find('.confetti').attributes('aria-hidden')).toBe('true')
   })
 
   it('makes a grid with empty cells read-only, with a message (decision 2026-12-19 #2)', async () => {

@@ -31,29 +31,33 @@ const { t } = useI18n()
 <style lang="scss">
 .toast-container {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
-  left: 16px;
+  right: 1rem;
+  bottom: 1rem;
+  left: 1rem;
   z-index: 1000;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 8px;
+  gap: 0.75rem;
   pointer-events: none;
 }
 
 .toast {
+  --focus: var(--text-on-dark);
   display: flex;
   align-items: center;
-  gap: 12px;
-  max-width: 400px;
-  padding: 12px 16px;
-  border-radius: 5px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-  --focus: var(--text-on-dark);
+  gap: 0.5rem;
+  max-width: 26rem;
+  padding: 0.25rem 0.25rem 0.25rem 1rem;
+  border: 2px solid var(--text-on-dark);
+  border-radius: var(--radius-small);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 35%);
   color: var(--text-on-dark);
+  font-weight: 700;
   text-align: left;
+  overflow-wrap: anywhere;
   pointer-events: auto;
+  animation: toast-in 0.25s ease-out;
 
   &.toast-success {
     background: var(--success);
@@ -65,11 +69,15 @@ const { t } = useI18n()
 
   .toast-close {
     flex-shrink: 0;
-    padding: 2px 6px;
-    border: none;
+    min-width: var(--touch);
+    padding: 0;
     background: transparent;
+    box-shadow: none;
     color: inherit;
-    cursor: pointer;
   }
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(1rem); }
 }
 </style>

@@ -16,12 +16,12 @@ const { t } = useI18n()
 
 <template>
   <div class="loading-screen">
-    <div v-if="failed" role="alert">
+    <div v-if="failed" class="panel" role="alert">
       <h2 class="section-title">{{ t('loadingScreen.failedTitle') }}</h2>
       <p>{{ t('loadingScreen.failedMessage') }}</p>
       <button type="button" class="primary" @click="$emit('retry')">{{ t('loadingScreen.retry') }}</button>
     </div>
-    <div v-else role="status">
+    <div v-else class="panel" role="status">
       <div class="loading-grid" aria-hidden="true">
         <span v-for="n in 9" :key="n"></span>
       </div>
@@ -41,14 +41,21 @@ const { t } = useI18n()
   justify-content: center;
   padding: 1rem;
   text-align: center;
-  background: var(--bg);
+
+  .panel {
+    max-width: 28rem;
+  }
+
+  h2 {
+    margin-bottom: 0.5rem;
+  }
 
   button {
     margin-top: 1rem;
   }
 }
 
-// a small bingo grid whose cells get checked one after the other
+// a small bingo grid whose cells get a stamp one after the other
 .loading-grid {
   display: grid;
   grid-template-columns: repeat(3, 2.5rem);
@@ -58,12 +65,21 @@ const { t } = useI18n()
 
   span {
     height: 2.5rem;
-    border: 2px solid var(--accent);
-    border-radius: 0.4rem;
-    animation: loading-cell 2.7s infinite;
+    padding: 0.25rem;
+    border: 2px solid var(--border);
+    border-radius: 0.6rem;
+
+    &::before {
+      content: "";
+      display: block;
+      height: 100%;
+      border-radius: 50%;
+      background: var(--ball-2);
+      animation: loading-cell 2.7s infinite backwards;
+    }
 
     @for $i from 1 through 9 {
-      &:nth-child(#{$i}) {
+      &:nth-child(#{$i})::before {
         animation-delay: #{$i * 0.2}s;
       }
     }
@@ -71,13 +87,8 @@ const { t } = useI18n()
 }
 
 @keyframes loading-cell {
-  0%, 60%, 100% { background: transparent; }
-  20%, 40% { background: var(--accent); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .loading-grid span {
-    animation: none;
-  }
+  0%, 60%, 100% { transform: scale(0); }
+  15% { transform: scale(1.15); }
+  20%, 45% { transform: scale(1); }
 }
 </style>

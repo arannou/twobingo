@@ -124,8 +124,10 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="panel" class="grid-participants">
-    <h3 ref="heading" tabindex="-1">{{ t('gridPlayer.participants') }}</h3>
-    <button class="small" @click="load()" :title="t('dashboard.refresh')">{{ t('dashboard.refresh') }}</button>
+    <div class="participants-header">
+      <h3 ref="heading" tabindex="-1">{{ t('gridPlayer.participants') }}</h3>
+      <button class="small" @click="load()" :title="t('dashboard.refresh')">{{ t('dashboard.refresh') }}</button>
+    </div>
 
     <div v-if="error" class="banner error-message" role="alert">{{ error }}</div>
 
@@ -134,18 +136,18 @@ onBeforeUnmount(() => {
         <span class="participant-color" aria-hidden="true" :style="{ backgroundColor: participant.color || 'var(--text)' }"></span>
         <span class="participant-pseudo">{{ participant.pseudo }}</span>
         <span v-if="participant.creator" class="participant-creator">({{ t('gridPlayer.creator') }})</span>
-        <template v-if="!isConfirming(participant)">
+        <span v-if="!isConfirming(participant)" class="participant-actions">
           <button v-if="canKick(participant)" class="small kick-button"
             :id="`participant-${participant.id}-kick`" :aria-label="t('gridPlayer.actions.kick', { pseudo: participant.pseudo })"
             :disabled="busyId === participant.id" @click="askConfirmation(participant, 'kick')">{{ t('verb.kick') }}</button>
           <button v-if="canBan(participant)" class="small ban-button"
             :id="`participant-${participant.id}-ban`" :aria-label="t('gridPlayer.actions.ban', { pseudo: participant.pseudo })"
             :disabled="busyId === participant.id" @click="askConfirmation(participant, 'ban')">{{ t('verb.ban') }}</button>
-        </template>
+        </span>
         <span v-else :class="['confirm', 'confirm-' + confirmation.action]" role="group"
           :aria-labelledby="confirmLabelId" @keydown.esc="cancelConfirmation()">
           <span :id="confirmLabelId">{{ t(`gridPlayer.${confirmation.action}Confirm`, { pseudo: participant.pseudo }) }}</span>
-          <button class="small confirm-yes" @click="confirm()">{{ t('answer.yes') }}</button>
+          <button class="small danger confirm-yes" @click="confirm()">{{ t('answer.yes') }}</button>
           <button class="small confirm-no" @click="cancelConfirmation()">{{ t('answer.no') }}</button>
         </span>
       </li>
@@ -158,19 +160,21 @@ onBeforeUnmount(() => {
         <li v-for="participant in pending" :key="participant.id">
           <span class="participant-color" aria-hidden="true" :style="{ backgroundColor: participant.color || 'var(--text)' }"></span>
           <span class="participant-pseudo">{{ participant.pseudo }}</span>
-          <button class="small primary" :id="`participant-${participant.id}-approve`"
-            :aria-label="t('gridPlayer.actions.approve', { pseudo: participant.pseudo })"
-            :disabled="busyId === participant.id" @click="moderate(participant.id, 'approve')">{{ t('verb.approve') }}</button>
-          <button class="small" :id="`participant-${participant.id}-reject`"
-            :aria-label="t('gridPlayer.actions.reject', { pseudo: participant.pseudo })"
-            :disabled="busyId === participant.id" @click="moderate(participant.id, 'reject')">{{ t('verb.reject') }}</button>
-          <button v-if="canBan(participant) && !isConfirming(participant)" class="small ban-button"
-            :id="`participant-${participant.id}-ban`" :aria-label="t('gridPlayer.actions.ban', { pseudo: participant.pseudo })"
-            :disabled="busyId === participant.id" @click="askConfirmation(participant, 'ban')">{{ t('verb.ban') }}</button>
+          <span class="participant-actions">
+            <button class="small primary" :id="`participant-${participant.id}-approve`"
+              :aria-label="t('gridPlayer.actions.approve', { pseudo: participant.pseudo })"
+              :disabled="busyId === participant.id" @click="moderate(participant.id, 'approve')">{{ t('verb.approve') }}</button>
+            <button class="small" :id="`participant-${participant.id}-reject`"
+              :aria-label="t('gridPlayer.actions.reject', { pseudo: participant.pseudo })"
+              :disabled="busyId === participant.id" @click="moderate(participant.id, 'reject')">{{ t('verb.reject') }}</button>
+            <button v-if="canBan(participant) && !isConfirming(participant)" class="small ban-button"
+              :id="`participant-${participant.id}-ban`" :aria-label="t('gridPlayer.actions.ban', { pseudo: participant.pseudo })"
+              :disabled="busyId === participant.id" @click="askConfirmation(participant, 'ban')">{{ t('verb.ban') }}</button>
+          </span>
           <span v-if="isConfirming(participant)" class="confirm confirm-ban" role="group"
             :aria-labelledby="confirmLabelId" @keydown.esc="cancelConfirmation()">
             <span :id="confirmLabelId">{{ t('gridPlayer.banConfirm', { pseudo: participant.pseudo }) }}</span>
-            <button class="small confirm-yes" @click="confirm()">{{ t('answer.yes') }}</button>
+            <button class="small danger confirm-yes" @click="confirm()">{{ t('answer.yes') }}</button>
             <button class="small confirm-no" @click="cancelConfirmation()">{{ t('answer.no') }}</button>
           </span>
         </li>
@@ -182,45 +186,79 @@ onBeforeUnmount(() => {
 
 <style lang="scss">
 .grid-participants {
-  padding: 1rem;
+  text-align: left;
 
-  // same sizes as before the heading levels were fixed
-  h3 {
-    font-size: 1em;
+  .participants-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
   }
 
   h4 {
-    font-size: .83em;
-    margin-top: 1rem;
+    margin-top: 1.25rem;
+  }
+
+  .banner {
+    margin: 0.75rem 0 0;
   }
 
   .participant-list {
+    margin-top: 0.5rem;
     list-style: none;
-    margin-top: .5rem;
 
     li {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: .5rem;
-      padding: .25rem 0;
+      gap: 0.5rem;
+      padding: 0.5rem 0;
+
+      & + li {
+        border-top: 2px dotted var(--border);
+      }
     }
   }
 
-  .confirm button {
-    margin-left: .5em;
+  .participant-pseudo {
+    min-width: 0;
+    color: var(--text-h);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+
+  .participant-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-left: auto;
+  }
+
+  .confirm {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    width: 100%;
+
+    // the question has its own line
+    > span {
+      flex-basis: 100%;
+    }
   }
 
   .participant-creator {
-    font-size: .9em;
+    font-size: 0.9rem;
   }
 
+  // a bingo ball with the colour of the player
   .participant-color {
-    display: inline-block;
-    width: 1rem;
-    height: 1rem;
-    border-radius: 50%;
     flex-shrink: 0;
+    width: 1.5rem;
+    height: 1.5rem;
+    border: 2px solid var(--border);
+    border-radius: 50%;
+    box-shadow: inset 0.25rem 0.25rem 0 -0.05rem rgb(255 255 255 / 45%);
   }
 }
 </style>

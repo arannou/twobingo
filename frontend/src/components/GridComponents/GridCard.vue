@@ -116,12 +116,12 @@ const onClickPlay = () => {
 
 </script>
 <template>
-  <div class="grid-card">
+  <div class="panel grid-card">
     <div v-if="confirmationVisible" class="confirmation confirm-delete" role="group"
       :aria-labelledby="confirmLabelId" @keydown.esc="closeConfirmation()">
       <p :id="confirmLabelId">{{ t('gridCard.confirmDelete') }}</p>
       <div class="button-group">
-        <button class="small" :aria-label="actionLabel('confirmDelete')" @click="onConfirmDelete()">{{ t('answer.yes') }}</button>
+        <button class="small danger" :aria-label="actionLabel('confirmDelete')" @click="onConfirmDelete()">{{ t('answer.yes') }}</button>
         <button ref="cancelButton" class="small" :aria-label="actionLabel('cancelDelete')" @click="closeConfirmation()">{{ t('answer.no') }}</button>
       </div>
     </div>
@@ -143,7 +143,7 @@ const onClickPlay = () => {
 
       <div class="icon-group">
         <button v-if="canPlay" class="small primary play-button" @click="onClickPlay()"
-          :title="t('verb.play')" :aria-label="actionLabel('play')"> {{t('verb.play') }} <span aria-hidden="true">⚡</span></button>
+          :title="t('verb.play')" :aria-label="actionLabel('play')"> {{t('verb.play') }} <span aria-hidden="true">▶</span></button>
         <button class="small share-button" @click="copyLink()" :title="t('verb.share')" :aria-label="actionLabel('share')">🔗</button>
         <!-- archived grids are read-only (TBBUG-010) -->
         <button v-if="canEdit" class="small edit-button" @click="onEditGrid()" :title="t('verb.edit')" :aria-label="actionLabel('edit')">✏️</button>
@@ -161,70 +161,85 @@ const onClickPlay = () => {
 
 <style lang="scss">
 .grid-card {
-  border-radius: 5px;
-  background-color: var(--bg-highlight);
-  padding: 1rem;
   position: relative;
+  border-top: 0.6rem solid var(--ball-1);
+
+  // the cards look different from each other; the colour has no meaning
+  &:nth-child(3n + 2) {
+    border-top-color: var(--ball-2);
+  }
+
+  &:nth-child(3n) {
+    border-top-color: var(--ball-3);
+  }
+
+  p {
+    overflow-wrap: anywhere;
+  }
 
   .icon-group {
-    margin-top: 10px;
+    justify-content: center;
+    column-gap: 0.4rem;
+    margin-top: 1rem;
+
+    .small {
+      padding-inline: 0.65rem;
+    }
+  }
+
+  .pending-message {
+    margin-top: 1rem;
   }
 
   .archived-badge, .status-badge {
-    font-size: 12px;
-    font-weight: normal;
-    padding: 2px 6px;
-    border-radius: 4px;
-    background: var(--yellow);
+    display: inline-block;
+    padding: 0.2rem 0.6rem;
+    border-radius: 1rem;
+    background: var(--warning);
     color: var(--text-on-light);
+    font: 700 0.8rem/1.2 var(--body-font);
+    vertical-align: middle;
   }
 }
 
 @keyframes fadeConfirmation {
-	0% {
-		opacity: 1;
-	}
-
-	100% {
-		opacity: 0;
-	}
+  to { opacity: 0; }
 }
 
 .confirmation {
-    position: absolute;
-    border-radius: 5px;
-    width: 100%;
-    height: 100%;
-    top: 0;
-    right: 0;
-    padding: 1rem;
-    --focus: var(--text-on-dark);
-    color: var(--text-on-dark);
-
-    &.confirm-delete {
-      background: #000000b8;
-    }
-    &.confirm-success {
-      background: var(--success);
-      // animate opacity from 1 to 0 over 2 seconds, then hide
-      animation: fadeConfirmation 2s ease-in-out 2s 1 normal forwards;
-    }
-    &.confirm-failure {
-      background: var(--failure);
-      animation: fadeConfirmation 2s ease-in-out 2s 1 normal forwards;
-    }
-
-}
-
-// the message still disappears after 4 seconds, without the fade
-@media (prefers-reduced-motion: reduce) {
-  .confirmation.confirm-success,
-  .confirmation.confirm-failure {
-    animation: none;
-  }
-}
-
-.confirmation .button-group {
+  --focus: var(--text-on-dark);
+  position: absolute;
+  // also covers the coloured top border
+  inset: -0.6rem 0 0;
+  // above the animations of the card
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius);
+  color: var(--text-on-dark);
+  font-weight: 700;
+
+  &.confirm-delete {
+    background: rgb(20 12 45 / 92%);
+  }
+
+  // the message fades during the last 2 seconds, then it is removed
+  &.confirm-success {
+    background: var(--success);
+    animation: fadeConfirmation 2s ease-in-out 2s forwards;
+  }
+
+  &.confirm-failure {
+    background: var(--failure);
+    animation: fadeConfirmation 2s ease-in-out 2s forwards;
+  }
+
+  .button-group {
+    justify-content: center;
+    margin: 0.75rem 0 0;
+  }
 }
 </style>

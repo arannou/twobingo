@@ -209,11 +209,11 @@ const onCellCheck = (cellPosition, isChecked) => {
 </script>
 
 <template>
-  <div v-if="loadFailed" class="grid-player">
+  <div v-if="loadFailed" class="panel panel-narrow">
     <p class="banner error-message not-allowed" role="alert">{{ t('gridPlayer.notAllowed') }}</p>
   </div>
   <div v-else class="grid-player">
-    <div class="player">
+    <div class="panel player">
       <h2 class="section-title">{{ playedGrid.name }}</h2>
       <p>{{ playedGrid.description }}</p>
       <div role="status">
@@ -223,6 +223,8 @@ const onCellCheck = (cellPosition, isChecked) => {
       <p class="completed-status" role="status" aria-live="polite">
         <span v-if="isComplete" class="banner completed-message">{{ t('gridPlayer.completed') }}</span>
       </p>
+      <!-- pieces of paper that fall once -->
+      <div v-if="isComplete" class="confetti" aria-hidden="true"><span v-for="n in 24" :key="n"></span></div>
       <div class="grid-preview" :class="'theme-' +playedGrid.theme" >
         <div class="grid-container" :class="'size-' +playedGrid.size + ' color-' + playedGrid.gridColor.name.toLowerCase().replace(/\s/g, '-')">
         <!-- the key follows the cell; the position is the place the player sees, used to name an empty cell -->
@@ -232,7 +234,7 @@ const onCellCheck = (cellPosition, isChecked) => {
         </div>
       </div>
     </div>
-    <div class="participants">
+    <div class="panel participants">
       <GridParticipants v-if="playedGrid.id" :grid-id="playedGrid.id" :is-creator="isCreator"
         :join-mode="playedGrid.joinMode" />
     </div>
@@ -244,46 +246,102 @@ const onCellCheck = (cellPosition, isChecked) => {
 @use "./../../variables.scss";
 
 .grid-player {
-  display: flex;
-  flex-direction: row;
-  gap: 20px;
-  height: 100%;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  align-items: start;
+  gap: 1.25rem;
 
-  .participants {
-    background-color: var(--bg-highlight);
-    height: 100%;
-    border-top-left-radius: 20px;
-    border-bottom-left-radius: 20px;
+  .player > p {
+    overflow-wrap: anywhere;
   }
 
-    .player {
-        flex-grow: 2;
-    }
-
-  .completed-status {
-    margin: 0;
+  [role="status"] .banner {
+    margin: 0.75rem 0 0;
   }
 
   .completed-message {
-    display: block;
-    background-color: var(--accent-bg);
-    border: 1px solid var(--accent-border);
-    color: var(--text-h);
-    font-weight: bold;
-  }
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--warning);
+    font: 600 1.2rem/1.3 var(--title-font);
+    animation: completed 0.6s ease-out;
 
+    // two balls on each side of the text
+    &::before, &::after {
+      content: "";
+      flex-shrink: 0;
+      width: 0.6em;
+      height: 0.6em;
+      margin: 0 0.9em;
+      border-radius: 50%;
+      background: var(--ball-2);
+      box-shadow: 0.5em -0.35em 0 var(--ball-3);
+    }
+  }
 }
 
+.confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  overflow: hidden;
+  pointer-events: none;
 
-@media (max-width: variables.$breakPointSmall) {
-  .grid-player {
-    flex-direction: column;
+  span {
+    position: absolute;
+    top: -1.5rem;
+    width: 0.7rem;
+    height: 1.1rem;
+    border-radius: 0.2rem;
+    background: var(--ball-1);
+    animation: confetti 2.6s ease-in both;
 
-    .participants {
-      border-top-right-radius: 20px;
-      border-bottom-left-radius: 0px;
+    &:nth-child(3n + 1) {
+      height: 0.8rem;
+      border-radius: 50%;
+      background: var(--ball-2);
     }
+
+    &:nth-child(3n + 2) {
+      background: var(--ball-3);
+    }
+
+    @for $i from 1 through 24 {
+      &:nth-child(#{$i}) {
+        left: #{($i * 37) % 100}#{"%"};
+        animation-delay: #{($i * 7) % 10 * 0.12}s;
+      }
+    }
+  }
+}
+
+@keyframes confetti {
+  to { transform: translate(2rem, 105vh) rotate(680deg); }
+}
+
+@keyframes completed {
+  0% { transform: scale(0.6) rotate(-3deg); }
+  60% { transform: scale(1.06) rotate(2deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confetti {
+    display: none;
+  }
+}
+
+// not enough width for both: the players go below the grid
+@media (max-width: variables.$breakPointBig) {
+  .grid-player {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: variables.$breakPointMedium) {
+  // the grid gets all the width it can
+  .grid-player .player {
+    padding: 0.75rem 0.35rem;
   }
 }
 </style>
