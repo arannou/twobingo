@@ -20,6 +20,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -177,6 +178,19 @@ public class GridService {
             cell.setGrid(createdGrid);
             cellRepository.save(cell);
         }
+        return createdGrid;
+    }
+
+    /**
+     * Create a grid and the approved participation of its creator. Both steps are one transaction: if the
+     * participation fails, no grid is saved (its creator could not see it, TBBUG-027).
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Grid createGridWithCreator(Grid grid) throws ValidationException {
+        Grid createdGrid = createGrid(grid);
+        User creator = createdGrid.getCreator();
+        participationService.createParticipation(new Participation(createdGrid, creator,
+                ParticipationService.pseudoFromUsername(creator), ParticipationStatus.APPROVED));
         return createdGrid;
     }
 

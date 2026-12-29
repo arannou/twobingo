@@ -23,7 +23,6 @@ import com.twobingo.model.Cell;
 import com.twobingo.model.User;
 import com.twobingo.model.JoinMode;
 import com.twobingo.model.Participation;
-import com.twobingo.model.ParticipationStatus;
 import com.twobingo.service.AccessService;
 import com.twobingo.service.GridService;
 import com.twobingo.service.Requester;
@@ -194,11 +193,8 @@ public class TwobingoController {
         }
         grid.setCells(cells);
 
-        // Create and validate the grid, then create a participation for the creator
-        Grid createdGrid = gridService.createGrid(grid);
-        Participation participation = new Participation(createdGrid, user,
-                user.getUsername(), ParticipationStatus.APPROVED);
-        participationService.createParticipation(participation);
+        // Create and validate the grid, with a participation for the creator
+        Grid createdGrid = gridService.createGridWithCreator(grid);
 
         Map<String, Object> responseGrid = createdGrid.toResponseMap();
 

@@ -12,6 +12,7 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Unique in the database: constraint uk_useraccount_username (TBBUG-026). */
     @Column(nullable = false, length = 255)
     private String username;
 

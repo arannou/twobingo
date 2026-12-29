@@ -361,3 +361,24 @@ databaseChangeLog:
               - column: { name: deleted_grids, type: INT, constraints: { nullable: false } }
               - column: { name: deleted_accounts, type: INT, constraints: { nullable: false } }
               - column: { name: failures, type: INT, constraints: { nullable: false } }
+
+  # ---------------------------------------------------------------------------
+  # 011 - TBBUG-026: two accounts cannot have the same username. For the old duplicates, the oldest account keeps its
+  # username and the others become "<username>#<id>" (cut to fit in 255 characters).
+  # ---------------------------------------------------------------------------
+  - changeSet:
+      id: 011-useraccount-username-unique
+      author: twobingo
+      changes:
+        - sql:
+            sql: >
+              UPDATE useraccount SET username =
+                SUBSTRING(username, 1, 254 - CHAR_LENGTH(CAST(id AS VARCHAR(20)))) || '#' || CAST(id AS VARCHAR(20))
+              WHERE EXISTS (
+                SELECT 1 FROM useraccount older
+                WHERE older.username = useraccount.username
+                AND older.id < useraccount.id)
+        - addUniqueConstraint:
+            tableName: useraccount
+            columnNames: username
+            constraintName: uk_useraccount_username

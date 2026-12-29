@@ -204,7 +204,7 @@ public class ParticipationService {
         checkJoinLimit(grid, requester, clientAddress);
         String finalPseudo = pseudo == null ? "" : pseudo.trim();
         if (finalPseudo.isEmpty() && requester != null && !requester.isGuest()) {
-            finalPseudo = requester.user().getUsername();
+            finalPseudo = pseudoFromUsername(requester.user());
         }
         if (finalPseudo.isBlank()) {
             throw new ValidationException(ErrorCode.PSEUDO_REQUIRED);
@@ -239,6 +239,21 @@ public class ParticipationService {
             }
             throw e;
         }
+    }
+
+    /**
+     * The pseudo of a user who did not choose one: the username, cut to the length of the pseudo column (TBBUG-027).
+     */
+    static String pseudoFromUsername(User user) {
+        String username = user.getUsername();
+        if (username == null || username.length() <= MAX_PSEUDO_LENGTH) {
+            return username;
+        }
+        // an emoji is two chars: do not keep only the first one
+        int end = Character.isHighSurrogate(username.charAt(MAX_PSEUDO_LENGTH - 1))
+                ? MAX_PSEUDO_LENGTH - 1
+                : MAX_PSEUDO_LENGTH;
+        return username.substring(0, end);
     }
 
     /**
