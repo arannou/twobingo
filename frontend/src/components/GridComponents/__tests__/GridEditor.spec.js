@@ -11,15 +11,21 @@ import frFR from '../../../locales/fr-FR.json'
 enableAutoUnmount(afterEach)
 
 const router = { push: vi.fn() }
+const route = { name: 'GridCreator', query: {}, params: {} }
 
-vi.mock('vue-router', () => ({ useRouter: () => router, useRoute: () => ({ query: {} }) }))
+vi.mock('vue-router', () => ({ useRouter: () => router, useRoute: () => route }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key, params) => (params ? `${key} ${params.name}` : key) }) }))
 
-const mountEditor = (selectedGrid = null) => {
+// without a route: the edit page of the selected grid, or the creation page
+const mountEditor = (selectedGrid = null, { name, gridId, fetchGridById } = {}) => {
+  route.name = name ?? (selectedGrid ? 'GridEditor' : 'GridCreator')
+  route.query = name ? (gridId ? { gridId } : {}) : (selectedGrid ? { gridId: String(selectedGrid.id) } : {})
+  route.params = {}
   const pinia = createTestingPinia({
     createSpy: vi.fn,
     initialState: { user: { currentUser: { username: 'ann' } }, grid: { selectedGrid } },
   })
+  if (fetchGridById) useGridStore(pinia).fetchGridById.mockImplementation(fetchGridById)
   const wrapper = mount(GridEditor, { attachTo: document.body, global: { plugins: [pinia], stubs: { CellComponent: true } } })
   return { wrapper, gridStore: useGridStore(pinia), toastStore: useToastStore(pinia) }
 }
@@ -217,6 +223,105 @@ describe('GridEditor cell order (TB-20)', () => {
 
     expect(wrapper.find('#grid-cell-order').exists()).toBe(false)
     expect(wrapper.find('#grid-join-mode').exists()).toBe(false)
+  })
+})
+
+describe('GridEditor route (TBBUG-019)', () => {
+  const grid = (id) => ({ id, name: 'Grid ' + id, creatorUsername: 'ann', color: 'Blue', joinMode: 'OPEN', size: 3,
+    cells: [{ content: 'a', position: 1 }] })
+
+  it('creates a new grid on the creation page, also after another grid was played', async () => {
+    const { wrapper, gridStore } = mountEditor(grid(7), { name: 'GridCreator' })
+    gridStore.createGrid.mockResolvedValue({ id: 8 })
+
+    expect(wrapper.find('#grid-name').element.value).toBe('')
+    expect(gridStore.selectedGrid).toBeNull()
+    await fillGrid(wrapper, 'New grid')
+    await wrapper.find('form').trigger('submit')
+
+    expect(gridStore.createGrid).toHaveBeenCalledWith(expect.objectContaining({ name: 'New grid' }))
+    expect(gridStore.updateGrid).not.toHaveBeenCalled()
+  })
+
+  it('uses the selected grid when it is the grid of the route', () => {
+    const { wrapper, gridStore } = mountEditor(grid(7), { name: 'GridEditor', gridId: '7' })
+
+    expect(wrapper.find('#grid-name').element.value).toBe('Grid 7')
+    expect(gridStore.fetchGridById).not.toHaveBeenCalled()
+  })
+
+  it('fetches and saves the grid of the route when another grid is selected', async () => {
+    const { wrapper, gridStore } = mountEditor(grid(7), {
+      name: 'GridEditor', gridId: '9', fetchGridById: async () => grid(9) })
+    gridStore.updateGrid.mockResolvedValue(grid(9))
+    await flushPromises()
+
+    expect(gridStore.fetchGridById).toHaveBeenCalledWith(9)
+    expect(wrapper.find('#grid-name').element.value).toBe('Grid 9')
+    await wrapper.find('form').trigger('submit')
+
+    expect(gridStore.updateGrid).toHaveBeenCalledWith(9, expect.objectContaining({ name: 'Grid 9' }))
+  })
+
+  it('does not open the selected grid when the grid of the route is not found', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { wrapper, gridStore } = mountEditor(grid(7), {
+      name: 'GridEditor', gridId: '9', fetchGridById: async () => undefined })
+    await flushPromises()
+
+    expect(wrapper.find('#grid-name').element.value).toBe('')
+    expect(gridStore.selectedGrid).toBeNull()
+  })
+
+  it('uses the selected grid when the route has no grid id', () => {
+    const { wrapper } = mountEditor(grid(7), { name: 'GridEditor' })
+
+    expect(wrapper.find('#grid-name').element.value).toBe('Grid 7')
+  })
+
+  it.each([
+    ['forgets', 'another page is open', {}, null],
+    ['keeps', 'its player page is open', { gridId: '9' }, 9],
+  ])('%s a grid that arrives after unmount when %s', async (_verb, _page, params, selectedId) => {
+    let answer
+    const { wrapper, gridStore } = mountEditor(null, {
+      name: 'GridEditor', gridId: '9', fetchGridById: () => new Promise((resolve) => { answer = resolve }) })
+    wrapper.unmount()
+    route.params = params
+
+    // like the store: the fetched grid becomes the selected grid
+    gridStore.selectedGrid = grid(9)
+    answer(gridStore.selectedGrid)
+    await flushPromises()
+
+    expect(gridStore.selectedGrid?.id ?? null).toBe(selectedId)
+  })
+})
+
+describe('GridEditor smaller size (TBBUG-020)', () => {
+  const cells = Array.from({ length: 16 }, (_, index) => ({ content: 'c' + (index + 1), position: index + 1 }))
+  const savedPositions = (action) => action.mock.lastCall.at(-1).cells.map((cell) => cell.position)
+
+  it.each([
+    ['create', 'createGrid', null],
+    ['edit', 'updateGrid', { id: 7, name: 'Old', creatorUsername: 'ann', color: 'Blue', joinMode: 'OPEN', size: 4, cells }],
+  ])('sends only the cells of the chosen size and keeps the others in the form (%s)', async (_mode, action, grid) => {
+    const { wrapper, gridStore } = mountEditor(grid)
+    gridStore[action].mockRejectedValue(new Error('Server error'))
+    await fillGrid(wrapper)
+    wrapper.vm.editedGrid.cells = cells.map((cell) => ({ ...cell }))
+
+    await wrapper.find('#grid-size').setValue('3')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(savedPositions(gridStore[action])).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9])
+
+    // the bigger size again: the texts are back
+    await wrapper.find('#grid-size').setValue('4')
+    const shown = wrapper.findAllComponents({ name: 'CellComponent' }).map((cell) => cell.props('data')?.content)
+    expect(shown).toEqual(cells.map((cell) => cell.content))
+    await wrapper.find('form').trigger('submit')
+    expect(savedPositions(gridStore[action])).toHaveLength(16)
   })
 })
 

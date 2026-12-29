@@ -25,6 +25,9 @@ Findings of the OWASP review of 2026-12-22 (see [security.md](../../../technical
 - `@vue/test-utils` brings development-only packages with advisories. `npm audit` proposes an older version: wait
   for a fix of the package.
 - Scan the Java dependencies with an advisory database (for example OWASP Dependency-Check or Dependabot).
+  **Partly done** on 2026-12-25: no scan, but a manual search for the main libraries. Tomcat, Netty, Jackson, the
+  PostgreSQL driver and commons-lang3 are upgraded in `pom.xml`. Still to do: a real scan, and the end of the open source
+  support of Spring Boot 3.5 (see [decisions](../../decisions/decisions-2026-12-25.md)).
 
 # Acceptance criterias
 

@@ -18,6 +18,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
@@ -95,14 +97,21 @@ public class UserService {
 
     /**
      * The frontend sends the password in Base64 (stores/user.js): this is the text that is hashed.
-     * The strength rules are for the password typed by the user (TBBUG-018).
+     * The strength rules are for the password typed by the user (TBBUG-018). The text is in Latin-1, or in UTF-8 when
+     * the password has other characters, for example the euro sign (TBBUG-021).
      */
     private static String typedPassword(String sentPassword) {
+        byte[] decoded;
         try {
-            byte[] decoded = Base64.getDecoder().decode(sentPassword);
-            return new String(decoded, StandardCharsets.ISO_8859_1);
+            decoded = Base64.getDecoder().decode(sentPassword);
         } catch (IllegalArgumentException e) {
             return sentPassword;
+        }
+        try {
+            // a new decoder refuses the bytes that are not UTF-8
+            return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(decoded)).toString();
+        } catch (CharacterCodingException e) {
+            return new String(decoded, StandardCharsets.ISO_8859_1);
         }
     }
 

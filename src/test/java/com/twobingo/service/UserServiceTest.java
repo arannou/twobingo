@@ -329,6 +329,19 @@ class UserServiceTest {
         verify(userRepository, never()).save(any());
     }
 
+    /** TBBUG-021: a password with characters outside of Latin-1 is sent as UTF-8 bytes; its characters are counted. */
+    @Test
+    void createUser_withShortUtf8Password_isRejected() {
+        User user = new User();
+        user.setUsername("newuser");
+        // 5 characters, 15 bytes
+        user.setPassword(java.util.Base64.getEncoder()
+                .encodeToString("€€€€€".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        assertThatThrownBy(() -> userService.createUser(user))
+                .isInstanceOf(ValidationException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_TOO_WEAK);
+    }
+
     @Test
     void createUser_withPasswordOver72Bytes_isRejected() {
         // "é" is 2 bytes: 37 characters, 74 bytes

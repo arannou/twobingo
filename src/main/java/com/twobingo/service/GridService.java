@@ -20,6 +20,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -114,7 +115,8 @@ public class GridService {
     /**
      * The existing cells of a grid by id, after checking that the update only touches this grid (TBBUG-014):
      * a cell id of another grid is refused like an unknown id, and new cells cannot make the grid bigger than
-     * its size. Nothing is saved before this check.
+     * its size. The cells outside of the new size do not count, they are deleted (TBBUG-020).
+     * Nothing is saved before this check.
      */
     private Map<Long, Cell> checkCellsOfGrid(Long gridId, Grid gridDetails)
             throws ValidationException, NotFoundException {
@@ -123,6 +125,8 @@ public class GridService {
             existingCells.put(cell.getId(), cell);
         }
         long newCells = 0;
+        Map<Long, Integer> positions = new HashMap<>();
+        existingCells.forEach((cellId, cell) -> positions.put(cellId, cell.getPosition()));
         for (Cell cell : gridDetails.getCells()) {
             if (cell == null) {
                 continue;
@@ -132,12 +136,22 @@ public class GridService {
             } else if (!existingCells.containsKey(cell.getId())) {
                 logger.warn("Update refused: cell {} is not in grid {}", cell.getId(), gridId);
                 throw new NotFoundException(ErrorCode.CELL_NOT_FOUND);
+            } else {
+                positions.put(cell.getId(), cell.getPosition());
             }
         }
-        if (newCells > 0 && existingCells.size() + newCells > (long) gridDetails.getSize() * gridDetails.getSize()) {
+        long keptCells = positions.values().stream()
+                .filter(position -> !isOutside(position, gridDetails.getSize()))
+                .count();
+        if (newCells > 0 && keptCells + newCells > (long) gridDetails.getSize() * gridDetails.getSize()) {
             throw new ValidationException(ErrorCode.TOO_MANY_CELLS);
         }
         return existingCells;
+    }
+
+    /** A position after the last cell of a size x size grid; the positions start at 1. */
+    private static boolean isOutside(Integer position, int size) {
+        return position != null && position > size * size;
     }
 
     /**
@@ -183,6 +197,8 @@ public class GridService {
     /**
      * Update the name, description, size, theme, color, cell order and cells of a grid.
      * The cell order does not change if it is not sent (TB-20). The checks of the cells never change (TBBUG-016).
+     * With a smaller size, the cells outside of the grid are deleted: they were hidden, but still counted to know if
+     * the grid is full or complete (TBBUG-020). All the changes are one transaction.
      *
      * @throws ValidationException   if the new grid data is not valid
      * @throws ConflictException     if the grid is archived (GRID_READ_ONLY):
@@ -191,6 +207,7 @@ public class GridService {
      * @throws NotFoundException     if the grid does not exist, or if a cell id is not a cell of this grid
      *                               (TBBUG-014)
      */
+    @Transactional(rollbackFor = Exception.class)
     public Grid updateGrid(@NonNull Long id, Grid gridDetails) throws ValidationException, NotFoundException, ConflictException {
         isValidGrid(gridDetails);
         Optional<Grid> existingGrid = gridRepository.findById(id);
@@ -226,6 +243,10 @@ public class GridService {
 
                 cellRepository.save(cell);
 
+            }
+            // the cells leave the list of the grid, and orphanRemoval deletes them
+            if (updatedGrid.getCells() != null) {
+                updatedGrid.getCells().removeIf(cell -> isOutside(cell.getPosition(), updatedGrid.getSize()));
             }
             gridSyncService.notifyGridUpdated(updatedGrid.getId());
             return updatedGrid;

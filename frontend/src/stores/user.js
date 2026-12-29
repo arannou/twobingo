@@ -3,6 +3,7 @@ import { ref, computed } from 'vue';
 import { twobingoApi } from '../services/api';
 import { guestSession } from '../services/guestSession';
 import { INVALID_TOKEN_CODE } from '../services/apiError';
+import { encodePassword } from '../services/passwordEncoding';
 
 export const useUserStore = defineStore('user', () => {
     // State
@@ -58,7 +59,7 @@ export const useUserStore = defineStore('user', () => {
         }
 
         // encrypt password
-        const encryptedPassword = btoa(password);
+        const encryptedPassword = encodePassword(password);
 
         // api call
         try {
@@ -87,7 +88,7 @@ export const useUserStore = defineStore('user', () => {
         error.value = null;
 
         // encrypt password
-        const encryptedPassword = btoa(password);
+        const encryptedPassword = encodePassword(password);
         try {
             const user = await twobingoApi.login(
                 username,

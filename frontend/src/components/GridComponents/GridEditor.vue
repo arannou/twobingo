@@ -50,27 +50,41 @@ const canEditCreatorSettings = computed(() =>
 const isGameStarted = ref(false)
 const isSizeLocked = ref(false)
 
+// set at unmount: a grid that arrives later must be ignored
+let isUnmounted = false
+
+const openGrid = (grid) => {
+  mode.value = 'edit'
+  loadGridData(grid)
+}
+
+// the route decides what is edited, not the grid left in the store by another page (TBBUG-019)
 onBeforeMount(() => {
-  if (gridStore.selectedGrid?.id) {
-      mode.value = 'edit'
-      loadGridData(gridStore.selectedGrid)
-    } else {
-      if (route.query.gridId) {
-        const gridId = parseInt(route.query.gridId)
-        gridStore.fetchGridById(gridId).then((gridToEdit) => {
-          if (gridToEdit) {
-            mode.value = 'edit'
-
-            loadGridData(gridToEdit)
-          } else {
-            console.warn('No grid found with id from route query:', route.query.gridId)
-          }
-        })
-
+  if (route.name === 'GridCreator') {
+    gridStore.selectedGrid = null
+    return
+  }
+  const gridId = parseInt(route.query.gridId)
+  const selected = gridStore.selectedGrid
+  if (selected?.id && (!gridId || String(selected.id) === String(gridId))) {
+    openGrid(selected)
+    return
+  }
+  gridStore.selectedGrid = null
+  if (!gridId) return
+  gridStore.fetchGridById(gridId).then((gridToEdit) => {
+    if (isUnmounted) {
+      // forget the late grid, except when its own player page is open now
+      if (gridToEdit && gridStore.selectedGrid?.id === gridToEdit.id &&
+        String(route.params.gridId) !== String(gridToEdit.id)) {
+        gridStore.selectedGrid = null
       }
-      mode.value = 'create'
+    } else if (gridToEdit) {
+      openGrid(gridToEdit)
+    } else {
+      console.warn('No grid found with id from route query:', route.query.gridId)
     }
-  
+  })
 })
 
 const loadGridData = (data) => {
@@ -137,6 +151,14 @@ const validateGrid = () => {
   }
   return true
 }
+
+// the cells outside a smaller size stay in the form, in case the bigger size is chosen again,
+// but they are not saved (TBBUG-020)
+const gridToSave = () => {
+  const cellCount = parseInt(editedGrid.value.size) ** 2
+  return { ...editedGrid.value, cells: editedGrid.value.cells.filter((cell) => cell.position <= cellCount) }
+}
+
 const submit = () => {
   if (!validateGrid()) {
     return
@@ -147,16 +169,16 @@ const submit = () => {
   // success and API errors are shown as toasts (TB-12); validation errors stay in the form
   const name = editedGrid.value.name
   if (mode.value === 'create') {
-    return gridStore.createGrid(editedGrid.value).then(() => {
+    return gridStore.createGrid(gridToSave()).then(() => {
       toastStore.success(t('toast.gridCreated', { name }))
       router.push('/')
     }).catch(e => {
       toastStore.error(e?.message ?? e)
     })
   } else if (mode.value === 'edit') {
-    const gridId = gridStore.selectedGrid.id
+    const gridId = editedGrid.value.id
     const joinModeChanged = canEditCreatorSettings.value && editedGrid.value.joinMode !== savedJoinMode.value
-    return gridStore.updateGrid(gridId, editedGrid.value).then(() => {
+    return gridStore.updateGrid(gridId, gridToSave()).then(() => {
       if (joinModeChanged) {
         return gridStore.setJoinMode(gridId, editedGrid.value.joinMode)
       }
@@ -170,6 +192,7 @@ const submit = () => {
 }
 // Before unmount, reset the selected grid in the store to avoid stale data when creating a new grid after editing
 onBeforeUnmount(() => {
+  isUnmounted = true
   gridStore.selectedGrid = null
 })
 </script>
