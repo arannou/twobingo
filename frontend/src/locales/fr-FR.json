@@ -242,6 +242,7 @@
         "completed": "Grille terminée ! Toutes les cases sont cochées : vous avez gagné ensemble.",
         "emptyCells": "Cette grille a des cases vides. On ne peut pas y jouer tant que le créateur n'a pas rempli toutes les cases.",
         "gridDeleted": "La grille « {name} » a été supprimée.",
+        "accessLost": "Vous n'avez plus accès à la grille « {name} ».",
         "notAllowed": "Vous ne pouvez pas ouvrir cette grille : votre demande est en attente, ou vous en avez été retiré ou banni.",
         "creator": "créateur",
         "kickConfirm": "Retirer {pseudo} de cette grille ? Ce joueur perdra tout de suite l'accès à la grille.",
