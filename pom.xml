@@ -124,7 +124,7 @@
                     </excludes>
                 </configuration>
             </plugin>
-            <!-- mvn checkstyle:check, also run on each pull request (TB-24) -->
+            <!-- mvn checkstyle:check, also run on each pull request (TB-27) -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-checkstyle-plugin</artifactId>

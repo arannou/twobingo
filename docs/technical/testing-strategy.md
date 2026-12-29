@@ -18,7 +18,7 @@ spec that requires test coverage, to avoid repeating testing scope/tooling in ev
 - Accessibility: `frontend/src/__tests__/accessibility.spec.js` audits the main pages with axe. Add new pages to it. The
   colour contrast is not checked, because jsdom does not draw the page.
 
-## Linters and continuous integration (TB-24)
+## Linters and continuous integration (TB-27)
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on each pull request, and on `main`:
 

@@ -1,6 +1,6 @@
 name: CI
 
-# Linters, tests and build of each pull request (TB-24)
+# Linters, tests and build of each pull request (TB-27)
 on:
   pull_request:
   push:
