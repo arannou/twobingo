@@ -53,7 +53,7 @@ onMounted(() => {
             :alt="t('userThumbnail.altProfilePicture')"
             class="profile-picture"
         />
-        <span v-else class="profile-placeholder" aria-hidden="true">⚫</span>
+        <span v-else class="profile-placeholder" aria-hidden="true">🙂</span>
         <div class="user-details">
             <p class="user-name" v-if="store.currentUser.username">{{ store.currentUser.username }}</p>
             <p class="user-name" v-else>{{ t('userThumbnail.guest') }}</p>
@@ -64,6 +64,8 @@ onMounted(() => {
         <button ref="toggleButton" type="button" class="dropdown-toggle small" :aria-label="t('userThumbnail.menu')"
             :aria-expanded="isDropdownOpen" aria-controls="user-menu" @click="toggleDropdown"><span aria-hidden="true">{{isDropdownOpen ? '▲' : '▼'}}</span></button>
         <div id="user-menu" class="dropdown-menu" v-show="isDropdownOpen" @click="closeAndFocusToggle()">
+            <!-- on a phone, the header has no room for the name -->
+            <p class="menu-user-name">{{ store.currentUser.username || t('userThumbnail.guest') }}</p>
             <template v-if="!store.currentUser.username">
                 <RouterLink to="/login" class="dropdown-item">{{ t('userThumbnail.login') }}</RouterLink>
                 <RouterLink to="/register" class="dropdown-item">{{ t('userThumbnail.register') }}</RouterLink>
@@ -80,58 +82,109 @@ onMounted(() => {
   </div>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
+@use "../../variables";
+
+.user-thumbnail,
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.user-name {
+  max-width: 12rem;
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-picture {
+  display: block;
+}
+
+.profile-placeholder {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--ball-1);
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
 .user-dropdown {
   position: relative;
 }
 
+.dropdown-toggle {
+  min-width: var(--touch);
+  min-height: var(--touch);
+}
+
 .dropdown-menu {
   position: absolute;
-  top: 100%;
+  top: calc(100% + 0.6rem);
   right: 0;
-  border-radius: 4px;
-  min-width: 150px;
-  /* above the cells and cards of the page */
+  // above the cells and cards of the page
   z-index: 10;
+  min-width: 12rem;
+  padding: 0.4rem;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-small);
+  background: var(--paper);
+  box-shadow: 0 6px 0 var(--paper-edge);
+}
+
+.menu-user-name {
+  display: none;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 2px dotted var(--border);
+  color: var(--text-h);
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .dropdown-item {
   --focus: var(--text-h);
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
-  padding: 8px 12px;
-  border-radius: 0;
-  font: inherit;
-  letter-spacing: inherit;
+  min-height: var(--touch);
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.5rem;
+  background: none;
+  box-shadow: none;
+  color: var(--text-h);
+  font: 600 1rem/1.2 var(--title-font);
   text-decoration: none;
-  color: var(--text);
-  background: var(--bg-highlight);
 }
 
 .dropdown-item:hover:not(:disabled) {
-  filter: brightness(105%);
-  font-weight: bold;
+  background: var(--paper-soft);
+  filter: none;
 }
 
 .dropdown-item:focus-visible {
   outline-offset: -3px;
 }
 
-.dropdown-item:disabled {
-  filter: none;
-  color: color-mix(in srgb, var(--text) 60%, var(--bg-highlight));
-}
+@media (max-width: variables.$breakPointMedium) {
+  .user-details {
+    display: none;
+  }
 
-.user-info {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-.user-thumbnail {
-  padding-top: 1rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+  .menu-user-name {
+    display: block;
+  }
+
+  .profile-picture,
+  .profile-placeholder {
+    width: 36px;
+    height: 36px;
+  }
 }
 </style>

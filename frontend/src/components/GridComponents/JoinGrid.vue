@@ -56,7 +56,7 @@ const join = async () => {
 </script>
 
 <template>
-  <div class="join-grid">
+  <div class="panel panel-narrow balls join-grid">
     <h2 class="section-title">{{ t('joinGrid.title') }}</h2>
 
     <div role="status">
@@ -89,20 +89,29 @@ const join = async () => {
 
 <style lang="scss">
 .join-grid {
-  padding: 20px;
-
   label {
     display: block;
-    margin-top: 10px;
+    margin: 1rem 0 0.25rem;
+    font-weight: 700;
+  }
+
+  input {
+    width: 100%;
+  }
+
+  .banner {
+    margin: 1rem 0 0;
   }
 
   .button-group {
     justify-content: center;
-    margin-top: 10px;
+    margin: 1rem 0 0;
   }
 
   .account-choice {
-    margin-top: 20px;
+    margin-top: 1.25rem;
+    padding-top: 1.25rem;
+    border-top: 2px dotted var(--border);
   }
 }
 </style>

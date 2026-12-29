@@ -176,7 +176,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="grid-editor">
-    <form class="form" @submit.prevent="submit()">
+    <form class="panel form" @submit.prevent="submit()">
       <div class="name-input">
         <label for="grid-name">{{ t('gridEditor.name') }}</label>
         <input type="text" name="grid-name" id="grid-name" maxlength="255" v-model="editedGrid.name" :placeholder="t('gridEditor.name')" autocomplete="off">
@@ -241,7 +241,7 @@ onBeforeUnmount(() => {
 
     </form>
 
-    <div class="preview">
+    <div class="panel preview">
       <h2 class="section-title">{{ t('gridEditor.preview') }}</h2>
       <div class="grid-preview" :class="'theme-' +editedGrid.theme" >
         <div class="grid-container" :class="'size-' +editedGrid.size + ' color-' + editedGrid.gridColor.name.toLowerCase().replace(/\s/g, '-')">
@@ -262,98 +262,140 @@ onBeforeUnmount(() => {
 @use "./../../variables.scss";
 
 .grid-editor {
-  display: flex;
-  flex-direction: row;
-  gap: 20px;
-  height: 100%;
+  display: grid;
+  grid-template-columns: 22rem minmax(0, 1fr);
+  align-items: start;
+  gap: 1.25rem;
 
   .form {
-    background-color: var(--bg-highlight);
-    height: 100%;
-    border-top-left-radius: 20px;
-    border-bottom-left-radius: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    text-align: left;
 
     label {
       display: block;
-      margin-top: 5px;
+      margin-bottom: 0.2rem;
+      font-weight: 700;
+    }
+
+    input,
+    textarea,
+    select {
+      width: 100%;
+    }
+
+    textarea {
+      display: block;
+      min-height: 5rem;
+      resize: vertical;
+    }
+
+    .button-group {
+      margin: 0.5rem 0 0.25rem;
+    }
+
+    .banner {
+      margin: 0;
     }
   }
-
-  .button-group {
-    justify-content: center;
-  }
 }
-
 
 .grid-preview {
   display: flex;
   flex-direction: column;
   align-items: center;
+  margin-top: 1rem;
+  --cell-radius: var(--radius-small);
+  --cell-padding: 0.35rem;
 
-  &.theme-round .grid-cell {
-    border-radius: 50%;
+  // a circle, or a pill when the cell is taller than wide
+  &.theme-round {
+    --cell-radius: 100rem;
+    // keeps the first and the last line out of the curve
+    --cell-padding: 0.8rem 0.35rem;
   }
-}
-
-.grid-cell {
-  font-size: 10px;
-  line-height: normal;
-  word-break: break-word;
 }
 
 .grid-container {
+  --size: 3;
+  // height of a cell for a width of 1; a very long text makes its row taller instead of being cut
+  --cell-height: 1;
+  --gap: 0.6rem;
+  // the width gives the size of the cells and of their text (cqi).
+  // On a big screen, the whole grid stays visible without scrolling.
+  container-type: inline-size;
+  position: relative;
   display: grid;
-  gap: 5px;
-  padding: 10px;
-
-  &.size-3 {
-    grid-template-columns: repeat(3, 1fr);
-    grid-template-rows: repeat(3, 1fr);
-  }
+  grid-template-columns: repeat(var(--size), minmax(0, 1fr));
+  gap: var(--gap);
+  width: min(100%, max(30rem, 100vh - 13.5rem));
+  padding-bottom: 3px;
 
   &.size-4 {
-    grid-template-columns: repeat(4, 1fr);
-    grid-template-rows: repeat(4, 1fr);
+    --size: 4;
   }
 
   &.size-5 {
-    grid-template-columns: repeat(5, 1fr);
-    grid-template-rows: repeat(5, 1fr);
+    --size: 5;
+  }
+
+  // the colours of variables.js, saved with the grid. The ink of the stamps is chosen to be seen on each one.
+  &.color-black-and-white {
+    --cell-bg: #fff;
+    --cell-border: #6b6485;
+    --ink: #ff7ab5;
+  }
+
+  &.color-green {
+    --cell-bg: #aaffaa;
+    --cell-border: #2c8a3c;
+    --ink: #b58cff;
+  }
+
+  &.color-blue {
+    --cell-bg: #aaaaff;
+    --cell-border: #4a45b5;
+    --ink: #ffd23f;
   }
 
   .grid-cell {
-    --focus: var(--text-on-light);
-    background-color: var(--cell-bg);
-  }
-
-  &.color-black-and-white .grid-cell {
-    --cell-bg: #fff;
-    color: #000;
-  }
-
-  &.color-green .grid-cell {
-    --cell-bg: #aaffaa;
-    color: #000;
-  }
-
-  &.color-blue .grid-cell {
-    --cell-bg: #aaaaff;
-    color: #000;
-  }
-
-  .grid-cell:has(.checked) {
-    // darker background; the text and the checkbox keep their full contrast
-    background-color: color-mix(in srgb, var(--cell-bg) 70%, #404040);
+    display: grid;
+    min-width: 0;
+    min-height: calc((100cqi - (var(--size) - 1) * var(--gap)) / var(--size) * var(--cell-height));
   }
 }
 
-@media (max-width: variables.$breakPointSmall) {
+@media (max-width: variables.$breakPointBig) {
   .grid-editor {
-    flex-direction: column;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 
-    .form {
-      border-top-right-radius: 20px;
-      border-bottom-left-radius: 0px;
+@media (max-width: variables.$breakPointMedium) {
+  .grid-editor .preview {
+    padding: 0.75rem 0.35rem;
+  }
+
+  // a phone has more height than width: taller cells are easier to read and to touch
+  .grid-preview {
+    --cell-padding: 0.25rem 1px;
+    --cell-font-min: 11px;
+
+    &.theme-round {
+      --cell-padding: 0.8rem 1px;
+    }
+  }
+
+  .grid-container {
+    --gap: 0.4rem;
+
+    &.size-4 {
+      --cell-height: 1.2;
+    }
+
+    &.size-5 {
+      --cell-height: 1.35;
     }
   }
 }

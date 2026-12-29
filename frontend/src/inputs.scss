@@ -1,8 +1,34 @@
 input,
 textarea,
 select {
+    border: 2px solid var(--border);
+    border-radius: var(--radius-small);
+    padding: 0.4rem 0.75rem;
+    background-color: var(--field);
+    color: var(--text-h);
+    // 16px or more: a smaller text makes the iPhone zoom on the field
+    font: 1rem/1.4 var(--body-font);
+}
 
-    border: 1px solid var(--text);
-    border-radius: 5px;
-    padding: 2px;
+input:not([type="checkbox"]),
+select {
+    min-height: var(--touch);
+}
+
+select {
+    max-width: 100%;
+    text-overflow: ellipsis;
+}
+
+input:disabled,
+select:disabled {
+    background-color: var(--paper-soft);
+    cursor: not-allowed;
+}
+
+input[type="checkbox"] {
+    flex-shrink: 0;
+    width: 1.4rem;
+    height: 1.4rem;
+    accent-color: var(--link);
 }

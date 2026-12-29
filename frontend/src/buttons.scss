@@ -1,37 +1,73 @@
+@use "variables";
+
+// A button looks like the key of a toy: a solid lower edge, and it goes down when it is pressed.
+// Change its colours with these variables, not with a new background (TB-25).
 button {
-    background-color: var(--secondary);
-    color: white;
+    --button: var(--secondary);
+    --button-text: var(--secondary-text);
+    --button-edge: var(--secondary-edge);
+    min-height: var(--touch);
+    padding: 0.4rem 1.1rem;
     border: none;
-    padding: 10px 15px;
-    border-radius: 4px;
+    border-radius: var(--radius-small);
+    background: var(--button);
+    box-shadow: 0 4px 0 var(--button-edge);
+    color: var(--button-text);
+    font: 600 1rem/1.2 var(--title-font);
     cursor: pointer;
-    font-size: 14px;
+    transition: transform 0.08s, box-shadow 0.08s;
+}
+
+button.primary {
+    --button: var(--primary);
+    --button-text: var(--primary-text);
+    --button-edge: var(--primary-edge);
+}
+
+// the last click before something is lost
+button.danger {
+    --button: var(--danger);
+    --button-text: var(--text-on-dark);
+    --button-edge: var(--danger-edge);
 }
 
 button:hover:not(:disabled) {
-    // darker, so that white text stays readable
-    filter: brightness(90%);
+    filter: brightness(95%);
+}
+
+button:active:not(:disabled) {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 var(--button-edge);
 }
 
 button:disabled {
-    filter: brightness(80%);
+    opacity: 0.55;
+    box-shadow: none;
     cursor: not-allowed;
 }
 
 button.small {
-    padding: 5px 10px;
-    font-size: 12px;
+    min-height: 2.25rem;
+    padding: 0.25rem 0.75rem;
+    font-size: 0.9rem;
+}
+
+// fingers need more room than a mouse
+@media (pointer: coarse), (max-width: variables.$breakPointMedium) {
+    button.small {
+        min-width: var(--touch);
+        min-height: var(--touch);
+    }
+}
+
+.button-group,
+.icon-group {
+    display: flex;
+    flex-wrap: wrap;
+    // the gap between two rows also holds the lower edge
+    gap: 0.75rem 0.6rem;
 }
 
 .button-group {
-    display: flex;
-    gap: 10px;
-    margin: 20px;
-    flex-wrap: wrap;
-}
-
-.icon-group {
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
+    margin: 1.25rem 0;
 }

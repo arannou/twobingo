@@ -16,13 +16,22 @@ const { t } = useI18n()
 
 <style scoped lang="scss">
 .app-footer {
-  padding: 20px;
-  border-top: 1px solid var(--bg-highlight);
-  background: var(--bg);
+  --focus: var(--page-text);
+  padding: 0.25rem 1rem 0.75rem;
 
   nav {
     flex-wrap: wrap;
     justify-content: center;
+    gap: 0 1.25rem;
+  }
+
+  a {
+    display: flex;
+    align-items: center;
+    min-width: var(--touch);
+    min-height: var(--touch);
+    justify-content: center;
+    color: var(--page-text);
   }
 }
 </style>

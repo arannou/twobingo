@@ -89,9 +89,9 @@ onUnmounted(() => {
     <!-- null removes the attribute: any value, even "false", makes the page inert -->
     <div class="app" :inert="isCovered || null">
       <header>
-        <div class="app-header inverted">
+        <div class="app-header">
           <h1><RouterLink to="/">{{ t("app.title") }}</RouterLink></h1>
-          <div>
+          <div class="header-tools">
             <select
               v-model="locale"
               class="locale-select"
@@ -138,7 +138,6 @@ onUnmounted(() => {
 }
 
 body {
-  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
   text-align: center;
   min-height: 100vh;
 }
@@ -146,123 +145,139 @@ body {
 .app {
   display: flex;
   flex-direction: column;
-  height: 100vh;
-}
-
-header {
-  --focus: var(--text-on-dark);
-  // white text needs a contrast of 4.5:1 on the whole gradient
-  background: linear-gradient(135deg, #5468d6 0%, #764ba2 100%);
+  min-height: 100vh;
 }
 
 main {
-  flex-grow: 2;
-  border-radius: 20px;
-  margin-top: -20px;
-  background: var(--bg);
+  flex-grow: 1;
+  width: 100%;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 0.5rem 1.25rem 1.5rem;
 }
 
 .app-header {
-  padding: 20px;
-  padding-bottom: 40px;
+  --focus: var(--page-text);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: none;
-  color: var(--text-on-dark);
+  gap: 0.75rem;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 0.75rem 1.25rem;
+  color: var(--page-text);
 
   h1 {
-    font-size: 32px;
-    margin: 0;
+    font-size: 2rem;
     color: inherit;
 
     a {
+      display: flex;
+      align-items: center;
+      min-height: var(--touch);
       color: inherit;
+      font-weight: inherit;
       text-decoration: none;
+      // the name stays in one piece
+      overflow-wrap: normal;
+
+      // two bingo balls, for the "two" of the name
+      &::before {
+        content: "";
+        width: 0.7em;
+        height: 0.7em;
+        margin-right: 0.55em;
+        border-radius: 50%;
+        background: var(--ball-2);
+        box-shadow: 0.3em 0.2em 0 var(--ball-1);
+      }
     }
   }
 }
+
+.header-tools {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
 nav {
   display: flex;
-  gap: 20px;
-
-  .nav-link {
-    color: white;
-    text-decoration: none;
-    padding: 10px 20px;
-    font-weight: 500;
-    transition: background-color 0.3s;
-    border-bottom: 2px solid transparent;
-
-    &:hover {
-      background-color: rgba(255, 255, 255, 0.1);
-    }
-
-    &.active {
-      background-color: rgba(255, 255, 255, 0.2);
-      border-bottom-color: white;
-    }
-  }
+  gap: 1.25rem;
 }
 
 .locale-select {
-  padding: 8px 10px;
-  border: none;
-  background: rgba(0, 0, 0, 0.15);
-  color: white;
-  min-width: 160px;
+  width: 8.5rem;
+  border-color: rgb(255 255 255 / 60%);
+  background-color: rgb(0 0 0 / 25%);
+  color: var(--page-text);
 
   option {
-    background: var(--bg);
-    color: var(--text);
-  }
-
-  ::picker(select) {
-    border: none;
+    background: var(--paper);
+    color: var(--text-h);
   }
 }
 
 .banner {
-  padding: 15px;
-  border-radius: 4px;
-  margin-bottom: 20px;
+  --focus: var(--text-on-light);
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-small);
+  color: var(--text-on-light);
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
+
 .error-message {
-  background-color: var(--red);
+  --focus: var(--text-on-dark);
+  background-color: var(--failure);
   color: var(--text-on-dark);
 }
 
 .loading-message {
-  background-color: var(--yellow);
-  color: var(--text-on-light);
+  background-color: var(--warning);
 }
 
 .info-message {
-  --focus: var(--text-on-light);
   background-color: var(--info);
-  color: var(--text-on-light);
+
+  button {
+    margin-top: 0.5rem;
+  }
 }
 
 @media (max-width: variables.$breakPointMedium) {
-  header {
-    flex-direction: column;
-    gap: 15px;
-    align-items: flex-start;
+  main {
+    padding: 0.25rem 0.5rem 1.25rem;
+  }
+
+  // one compact row: the grid needs the height
+  .app-header {
+    padding: 0.4rem 0.75rem;
 
     h1 {
-      font-size: 24px;
+      font-size: 1.4rem;
     }
+  }
 
-    nav {
-      width: 100%;
-      gap: 10px;
-      display: flex;
-    }
+  .header-tools {
+    gap: 0.5rem;
+  }
 
-    .nav-link {
-      flex: 1;
-      text-align: center;
-    }
+  .locale-select {
+    width: 6.6rem;
+    padding: 0.25rem 0.5rem;
+  }
+}
+
+// the smallest screens: no decoration in the header
+@media (max-width: variables.$breakPointSmall) {
+  .app-header h1 a::before {
+    display: none;
+  }
+
+  .locale-select {
+    width: 6rem;
   }
 }
 </style>

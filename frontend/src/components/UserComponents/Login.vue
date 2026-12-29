@@ -68,9 +68,9 @@ onMounted(() => {
 
 <template>
   <div class="login-view">
-    <form class="form" @submit.prevent="submit()">
+    <form class="panel panel-narrow form" @submit.prevent="submit()">
         <template v-if="mode === 'login'">
-            <RouterLink to="/register">{{ t('login.noAccount') }}</RouterLink>
+            <h2>{{ t('login.login') }}</h2>
             <div class="field">
                 <label for="login-username">{{ t('login.username') }}</label>
                 <input id="login-username" v-model="username" name="username" type="text" autocomplete="username" />
@@ -83,9 +83,10 @@ onMounted(() => {
                 <button type="submit" class="primary">{{ t('login.login') }}</button>
                 <button type="button" @click="router.push('/')">{{ t('login.cancel') }}</button>
             </div>
+            <RouterLink to="/register">{{ t('login.noAccount') }}</RouterLink>
         </template>
         <template v-else>
-            <RouterLink to="/login">{{ t('login.haveAccount') }}</RouterLink>
+            <h2>{{ t('login.register') }}</h2>
             <div class="field">
                 <label for="register-username">{{ t('login.username') }}</label>
                 <input id="register-username" v-model="username" name="username" type="text" maxlength="255" autocomplete="username" />
@@ -117,6 +118,7 @@ onMounted(() => {
                 <button type="submit" class="primary">{{ t('login.register') }}</button>
                 <button type="button" @click="router.push('/')">{{ t('login.cancel') }}</button>
             </div>
+            <RouterLink to="/login">{{ t('login.haveAccount') }}</RouterLink>
         </template>
         <div v-if="userStore.error" class="banner error-message" role="alert">{{ userStore.error }}</div>
     </form>
@@ -125,39 +127,49 @@ onMounted(() => {
 </template>
 
 <style lang="scss">
-
-@use "./../../variables.scss";
-
 .login-view .form {
     display: flex;
     flex-direction: column;
     gap: 1rem;
-    padding: 2rem 4rem;
 
-    width: 50%;
-    margin: auto;
-    border-radius: 20px;
-    background-color: var(--bg-highlight);
-
-    button {
-        padding: 0.5rem 1rem;
-    }
-
-    .field {
+    // the title is in the middle, the fields are easier to read from the left
+    .field,
+    .link-games {
         display: flex;
         flex-direction: column;
         gap: 0.25rem;
+        text-align: left;
+    }
+
+    label {
+        font-weight: 700;
+    }
+
+    .link-games {
+        gap: 0.75rem;
+        padding: 1rem;
+        border-radius: var(--radius-small);
+        background: var(--paper-soft);
+
+        > label {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
     }
 
     .button-group {
         justify-content: center;
+        margin: 0.25rem 0 0;
     }
-}
 
-@media (max-width:  variables.$breakPointMedium) {
-    .login-view .form {
-        width: 100%;
-        padding: 1rem;
+    .banner {
+        margin: 0;
+    }
+
+    a {
+        align-self: center;
+        padding: 0.7rem 0;
     }
 }
 </style>

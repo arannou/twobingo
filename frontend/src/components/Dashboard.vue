@@ -23,37 +23,38 @@
     </div>
 
     <!-- Controls -->
-    <div v-if="userStore.currentUser.username" class="button-group">
-      <button @click="navigateToCreate" class="primary">
-        <span aria-hidden="true">➕</span> {{ t('dashboard.create') }}
-      </button>
-      <button @click="loadGrids" :disabled="gridStore.loading">
-        {{ t('dashboard.refresh') }}
-      </button>
-    </div>
-
-
-    <!-- Filters -->
-    <div v-if="userStore.currentUser.username" class="filter-section">
-      <div>
-        <label>
-          <input
-            type="checkbox"
-            v-model="gridStore.filterOwner"
-          />
-          {{ t('dashboard.ownerOnly') }}
-        </label>
+    <div v-if="userStore.currentUser.username" class="panel toolbar">
+      <div class="button-group">
+        <button @click="navigateToCreate" class="primary">
+          <span aria-hidden="true">➕</span> {{ t('dashboard.create') }}
+        </button>
+        <button @click="loadGrids" :disabled="gridStore.loading">
+          {{ t('dashboard.refresh') }}
+        </button>
       </div>
 
-      <div>
-        <label>
-          <input
-            type="checkbox"
-            v-model="gridStore.filterArchived"
-            @change="gridStore.toggleArchivedFilter"
-          />
-          {{ t('dashboard.archivedItems') }}
-        </label>
+      <!-- Filters -->
+      <div class="filter-section">
+        <div>
+          <label>
+            <input
+              type="checkbox"
+              v-model="gridStore.filterOwner"
+            />
+            {{ t('dashboard.ownerOnly') }}
+          </label>
+        </div>
+
+        <div>
+          <label>
+            <input
+              type="checkbox"
+              v-model="gridStore.filterArchived"
+              @change="gridStore.toggleArchivedFilter"
+            />
+            {{ t('dashboard.archivedItems') }}
+          </label>
+        </div>
       </div>
     </div>
 
@@ -68,7 +69,7 @@
       </GridCard>
     </div>
 
-    <div v-else class="no-items">
+    <div v-else class="panel balls no-items">
       <p>{{ t('dashboard.noItems') }}</p>
     </div>
   </div>
@@ -139,64 +140,40 @@ watch(() => userStore.currentUser.username, (newUsername, oldUsername) => {
 </script>
 
 <style scoped lang="scss">
-
-@use "./../variables.scss";
-
-.dashboard {
-  margin: 0 auto;
-  padding: 20px;
-  font-family: Arial, sans-serif;
-}
-
-.item-image {
-  width: 60px;
-  height: 60px;
-  object-fit: cover;
-  border-radius: 4px;
-  border: 1px solid #ddd;
-}
-
-.image-placeholder {
-  display: inline-block;
-  color: #999;
-  font-size: 12px;
-}
-
-
-.filter-section {
-  display: flex;
-  gap: 10px;
-  margin-bottom: 20px;
-  flex-wrap: wrap;
-}
-
-.filter-section select {
-  padding: 10px;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-
-
-.no-items {
-  text-align: center;
-  padding: 40px;
-  border-radius: 4px;
-}
-
-.grid-list {
+.toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
-}
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1.5rem;
 
-@media (max-width: variables.$breakPointSmall) {
-  .grid-list {
-    flex-direction: column;
-    align-items: center;
+  .button-group {
+    margin: 0;
   }
 }
 
+.filter-section {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: var(--touch);
+    cursor: pointer;
+  }
+}
+
+.no-items {
+  padding: 2.5rem 1rem;
+}
+
+.grid-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21.5rem), 1fr));
+  gap: 1.25rem;
+}
 </style>
