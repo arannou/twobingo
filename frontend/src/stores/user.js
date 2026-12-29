@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { ref, computed } from 'vue';
+import { ref } from 'vue';
 import { twobingoApi } from '../services/api';
 import { guestSession } from '../services/guestSession';
 import { INVALID_TOKEN_CODE } from '../services/apiError';

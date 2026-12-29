@@ -131,7 +131,7 @@ onMounted(() => {
 })
 
 // watcher on userStore.currentUser.username to reload grids when user logs in or out
-watch(() => userStore.currentUser.username, (newUsername, oldUsername) => {
+watch(() => userStore.currentUser.username, () => {
   loadGrids()
 })
 

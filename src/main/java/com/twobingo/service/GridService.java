@@ -166,8 +166,9 @@ public class GridService {
         List<Cell> createdCells = new ArrayList<>();
         if (grid.getCells() != null) {
             for (Cell cell : grid.getCells()) {
-                if (cell == null)
+                if (cell == null) {
                     continue;
+                }
                 cell.setIsChecked(Boolean.TRUE.equals(cell.getIsChecked()));
                 createdCells.add(cellRepository.save(cell));
             }
