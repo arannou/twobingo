@@ -47,5 +47,3 @@ axe finds no problem (contrast included), and no page scrolls sideways.
 - The names of the themes and colours of the grids ("square", "Black and white") are only in English.
 - A very long text in a 5x5 grid makes its row taller, so the whole grid can need scrolling on a phone.
 - The profile and settings pages do not exist yet (disabled entries of the menu).
-- The number TB-25 is used by two specifications: this one and
-  [TB-25_production-settings-and-dependencies.md](../backlog/TB-25_production-settings-and-dependencies.md).

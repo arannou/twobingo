@@ -2,7 +2,7 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import { createI18n } from 'vue-i18n'
 import router from './router'
-// the fonts are files of the site: no request to another server (TB-25)
+// the fonts are files of the site: no request to another server (TB-28)
 import '@fontsource/fredoka/latin-600.css'
 import '@fontsource/fredoka/latin-ext-600.css'
 import '@fontsource/nunito/latin-400.css'

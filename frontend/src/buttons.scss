@@ -1,7 +1,7 @@
 @use "variables";
 
 // A button looks like the key of a toy: a solid lower edge, and it goes down when it is pressed.
-// Change its colours with these variables, not with a new background (TB-25).
+// Change its colours with these variables, not with a new background (TB-28).
 button {
     --button: var(--secondary);
     --button-text: var(--secondary-text);

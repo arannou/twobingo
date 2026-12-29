@@ -1,6 +1,6 @@
 # Design chart
 
-The look of the Twobingo site (TB-25). The idea: a party game on a table. The page is purple, with bingo balls.
+The look of the Twobingo site (TB-28). The idea: a party game on a table. The page is purple, with bingo balls.
 The content is on sheets of paper. The buttons are the keys of a toy. The players stamp the cells with ink.
 
 The inspiration is skribbl.io and garticphone.com: strong colours, round shapes, few elements. Nothing is copied from them.

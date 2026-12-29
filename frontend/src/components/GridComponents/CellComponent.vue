@@ -40,7 +40,7 @@ const isChecked = computed(() => editedCell.value.isChecked)
 // a cell without data shows its position
 const text = computed(() => editedCell.value.content ?? props.position)
 
-// size of a character, as a part of the cell width (TB-25): the longest word must fit in one line,
+// size of a character, as a part of the cell width (TB-28): the longest word must fit in one line,
 // and all the words in the cell. The style sets the smallest and the biggest size.
 const textScale = computed(() => {
   const content = String(text.value ?? '')

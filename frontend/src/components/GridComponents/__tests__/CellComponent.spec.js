@@ -41,7 +41,7 @@ describe('CellComponent in play mode (TB-11)', () => {
     expect(wrapper.find('.cell-component').classes()).not.toContain('checked')
   })
 
-  it('uses a smaller text for a long word and for many words (TB-25)', () => {
+  it('uses a smaller text for a long word and for many words (TB-28)', () => {
     const scaleOf = (content) => Number(
       mountPlayed({ data: cell({ content }) }).find('.cell-component').element.style.getPropertyValue('--text-scale'))
 
