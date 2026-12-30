@@ -1,6 +1,6 @@
 
 // API Service for Backend Communication
-import { forgetToken, getAuthToken } from './guestSession';
+import { forgetToken, getAuthToken, guestSession } from './guestSession';
 import { errorFromResponse, INVALID_TOKEN_CODE } from './apiError';
 import { backendFetch } from './backend';
 
@@ -187,7 +187,13 @@ export const twobingoApi = {
     // join a grid from its invitation link; without any token, the player joins anonymously
     // and the response contains a guestToken (TB-10)
     async joinGrid(shareURL, pseudo) {
-        return authFetch(`/join/${encodeURIComponent(shareURL)}`, 'POST', { pseudo }, 'Failed to join grid',
+        const body = { pseudo };
+        // if the account token is unknown, the server reuses this guest instead of a new one (TBBUG-028)
+        const guestToken = guestSession.getToken();
+        if (guestToken && guestToken !== getAuthToken()) {
+            body.guestToken = guestToken;
+        }
+        return authFetch(`/join/${encodeURIComponent(shareURL)}`, 'POST', body, 'Failed to join grid',
             { tokenRequired: false });
     },
 
