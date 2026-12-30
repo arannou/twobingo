@@ -79,6 +79,9 @@ no account is needed. In that case `Participation.user` is `null`. Anonymous par
   the grid, or the games were linked to an account. `POST /join/{shareURL}` handles an unknown token like no token
   (a new guest token is created). The other endpoints answer 401 `Invalid token`, and the frontend (`api.js`
   `authFetch`) then removes the refused token from localStorage. A refused account token never removes the guest token.
+- When the browser has an account token and a guest token, a join sends the first one in the header and the second one in
+  the body (`guestToken`). The backend uses the body only if the account session is ended: the player then keeps the same
+  guest token, and their older games (TBBUG-028).
 
 ### Link to an account
 

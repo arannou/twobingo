@@ -803,6 +803,68 @@ class TwobingoControllerTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    // --- TBBUG-028: the account session is ended, and the browser has older guest games ---
+
+    private String joinWithBrowserGuestToken(String shareURL, String pseudo, String authorization, String guestToken)
+            throws Exception {
+        return mockMvc.perform(json(post(API + "/join/" + shareURL),
+                        "{\"pseudo\":\"" + pseudo + "\",\"guestToken\":\"" + guestToken + "\"}")
+                .header("Authorization", authorization))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    @Test
+    void join_endedAccountSession_keepsTheGuestTokenOfTheBrowser() throws Exception {
+        String creator = newUser();
+        String oldGrid = createGrid(creator);
+        String newGrid = createGrid(creator);
+        String guestToken = JsonPath.read(joinAsGuest(JsonPath.read(oldGrid, "$.shareURL"), "Toto", null), "$.guestToken");
+
+        String joined = joinWithBrowserGuestToken(JsonPath.read(newGrid, "$.shareURL"), "Toto",
+                "Bearer ended-session", guestToken);
+
+        assertThat((String) JsonPath.read(joined, "$.guestToken")).isEqualTo(guestToken);
+        // the old game and the new one are both available with the same token
+        for (String grid : List.of(oldGrid, newGrid)) {
+            mockMvc.perform(get(API + "/grids/" + id(grid, "$.id")).header("Authorization", "Bearer " + guestToken))
+                    .andExpect(status().isOk());
+        }
+    }
+
+    @Test
+    void join_validAccountSession_ignoresTheGuestTokenOfTheBrowser() throws Exception {
+        String creator = newUser();
+        String guestToken = JsonPath.read(
+                joinAsGuest(JsonPath.read(createGrid(creator), "$.shareURL"), "Toto", null), "$.guestToken");
+
+        String joined = joinWithBrowserGuestToken(JsonPath.read(createGrid(creator), "$.shareURL"), "Titi",
+                newUser(), guestToken);
+
+        assertThat((Boolean) JsonPath.read(joined, "$.anonymous")).isFalse();
+        assertThat(joined).doesNotContain("guestToken");
+    }
+
+    @Test
+    void join_unknownBrowserGuestToken_getsANewOne() throws Exception {
+        String joined = joinWithBrowserGuestToken(JsonPath.read(createGrid(newUser()), "$.shareURL"), "Toto",
+                "Bearer ended-session", "unknown-guest");
+
+        assertThat((String) JsonPath.read(joined, "$.guestToken")).isNotBlank()
+                .isNotEqualTo("unknown-guest").isNotEqualTo("ended-session");
+    }
+
+    @Test
+    void join_accountTokenSentAsGuestToken_isNotAccepted() throws Exception {
+        String accountToken = newUser().substring("Bearer ".length());
+
+        String joined = joinWithBrowserGuestToken(JsonPath.read(createGrid(newUser()), "$.shareURL"), "Toto",
+                "Bearer ended-session", accountToken);
+
+        assertThat((Boolean) JsonPath.read(joined, "$.anonymous")).isTrue();
+        assertThat((String) JsonPath.read(joined, "$.guestToken")).isNotEqualTo(accountToken);
+    }
+
     @Test
     void join_unknownToken_withoutPseudo_isBadRequest() throws Exception {
         String grid = createGrid(newUser());

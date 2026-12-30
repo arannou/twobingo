@@ -157,6 +157,43 @@ describe('twobingoApi error messages (error codes)', () => {
   })
 })
 
+describe('twobingoApi.joinGrid and the guest token (TBBUG-028)', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    mockResponse(200, JSON.stringify({ gridId: 7, pseudo: 'Toto', status: 'APPROVED' }))
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('sends the older guest token in the body with the account token', async () => {
+    guestSession.save('guest-1', 'Toto')
+    localStorage.setItem('connectionToken', 'account-1')
+
+    await twobingoApi.joinGrid('share-1', 'Toto')
+
+    const [, options] = fetch.mock.calls[0]
+    expect(options.headers.Authorization).toBe('Bearer account-1')
+    expect(JSON.parse(options.body)).toEqual({ pseudo: 'Toto', guestToken: 'guest-1' })
+  })
+
+  it.each([
+    ['only a guest token', 'guest-1', null, 'Bearer guest-1'],
+    ['only an account token', null, 'account-1', 'Bearer account-1'],
+    ['no token', null, null, undefined],
+  ])('sends only the pseudo in the body with %s', async (_name, guestToken, accountToken, authorization) => {
+    if (guestToken) guestSession.save(guestToken, 'Toto')
+    if (accountToken) localStorage.setItem('connectionToken', accountToken)
+
+    await twobingoApi.joinGrid('share-1', 'Toto')
+
+    const [, options] = fetch.mock.calls[0]
+    expect(options.headers.Authorization).toBe(authorization)
+    expect(JSON.parse(options.body)).toEqual({ pseudo: 'Toto' })
+  })
+})
+
 describe('twobingoApi.kickParticipation (TB-22)', () => {
   beforeEach(() => {
     localStorage.clear()

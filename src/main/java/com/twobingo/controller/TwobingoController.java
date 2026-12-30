@@ -279,6 +279,12 @@ public class TwobingoController {
         // like no token: the player joins anonymously and receives a new guest token (review P1-1)
         String sentToken = AccessService.stripBearer(token);
         Requester requester = accessService.resolveToken(sentToken).orElse(null);
+        String browserGuestToken = body != null ? body.get("guestToken") : null;
+        if (requester == null && browserGuestToken != null) {
+            // the account session is ended: the player keeps the guest token of their older games (TBBUG-028)
+            requester = accessService.resolveToken(browserGuestToken).filter(Requester::isGuest).orElse(null);
+            sentToken = browserGuestToken;
+        }
         String pseudo = body != null ? body.get("pseudo") : null;
         Participation participation = participationService.joinGrid(shareURL, requester, pseudo,
                 request.getRemoteAddr());
